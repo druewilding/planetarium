@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0](https://github.com/druewilding/planetarium/compare/v1.7.0...v2.0.0) (2026-11-28)
+
+
+### Features
+
+* Fly to the Moon and stand on it, with the Earth in its sky ([#75](https://github.com/druewilding/planetarium/issues/75)) ([b193489](https://github.com/druewilding/planetarium/commit/b193489ea9d2d70a1c004b0f8030b6d010897c76))
+
 ## [1.7.0](https://github.com/druewilding/planetarium/compare/v1.6.0...v1.7.0) (2026-11-28)
 
 
