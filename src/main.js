@@ -285,13 +285,27 @@ async function main() {
     groundSky = null; // (worked out again with them, even with the clock stopped)
     if (sky) info?.update(true);
   };
-  loadOrbits()
-    .then(orbitsIn)
-    .catch((err) => console.warn("Couldn’t load the spacecraft’s orbits", err));
-  // The Webb telescope's path, from Horizons, as it's flown and as it's planned.
-  loadJSON("data/jwst.json")
-    .then((d) => orbitsIn({ jwst: pathOrbit(d) }))
-    .catch((err) => console.warn("Couldn’t load the Webb telescope’s path", err));
+  const orbitsLoaded = Promise.allSettled([
+    loadOrbits()
+      .then(orbitsIn)
+      .catch((err) => console.warn("Couldn’t load the spacecraft’s orbits", err)),
+    // The Webb telescope's path, from Horizons, as it's flown and as it's planned.
+    loadJSON("data/jwst.json")
+      .then((d) => orbitsIn({ jwst: pathOrbit(d) }))
+      .catch((err) => console.warn("Couldn’t load the Webb telescope’s path", err)),
+  ]);
+  // A link to a ride whose orbit never came (offline, the first time): say so, and
+  // look round from the ground instead (the link's view was for up there).
+  orbitsLoaded.then(() => {
+    if (!pendingRide || craftOrbits[pendingRide]) return;
+    const def = SPACECRAFT.find((d) => d.id === pendingRide);
+    pendingRide = null;
+    showToast(
+      `Couldn’t get ${theName(def)}’s orbit (it needs a connection the first time), so you’re still on the ground.`,
+      8000
+    );
+    if (sky) view.lookTo(defaultView(sky));
+  });
 
   moonTex.texture.colorSpace = THREE.NoColorSpace;
   moonTex.texture.wrapS = THREE.RepeatWrapping;
@@ -680,9 +694,9 @@ async function main() {
   function skyFromGround() {
     if (!isAloft()) return sky;
     const spot = here();
-    if (groundSky?.ms !== clock.ms || groundSky.spot !== spot) {
+    if (groundSky?.ms !== clock.ms || groundSky.spot !== spot || groundSky.craftWanted !== craftWanted()) {
       const above = onMoon() ? onMoonGround(clock.ms, spot) : null;
-      groundSky = { ...computeSky(clock.ms, loc, above), spot };
+      groundSky = { ...computeSky(clock.ms, loc, above), spot, craftWanted: craftWanted() };
       const { from, air } = craftViewpoint(above);
       groundSky.spacecraft = spacecraftIn(groundSky, from, air);
     }
@@ -1492,7 +1506,11 @@ async function main() {
       } else {
         // (Close up, the sharp patch goes where the middle of the view meets it.)
         const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-        aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, { look, pxRad: 1 / pxPerRad() });
+        aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, {
+          look,
+          pxRad: 1 / pxPerRad(),
+          halfFov: (view.state.fov / 2) * D2R,
+        });
       }
     }
     // The Moon below you, up above it (standing on it, it's the ground).
@@ -2338,12 +2356,18 @@ async function main() {
   }
 
   // ---- Spacecraft ----
+  /** Only worked out while they're shown, or one's chosen (its card needs it). */
+  // (A declaration, not a const: a link opened at the start can ask before this line runs.)
+  function craftWanted() {
+    return layers.spacecraft || selection?.type === "spacecraft";
+  }
   /**
    * The spacecraft as seen from `from` (J2000, AU, from the Earth's centre), in a
    * sky's frame: where each one is in the sky, how bright, and whether it's in
    * sunlight. Only the ones whose orbits are in, and known for that time.
    */
   function spacecraftIn(s, from, air) {
+    if (!craftWanted()) return [];
     const sun = sunFromEarth(s.ms);
     const out = [];
     for (const def of SPACECRAFT) {

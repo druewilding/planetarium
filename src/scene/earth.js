@@ -10,7 +10,7 @@
 import * as THREE from "three";
 
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
-import { patchFor } from "../earthpatch.js";
+import { patchFor, patchLayers } from "../earthpatch.js";
 import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
@@ -416,9 +416,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
    * radii; toEarth: Matrix3 from the world frame to its own axes; sunDir, sunE;
    * sunDist: to the Sun, and moonPos: the other one (the Moon, or the Earth) from
    * its centre (world frame), both in its radii. earthshine: on the Moon, lux.
-   * look: the middle of your view (a world direction) and pxRad: how much of it a
-   * pixel of the screen spans (radians), for the sharp patch close up (leave them
-   * out for none).
+   * look: the middle of your view (a world direction), pxRad: how much of it a
+   * pixel of the screen spans and halfFov: half the view's height (radians), for
+   * the sharp patch close up (leave them out for none).
    */
   function update({
     earthDir,
@@ -433,6 +433,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     local = 1,
     look = null,
     pxRad = 0,
+    halfFov = Math.PI / 4,
   }) {
     uniforms.uEarthshine.value = earthshine;
     uniforms.uLocal.value = local;
@@ -447,7 +448,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uniforms.uSunE.value = sunE;
     if (patch) {
       if (!look) lookingAt = null;
-      const on = patch.update(look ? patchWanted(earthDir, heightRadii, toEarth, look, pxRad) : null);
+      const w = look ? patchWanted(earthDir, heightRadii, toEarth, look, pxRad, halfFov, sunDir) : null;
+      const on = patch.update(w?.patch ?? null, w?.needs);
       uniforms.uPatchOn.value = on ? 1 : 0;
       const p = patch.current;
       if (p) uniforms.uPatch.value.set(p.x0, p.y0, p.n, 2 ** p.z);
@@ -487,29 +489,55 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const you = new THREE.Vector3();
   const sight = new THREE.Vector3();
   const spot = new THREE.Vector3();
-  function patchWanted(earthDir, heightRadii, toEarth, look, pxRad) {
+  const up = new THREE.Vector3();
+  const across = new THREE.Vector3();
+  const sun = new THREE.Vector3();
+  function patchWanted(earthDir, heightRadii, toEarth, look, pxRad, halfFov, sunDir) {
     you
       .copy(earthDir)
       .negate()
       .applyMatrix3(toEarth)
       .multiplyScalar(1 + heightRadii);
     sight.copy(look).applyMatrix3(toEarth).normalize();
+    const r = you.length();
+    up.copy(you).divideScalar(r);
+    // (Straight below you: looking out towards the horizon, the eye takes in the ground
+    // in front of you too.)
+    const below = {
+      lat: (Math.asin(Math.max(-1, Math.min(1, up.z))) * 180) / Math.PI,
+      lon: (Math.atan2(up.y, up.x) * 180) / Math.PI,
+    };
     const b = you.dot(sight);
-    const disc = b * b - (you.lengthSq() - 1);
-    const t = disc > 0 && -b - Math.sqrt(disc) > 0 ? -b - Math.sqrt(disc) : Math.max(-b, 0);
-    spot.copy(you).addScaledVector(sight, t).normalize();
+    const disc = b * b - (r * r - 1);
+    if (disc > 0 && -b - Math.sqrt(disc) > 0) {
+      // The middle of the view is on the Earth: there.
+      spot
+        .copy(you)
+        .addScaledVector(sight, -b - Math.sqrt(disc))
+        .normalize();
+    } else {
+      // Past its edge: none at all if the Earth's out of view, else its edge nearest
+      // the middle of the view (round from below you towards where you're looking).
+      const angle = Math.acos(Math.max(-1, Math.min(1, -sight.dot(up))));
+      if (angle > Math.asin(1 / r) + halfFov * 1.5) {
+        lookingAt = [below];
+        return null;
+      }
+      across.copy(sight).addScaledVector(up, -sight.dot(up));
+      if (across.lengthSq() < 1e-12) across.set(1, 0, 0).addScaledVector(up, -up.x);
+      across.normalize();
+      const reach = Math.acos(1 / r); // the horizon's this far round from below you
+      spot.copy(up).multiplyScalar(Math.cos(reach)).addScaledVector(across, Math.sin(reach));
+    }
     const slantKm = spot.distanceTo(you) * radiusKm;
     const lat = (Math.asin(Math.max(-1, Math.min(1, spot.z))) * 180) / Math.PI;
     const lon = (Math.atan2(spot.y, spot.x) * 180) / Math.PI;
-    // (And straight below you: looking out towards the horizon, the eye takes in the
-    // ground in front of you too.)
-    you.normalize();
-    const below = {
-      lat: (Math.asin(Math.max(-1, Math.min(1, you.z))) * 180) / Math.PI,
-      lon: (Math.atan2(you.y, you.x) * 180) / Math.PI,
-    };
     lookingAt = [{ lat, lon }, below];
-    return patchFor(lat, lon, slantKm, pxRad);
+    const want = patchFor(lat, lon, slantKm, pxRad);
+    if (!want) return null;
+    // (By day, not the city lights; by night, not the day map.)
+    sun.copy(sunDir).applyMatrix3(toEarth).normalize();
+    return { patch: want, needs: patchLayers(Math.asin(Math.max(-1, Math.min(1, spot.dot(sun)))), want) };
   }
 
   /**

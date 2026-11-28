@@ -235,5 +235,11 @@ describe("cantRideWhy", () => {
       /^Its planned path only runs to/
     );
     expect(cantRideWhy(def("jwst"), path, at("2022-01-25T12:00Z"), copenhagen)).toBeNull();
+    // (Launched at 12:20, but Horizons' path only starts at 13:10.)
+    const webb = pathOrbit({ segments: [{ start: at("2021-12-25T13:10Z"), step: 600000, km: [1, 2, 3, 4, 5, 6] }] });
+    expect(cantRideWhy(def("jwst"), webb, at("2021-12-25T12:40Z"), copenhagen)).toMatch(
+      /isn’t known until .*just after its launch/
+    );
+    expect(cantRideWhy(def("jwst"), webb, at("2021-12-25T12:00Z"), copenhagen)).toMatch(/wasn’t launched until/);
   });
 });

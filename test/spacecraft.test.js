@@ -180,6 +180,17 @@ describe("passes over a place", () => {
     expect(noon.visible).toBe(false);
   });
 
+  it("gives each one's highest point while you can see it, never above its highest over all", () => {
+    for (const p of passes.filter((x) => x.visible)) {
+      expect(p.seen.top.alt).toBeLessThanOrEqual(p.top.alt + 1e-9);
+      expect(p.seen.top.ms).toBeGreaterThanOrEqual(p.seen.from.ms);
+      expect(p.seen.top.ms).toBeLessThanOrEqual(p.seen.to.ms);
+    }
+    // (The evening one is seen from before its peak, so the two are the same.)
+    const evening = passes.find((p) => Math.abs(p.top.ms - Date.parse("2026-11-28T16:54:00Z")) < 120000);
+    expect(evening.seen.top.alt).toBeCloseTo(evening.top.alt, 0);
+  });
+
   it("counts a pass that's going on now, from its rise", () => {
     const now = Date.parse("2026-11-28T16:54:00Z");
     const [first] = nextPasses(iss, orbits.iss, GREENWICH, now, { days: 0.1 });
@@ -261,6 +272,34 @@ describe("loadOrbits", () => {
     // Fetched again only once they're a few hours old.
     asked.length = 0;
     await loadOrbits({ fetchText, storage });
+    expect(asked).toHaveLength(0);
+  });
+
+  it("asks again next time for one that didn't come, not hours later", async () => {
+    const storage = memory();
+    const asked = [];
+    let tiangongUp = false;
+    const fetchText = async (url) => {
+      const norad = url.match(/CATNR=(\d+)/)[1];
+      asked.push(norad);
+      if (norad === "48274" && !tiangongUp) throw new Error("failed");
+      return one(norad);
+    };
+    const now = Date.parse("2026-11-28T12:00:00Z");
+    expect(Object.keys(await loadOrbits({ fetchText, storage, now }))).toEqual(["iss", "hubble"]);
+    asked.length = 0;
+    tiangongUp = true;
+    const got = await loadOrbits({ fetchText, storage, now: now + 60000 });
+    expect(asked).toEqual(["48274"]); // (just the one that didn't come)
+    expect(Object.keys(got)).toEqual(["iss", "tiangong", "hubble"]);
+  });
+
+  it("reads what older versions kept (one time for them all)", async () => {
+    const storage = memory();
+    const now = Date.parse("2026-11-28T12:00:00Z");
+    storage.setItem("planetarium-orbits", JSON.stringify({ fetched: now - 60000, text: TLES }));
+    const asked = [];
+    await loadOrbits({ fetchText: async (u) => (asked.push(u), ""), storage, now });
     expect(asked).toHaveLength(0);
   });
 

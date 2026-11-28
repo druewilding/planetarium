@@ -79,3 +79,18 @@ export function patchTiles({ z, x0, y0, n }) {
   const mid = (n - 1) / 2;
   return out.sort((a, b) => Math.hypot(a.col - mid, a.row - mid) - Math.hypot(b.col - mid, b.row - mid));
 }
+
+/**
+ * Which of the patch's pictures it needs, with the Sun `sunUp` (radians, its
+ * height in the sky) over its middle: by day only the day map, by night only
+ * the city lights, and both where the line between day and night is anywhere
+ * on it (it reaches about `n / 2` tiles round the Earth either side).
+ */
+export function patchLayers(sunUp, { z, n }) {
+  const half = (n / 2) * ((2 * Math.PI) / 2 ** z); // how far round it reaches from its middle (radians, at most)
+  const D = Math.PI / 180;
+  return {
+    day: sunUp > -(half + 7 * D), // (the ground's lit until the Sun's about 6° down)
+    night: sunUp < half + 3 * D, // (the lights show once it's set)
+  };
+}

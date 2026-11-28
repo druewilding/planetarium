@@ -231,9 +231,13 @@ export function brightness(stdMag, km, phase, lit = 1) {
 }
 
 /** Where the Sun is, from the Earth's centre (J2000, AU). */
+let lastSun = null; // (asked for again and again at the same moment, each frame)
 export function sunFromEarth(ms) {
-  const v = A.GeoVector(Body.Sun, A.MakeTime(new Date(ms)), true);
-  return { x: v.x, y: v.y, z: v.z };
+  if (lastSun?.ms !== ms) {
+    const v = A.GeoVector(Body.Sun, A.MakeTime(new Date(ms)), true);
+    lastSun = { ms, sun: { x: v.x, y: v.y, z: v.z } };
+  }
+  return lastSun.sun;
 }
 
 /**
@@ -378,6 +382,7 @@ function describePass(def, orbit, place, rise, set, crossing) {
   let best = 99;
   let seenFrom = null;
   let seenTo = null;
+  let seenTop = null; // the highest it gets while you can see it
   let shadow = null;
   let wasLit = null;
   for (let ms = rise; ms <= set; ms += SAMPLE) {
@@ -398,6 +403,7 @@ function describePass(def, orbit, place, rise, set, crossing) {
       const seen = craftSeen(def, orbit, ms, me, sun);
       seenFrom ??= ms;
       seenTo = ms;
+      if (!seenTop || alt > seenTop.alt) seenTop = { ms, alt, az };
       best = Math.min(best, seen.mag);
     }
   }
@@ -411,7 +417,8 @@ function describePass(def, orbit, place, rise, set, crossing) {
     top,
     set: at(set),
     visible: seenFrom !== null,
-    seen: seenFrom !== null ? { from: at(seenFrom), to: at(seenTo) } : null,
+    // (Its highest while you can see it: it may have peaked earlier, in daylight.)
+    seen: seenFrom !== null ? { from: at(seenFrom), to: at(seenTo), top: seenTop } : null,
     mag: seenFrom !== null ? best : null,
     shadow,
   };
@@ -429,7 +436,7 @@ const FRESH_MS = 4 * 3600000;
  * visits, so they still work offline (for about KNOWN_FOR_DAYS), and fetched
  * again once they're a few hours old.
  */
-export async function loadOrbits({ fetchText = defaultFetch, storage = safeStorage() } = {}) {
+export async function loadOrbits({ fetchText = defaultFetch, storage = safeStorage(), now = Date.now() } = {}) {
   let saved = null;
   try {
     saved = JSON.parse(storage?.getItem(STORE_KEY) ?? "null");
@@ -437,20 +444,26 @@ export async function loadOrbits({ fetchText = defaultFetch, storage = safeStora
     saved = null;
   }
   let text = saved?.text ?? "";
-  if (!saved || Date.now() - saved.fetched > FRESH_MS) {
+  // When each one's orbit last came (by catalogue number): one that didn't come is
+  // asked for again next time, not left for hours. (Older saves have one time for all.)
+  const fetched = { ...(saved?.fetchedBy ?? {}) };
+  if (saved?.fetched && !saved.fetchedBy) for (const t of parseTle(text)) fetched[t.norad] = saved.fetched;
+  const due = SPACECRAFT.filter((d) => d.norad && !(now - (fetched[d.norad] ?? 0) <= FRESH_MS));
+  if (due.length) {
     const got = await Promise.all(
-      SPACECRAFT.filter((d) => d.norad).map((d) =>
-        fetchText(`${CELESTRAK}?CATNR=${d.norad}&FORMAT=TLE`).catch(() => "")
-      )
+      due.map((d) => fetchText(`${CELESTRAK}?CATNR=${d.norad}&FORMAT=TLE`).catch(() => ""))
     );
     // (Only what came back as orbits: CelesTrak answers in words when it won't send them.)
     const fresh = new Map(parseTle(got.join("\n")).map((t) => [t.norad, t]));
     const old = new Map(parseTle(text).map((t) => [t.norad, t]));
-    for (const [n, t] of fresh) old.set(n, t);
+    for (const [n, t] of fresh) {
+      old.set(n, t);
+      fetched[n] = now;
+    }
     if (fresh.size) {
       text = [...old.values()].map((t) => `${t.name}\n${t.line1}\n${t.line2}`).join("\n");
       try {
-        storage?.setItem(STORE_KEY, JSON.stringify({ fetched: Date.now(), text }));
+        storage?.setItem(STORE_KEY, JSON.stringify({ fetchedBy: fetched, text }));
       } catch {
         // (Full, or not allowed: they'll be fetched again next time.)
       }

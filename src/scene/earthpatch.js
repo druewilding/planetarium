@@ -76,7 +76,8 @@ export function createEarthPatch(renderer) {
       for (const [key, t] of tiles) {
         if (tiles.size <= KEEP * 0.8) break;
         const [, z, x, y] = key.split("/").map(Number);
-        if (t.ok && !slotOf(z, x, y)) tiles.delete(key);
+        // (Ones that didn't come too: they'd only be asked for again anyway.)
+        if ((t.ok || t.failedAt) && !slotOf(z, x, y)) tiles.delete(key);
       }
   }
 
@@ -88,17 +89,23 @@ export function createEarthPatch(renderer) {
     dirty = true;
     uploadedAt = 0; // (straight away: the shader's told where the patch is now, this frame)
     if (!patch) return;
-    const now = performance.now();
-    for (const t of patchTiles(patch))
-      for (const layer of layers) {
-        const key = keyOf(layer, patch.z, t.x, t.y);
-        const have = tiles.get(key);
-        if (have?.ok) draw(layer, t, have.img);
-        else if (!have || (have.failedAt && now - have.failedAt > RETRY_MS))
-          queue.push({ key, layer, z: patch.z, x: t.x, y: t.y });
-      }
+    for (const layer of layers) fill(layer);
     pump();
   }
+
+  /** Draw what there is of `layer` for the patch, and (if it's needed) ask for the rest. */
+  function fill(layer) {
+    const now = performance.now();
+    for (const t of patchTiles(patch)) {
+      const key = keyOf(layer, patch.z, t.x, t.y);
+      const have = tiles.get(key);
+      if (have?.ok) draw(layer, t, have.img);
+      else if (need[layer.name] && (!have || (have.failedAt && now - have.failedAt > RETRY_MS)))
+        queue.push({ key, layer, z: patch.z, x: t.x, y: t.y });
+    }
+  }
+  // Which of the pictures the patch needs (see patchLayers): by day, not the city lights.
+  let need = { day: true, night: true };
 
   return {
     day: layers[0].texture,
@@ -107,10 +114,22 @@ export function createEarthPatch(renderer) {
     get current() {
       return patch;
     },
-    /** Follow the patch wanted now (see patchFor). True while the textures hold one. */
-    update(want) {
+    /**
+     * Follow the patch wanted now (see patchFor), fetching only the pictures
+     * `needs` ({ day, night }, see patchLayers). True while the textures hold one.
+     */
+    update(want, needs = { day: true, night: true }) {
+      const was = need;
+      need = needs;
       const next = nextPatch(patch, want);
       if (next !== patch) show(next);
+      else if (patch)
+        for (const layer of layers)
+          if (need[layer.name] && !was[layer.name]) {
+            // (The line between day and night has come onto it: now the other one too.)
+            fill(layer);
+            pump();
+          }
       const now = performance.now();
       if (dirty && now - uploadedAt > UPLOAD_MS) {
         for (const layer of layers) layer.texture.needsUpdate = true;

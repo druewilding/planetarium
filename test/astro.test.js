@@ -198,6 +198,24 @@ describe("brightness seen from somewhere other than the ground", () => {
     expect(far.moon.mag - ground.moon.mag).toBeGreaterThan(8);
   });
 
+  test("standing on the Moon, its brightness stays as from the Earth (it's the ground)", () => {
+    const ground = computeSky(ms, oslo);
+    const onIt = computeSky(ms, oslo, {
+      posAU: A.GeoMoon(A.MakeTime(new Date(ms))),
+      eqjToWorld: new THREE.Matrix4(),
+      air: 0,
+      world: "moon",
+    });
+    expect(onIt.moon.mag).toBeCloseTo(ground.moon.mag, 6);
+  });
+
+  test("keeps the phase as seen from the Earth, for the earthshine, wherever you are", () => {
+    const ground = computeSky(ms, oslo);
+    const far = computeSky(ms, oslo, above(webb));
+    expect(far.moon.phaseFromEarth).toBeCloseTo(ground.moon.phaseFraction, 6);
+    expect(far.moon.phaseFraction).not.toBeCloseTo(far.moon.phaseFromEarth, 1);
+  });
+
   test("a planet's brightness follows its distance from you", () => {
     const centre = computeSky(ms, oslo, above({ x: 0, y: 0, z: 0 }));
     const far = computeSky(ms, oslo, above(webb));

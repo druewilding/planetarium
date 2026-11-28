@@ -280,7 +280,8 @@ export function createMoon(shared, glsl, texture, textureMean) {
     // Luminance of the lit surface scales with the Sun–Moon distance only (phase comes from geometry).
     uniforms.uLit.value = FULL_MOON_LUMINANCE;
     // Earthshine: the Earth as seen from the Moon is "full" when the Moon is new.
-    const earthPhase = 1 - moon.phaseFraction;
+    // (From the Earth's phase seen from the Moon, wherever you're watching from.)
+    const earthPhase = 1 - (moon.phaseFromEarth ?? moon.phaseFraction);
     uniforms.uEarthshine.value = FULL_MOON_LUMINANCE * 1.2e-4 * earthPhase * earthPhase;
     // In the Earth's shadow the Moon is far dimmer, and the eye adapts to that instead.
     uniforms.uMoonExposure.value = Math.min(exposure, 0.9 / (FULL_MOON_LUMINANCE * Math.max(moon.shadow.light, 1e-5)));

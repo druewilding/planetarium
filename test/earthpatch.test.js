@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { nextPatch, PATCH_LAYERS, patchFor, patchTiles, patchZoom } from "../src/earthpatch.js";
+import { nextPatch, PATCH_LAYERS, patchFor, patchLayers, patchTiles, patchZoom } from "../src/earthpatch.js";
 import { mercX, mercY } from "../src/tiles.js";
 
 // A screen pixel, looking out over a 90° view 800 pixels tall.
@@ -89,5 +89,26 @@ describe("patchTiles", () => {
   test("asks NASA for the right tiles (zoom, row, column)", () => {
     expect(PATCH_LAYERS.day(7, 68, 40)).toMatch(/BlueMarble_NextGeneration.*\/7\/40\/68\.jpeg$/);
     expect(PATCH_LAYERS.night(7, 68, 40)).toMatch(/VIIRS_Black_Marble.*\/7\/40\/68\.png$/);
+  });
+});
+
+describe("patchLayers", () => {
+  const D = Math.PI / 180;
+  // From the ISS, over Denmark: zoom 7, about 2,000 km across (8° either side).
+  const iss = { z: 7, n: 8 };
+
+  test("by day, only the day map; by night, only the city lights", () => {
+    expect(patchLayers(40 * D, iss)).toEqual({ day: true, night: false });
+    expect(patchLayers(-40 * D, iss)).toEqual({ day: false, night: true });
+  });
+
+  test("both, while the line between day and night crosses it", () => {
+    expect(patchLayers(0, iss)).toEqual({ day: true, night: true });
+    expect(patchLayers(-10 * D, iss)).toEqual({ day: true, night: true }); // (sunset's still on its edge)
+  });
+
+  test("a coarser patch reaches further, so needs both over a wider band", () => {
+    expect(patchLayers(-30 * D, { z: 5, n: 8 }).day).toBe(true);
+    expect(patchLayers(-30 * D, iss).day).toBe(false);
   });
 });

@@ -77,7 +77,13 @@ export function cantRideWhy(def, orbit, ms, loc) {
     return def.far
       ? "Its path hasn’t loaded yet."
       : "Its orbit hasn’t come in yet. It’s fetched from CelesTrak, so the first time it needs a connection.";
-  if (orbit.path) return ms > orbit.to ? `Its planned path only runs to ${date(orbit.to)}.` : null;
+  if (orbit.path) {
+    if (ms > orbit.to) return `Its planned path only runs to ${date(orbit.to)}.`;
+    // (In its first hour, still climbing away from the rocket: Horizons' path starts after that.)
+    if (ms < orbit.from)
+      return `Where it was isn’t known until ${formatDateTime(orbit.from, loc)}, just after its launch.`;
+    return null;
+  }
   const days = KNOWN_FOR_DAYS * 86400000;
   if (ms > orbit.epochMs + days)
     return `Where ${theName(def)} is on ${date(ms)} isn’t known yet: its orbit was measured on ${date(orbit.epochMs)}.`;
@@ -1093,9 +1099,7 @@ export function createInfo({
     if (!c) {
       const why = !orbit
         ? "Its path hasn’t loaded yet."
-        : s.ms < orbit.from
-          ? `It wasn’t launched until ${formatYearDate(def.launched, s.loc)}.`
-          : `Its planned path only runs to ${formatYearDate(orbit.to, s.loc)}.`;
+        : (cantRideWhy(def, orbit, s.ms, s.loc) ?? "Where it is can’t be worked out at this time.");
       return `<p class="note">${why}</p>${facts}`;
     }
     const you = craftFromYou(s, def.id, c);
@@ -1209,7 +1213,7 @@ export function createInfo({
       const into =
         p.shadow && p.shadow <= p.seen.to.ms + 30000 ? `, into the shadow at ${formatTime(p.shadow, s.loc)}` : "";
       const label = `${formatShortDate(start.ms, s.loc)}, ${whenButton(what.type, id, start.ms, s.loc, def.name)}`;
-      return `<dt>${label}</dt><dd>Up to ${p.top.alt.toFixed(0)}°, ${compassPoint(start.az)} to ${compassPoint(p.seen.to.az)}, mag ${p.mag.toFixed(1)}${into}</dd>`;
+      return `<dt>${label}</dt><dd>Up to ${p.seen.top.alt.toFixed(0)}°, ${compassPoint(start.az)} to ${compassPoint(p.seen.to.az)}, mag ${p.mag.toFixed(1)}${into}</dd>`;
     };
     const coming = passes.length
       ? `<dl>${passes.slice(0, 6).map(row).join("")}</dl>`
@@ -1509,7 +1513,9 @@ export function createInfo({
       if (!soon.length) continue;
       const when = soon
         .slice(0, 3)
-        .map((p) => `${whenButton("spacecraft", d.id, p.seen.from.ms, loc, d.name)} (${p.top.alt.toFixed(0)}° up)`);
+        .map(
+          (p) => `${whenButton("spacecraft", d.id, p.seen.from.ms, loc, d.name)} (${p.seen.top.alt.toFixed(0)}° up)`
+        );
       rows.push([
         `<button class=jump data-select=spacecraft data-id=${d.id} title='Look at ${theName(d)}'>${d.short}</button>`,
         when.join(", "),

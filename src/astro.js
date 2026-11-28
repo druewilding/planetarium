@@ -227,6 +227,9 @@ export function computeSky(ms, loc, above = null) {
   moon.angularRadius = Math.asin(MOON_RADIUS_KM / (moon.dist * AU_KM));
   moon.mag = moonIllum.mag;
   moon.phaseFraction = moonIllum.phase_fraction;
+  // (As seen from the Earth, wherever you are: the Earth's own phase, from the Moon, is
+  // the other way round, and that's what lights its dark side.)
+  moon.phaseFromEarth = moonIllum.phase_fraction;
   moon.phaseAngle = A.MoonPhase(time); // 0 new, 90 first quarter, 180 full…
   // The Earth's shadow, for lunar eclipses: in the world frame for drawing, and how much it dims the Moon.
   const shadow = earthShadow(time);
@@ -237,9 +240,10 @@ export function computeSky(ms, loc, above = null) {
     penumbraKm: shadow.penumbraKm,
     ...moonInShadow(shadow),
   };
-  if (above) {
+  if (above && above.world !== "moon") {
     // Off the ground (out by the Webb telescope, say) it's seen from somewhere else:
-    // further or nearer, and lit from a different angle.
+    // further or nearer, and lit from a different angle. (Not on it or over it: then
+    // it's the ground, or the globe below you.)
     const sunFromMoon = sun.vecAU.clone().sub(moon.vecAU);
     const phase = sunFromMoon.angleTo(moon.vecAU.clone().negate()) * R2D;
     moon.mag = moonMagnitude(phase, sunFromMoon.length(), moon.dist);
