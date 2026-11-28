@@ -1,7 +1,7 @@
 {
   "name": "planetarium",
   "version": "2.0.0",
-  "description": "An accurate, explorable sky: the Sun, Moon, planets and stars from anywhere on Earth at any time",
+  "description": "An accurate, explorable sky: the Sun, moons, planets and stars from anywhere in the solar system, at any time",
   "license": "ISC",
   "author": "Drue Wilding",
   "type": "module",
