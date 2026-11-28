@@ -17,10 +17,16 @@ export const LAYER_GROUPS = [
         label: "Clusters, nebulae & galaxies",
         hint: "Faint smudges that show on dark nights, and more of them zoomed in, as through binoculars or a telescope",
       },
-      { key: "atmosphere", label: "Atmosphere", hint: "Turn off to see a Moon-like black sky" },
+      // (None on the Moon: there's nothing to turn off.)
+      {
+        key: "atmosphere",
+        where: ["ground", "space"],
+        label: "Atmosphere",
+        hint: "Turn off to see a Moon-like black sky",
+      },
       {
         key: "ground",
-        where: "ground",
+        where: ["ground", "moon"],
         label: "Solid ground",
         hint: "Turn off to see through the earth: the sky below is always dark, with the hills outlined",
       },
@@ -37,10 +43,12 @@ export const LAYER_GROUPS = [
         hint: "The glow of towns and cities on the night sky, from NASA’s Black Marble map of the Earth at night. Turn off for the sky as it would be with no lights. Needs a connection",
       },
       { key: "refraction", where: "ground", label: "Refraction near horizon" },
+      // (Named for what hangs big in your sky, besides the Sun: the Moon on the Earth,
+      // the Earth on the Moon. See `companion` in worlds.js.)
       {
         key: "bigBodies",
-        label: "Enlarge Sun & Moon",
-        hint: "Zoomed out, a true-size Moon is a speck on a screen. Zoom in to see its real size",
+        label: (other) => `Enlarge Sun & ${other}`,
+        hint: (other) => `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`,
       },
     ],
   },
@@ -65,8 +73,14 @@ export const LAYER_GROUPS = [
         color: "#dcc2ff",
         hint: "Towns, villages, lighthouses, observatories, towers and masts you can see from here. © OpenStreetMap contributors",
       },
-      { key: "compass", where: "ground", label: "Horizon & compass", color: OVERLAY_COLORS.horizon },
-      { key: "spot", where: "space", label: "Where you came from", color: "var(--accent)" },
+      { key: "compass", where: ["ground", "moon"], label: "Horizon & compass", color: OVERLAY_COLORS.horizon },
+      {
+        key: "spot",
+        where: ["space", "moon"],
+        label: "Where you came from",
+        color: "var(--accent)",
+        hint: "Your place on the world below you, and from the Moon, your place back home on the Earth",
+      },
       { key: "monthMarks", where: "space", label: "Months along the Earth’s orbit", color: ORBIT_COLORS.earth },
     ],
   },
@@ -88,7 +102,12 @@ export const LAYER_GROUPS = [
       },
       { key: "ecliptic", label: "Ecliptic (planets’ highway)", color: OVERLAY_COLORS.ecliptic },
       { key: "equator", label: "Celestial equator", color: OVERLAY_COLORS.equator },
-      { key: "altAzGrid", where: "ground", label: "Altitude / azimuth grid", color: OVERLAY_COLORS.altAzGrid },
+      {
+        key: "altAzGrid",
+        where: ["ground", "moon"],
+        label: "Altitude / azimuth grid",
+        color: OVERLAY_COLORS.altAzGrid,
+      },
       { key: "eqGrid", label: "RA / Dec grid", color: OVERLAY_COLORS.eqGrid },
     ],
   },
@@ -149,8 +168,8 @@ export function createLayersPanel({ onChange }) {
     for (const item of group.items) {
       const label = document.createElement("label");
       label.className = "toggle";
-      rows.push({ where: item.where, el: label });
-      if (item.hint) label.title = item.hint;
+      rows.push({ where: item.where, el: label, item });
+      if (item.hint) label.title = typeof item.hint === "function" ? item.hint("Moon") : item.hint;
       const input = document.createElement("input");
       input.type = "checkbox";
       input.checked = layers[item.key];
@@ -164,7 +183,7 @@ export function createLayersPanel({ onChange }) {
         onChange(layers);
       });
       const span = document.createElement("span");
-      span.textContent = item.label;
+      span.textContent = typeof item.label === "function" ? item.label("Moon") : item.label;
       label.append(input, span);
       if (item.color) {
         const sw = document.createElement("i");
@@ -200,8 +219,16 @@ export function createLayersPanel({ onChange }) {
   });
 
   /** Show the layers for standing on the ground ("ground") or being up in space ("space"). */
-  function setPlace(place) {
-    for (const r of rows) r.el.hidden = !!r.where && r.where !== place;
+  /**
+   * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on it)
+   * or "space". `other` is what hangs big in your sky besides the Sun (the Moon, or the Earth).
+   */
+  function setPlace(place, other = "Moon") {
+    for (const r of rows) {
+      r.el.hidden = !!r.where && ![r.where].flat().includes(place);
+      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other);
+      if (typeof r.item.hint === "function") r.el.title = r.item.hint(other);
+    }
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";
   }
   setPlace("ground");

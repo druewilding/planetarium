@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
 import { createOrbits } from "../src/scene/orbits.js";
-import { surfaceDirection } from "../src/space.js";
+import { surfaceDirection } from "../src/worlds.js";
 
 // The shaders aren't compiled here: only the lines' geometry is checked.
 const shared = {
@@ -17,7 +17,7 @@ const MS = Date.parse("2026-11-24T10:30:00Z");
 
 /** You, `km` straight up above Oslo (J2000, AU, from the Earth's centre). */
 function above(km) {
-  const d = surfaceDirection(59.91, 10.75, MS);
+  const d = surfaceDirection("earth", 59.91, 10.75, MS);
   const r = (6371 + km) / AU_KM;
   return { x: d.x * r, y: d.y * r, z: d.z * r };
 }

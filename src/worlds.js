@@ -1,0 +1,131 @@
+// The worlds you can stand on: the Earth, and the Moon. Each has a centre (in
+// space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
+// its own axes, turning as it spins, so a place on it (latitude and longitude)
+// can be found in space, and the sky seen from there worked out.
+//
+// On the Moon, latitude and longitude are its own (selenographic): 0° N 0° E is
+// the middle of the side that faces the Earth, and east is towards the Sea of
+// Crises, as on maps of the Moon since 1961.
+
+import { Matrix4 } from "three";
+
+import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
+import { EARTH_RADIUS_KM } from "./constants.js";
+import { earthAxes } from "./space.js";
+
+/**
+ * Which way the Moon is turned at an instant: its own axes (x out through
+ * 0° N 0° E, y through 0° N 90° E, z through its north pole) as J2000
+ * directions, from the IAU's model of its spin (with its wobble, the libration).
+ */
+let moonAt = { ms: NaN, axes: null };
+export function moonAxes(ms) {
+  if (ms === moonAt.ms) return moonAt.axes;
+  const axis = A.RotationAxis(A.Body.Moon, new Date(ms));
+  const a0 = axis.ra * 15 * D2R;
+  const n = axis.north;
+  const node = { x: -Math.sin(a0), y: Math.cos(a0), z: 0 }; // where its equator crosses the Earth's, going north
+  const nxq = cross(n, node);
+  const w = (axis.spin % 360) * D2R;
+  const x = add(scale(node, Math.cos(w)), scale(nxq, Math.sin(w)));
+  const axes = { x, y: cross({ x: n.x, y: n.y, z: n.z }, x), z: { x: n.x, y: n.y, z: n.z } };
+  moonAt = { ms, axes };
+  return axes;
+}
+
+const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
+
+export const WORLDS = {
+  earth: {
+    id: "earth",
+    name: "Earth",
+    radiusKm: EARTH_RADIUS_KM,
+    // What hangs big in its sky, besides the Sun (for "Enlarge Sun & …"). On Mars it
+    // would be "Phobos & Deimos"; on Enceladus, "Saturn".
+    companion: "Moon",
+    centre: () => ({ x: 0, y: 0, z: 0 }),
+    axes: earthAxes,
+  },
+  moon: {
+    id: "moon",
+    name: "Moon",
+    radiusKm: MOON_RADIUS_KM,
+    companion: "Earth",
+    centre: (ms) => {
+      const v = A.GeoMoon(A.MakeTime(new Date(ms)));
+      return { x: v.x, y: v.y, z: v.z };
+    },
+    axes: moonAxes,
+  },
+};
+
+/** The direction from a world's centre out through a place on it (J2000, a unit vector). */
+export function surfaceDirection(world, lat, lon, ms) {
+  const { x, y, z } = WORLDS[world].axes(ms);
+  const cl = Math.cos(lat * D2R);
+  const a = cl * Math.cos(lon * D2R);
+  const b = cl * Math.sin(lon * D2R);
+  const c = Math.sin(lat * D2R);
+  return { x: a * x.x + b * y.x + c * z.x, y: a * x.y + b * y.y + c * z.y, z: a * x.z + b * y.z + c * z.z };
+}
+
+/** The other way: the latitude and longitude (degrees) under a J2000 direction from a world's centre. */
+export function latLonOf(world, d, ms) {
+  const { x, y, z } = WORLDS[world].axes(ms);
+  const u = unit(d);
+  return { lat: Math.asin(Math.max(-1, Math.min(1, dot(u, z)))) / D2R, lon: Math.atan2(dot(u, y), dot(u, x)) / D2R };
+}
+
+/**
+ * Where you are, from the Earth's centre (J2000, AU): `km` above a place on a
+ * world (0 standing on it).
+ */
+export function positionOn(world, lat, lon, ms, km = 0) {
+  const c = WORLDS[world].centre(ms);
+  const d = surfaceDirection(world, lat, lon, ms);
+  const r = (WORLDS[world].radiusKm + km) / AU_KM;
+  return { x: c.x + d.x * r, y: c.y + d.y * r, z: c.z + d.z * r };
+}
+
+/**
+ * The view frame standing on a world: J2000 → your horizon (x east, y up, z
+ * south), as a Matrix4. North is along the ground towards the world's north pole.
+ */
+export function surfaceFrame(world, lat, lon, ms, out = new Matrix4()) {
+  const up = surfaceDirection(world, lat, lon, ms);
+  const pole = WORLDS[world].axes(ms).z;
+  let east = cross(pole, up);
+  // (At a pole, any way is south: take the one towards 0° longitude as "north".)
+  if (Math.hypot(east.x, east.y, east.z) < 1e-9) east = WORLDS[world].axes(ms).y;
+  east = unit(east);
+  const north = cross(up, east);
+  return out.set(east.x, east.y, east.z, 0, up.x, up.y, up.z, 0, -north.x, -north.y, -north.z, 0, 0, 0, 0, 1);
+}
+
+/**
+ * The place on a world nearest to a point in space (J2000, AU, from the Earth's
+ * centre): the one right under it, where it's straight overhead.
+ */
+export function placeUnder(world, pos, ms) {
+  const c = WORLDS[world].centre(ms);
+  return latLonOf(world, { x: pos.x - c.x, y: pos.y - c.y, z: pos.z - c.z }, ms);
+}
+
+/** Going round a world: the shortest way from one place to another, `k` of the way (0…1). */
+export function alongGreatCircle(from, to, k) {
+  const v = (p) => {
+    const cl = Math.cos(p.lat * D2R);
+    return { x: cl * Math.cos(p.lon * D2R), y: cl * Math.sin(p.lon * D2R), z: Math.sin(p.lat * D2R) };
+  };
+  const a = v(from);
+  const b = v(to);
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+  if (angle < 1e-9) return { lat: to.lat, lon: to.lon };
+  const s = Math.sin(angle);
+  const p = add(scale(a, Math.sin((1 - k) * angle) / s), scale(b, Math.sin(k * angle) / s));
+  return { lat: Math.asin(Math.max(-1, Math.min(1, p.z))) / D2R, lon: Math.atan2(p.y, p.x) / D2R };
+}

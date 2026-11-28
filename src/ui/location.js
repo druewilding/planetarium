@@ -1,7 +1,10 @@
 // Location: defaults (browser time zone → nearest big city, then geolocation),
 // a world map dialog with live day/night shading, city search and lat/lon entry.
+// Standing on the Moon, the same map is the Moon's, with its places instead of
+// cities (and no "Use my location": nobody's really there).
 
 import { A, Body, D2R } from "../astro.js";
+import { MOON_SITES, moonPlaceName, subEarthPoint, subSolarPoint } from "../lunar.js";
 
 const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -129,7 +132,22 @@ function distanceKm(lat1, lon1, lat2, lon2) {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 
-export function createLocation({ cities, land, onChange, getTime }) {
+// Points on the map that aren't towns: the poles, and where the equator meets the
+// line through Greenwich. (The poles a touch short of 90°, where east and west would
+// be lost; drawn at the map's edge.) Pale blue dots, named like the cities.
+export const EARTH_POINTS = [
+  { name: "North Pole", lat: 89.99, lon: 0, mapLat: 90 },
+  { name: "South Pole", lat: -89.99, lon: 0, mapLat: -90 },
+  { name: "0° N 0° E", lat: 0, lon: 0, tz: "Etc/UTC" },
+];
+
+const MOON_KIND = { landing: "Landing", crater: "Crater", sea: "Sea", basin: "Basin", point: "" };
+
+/**
+ * `moon`: { getSpot, onChange } for standing on the Moon, and `getWorld` says
+ * which world's map the location button opens ("earth" or "moon").
+ */
+export function createLocation({ cities, land, onChange, getTime, moon = null, getWorld = () => "earth" }) {
   const $ = (id) => document.getElementById(id);
   const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const cityRecords = cities.map(([name, country, lat, lon, tz]) => ({ name, country, lat, lon, tz, key: fold(name) }));
@@ -205,7 +223,58 @@ export function createLocation({ cities, land, onChange, getTime }) {
   shade.width = 360;
   shade.height = 180;
   const shadeCtx = shade.getContext("2d");
-  let current = null;
+  let current = null; // your place on the Earth
+  let mode = "earth"; // whose map is open
+  const here = () => (mode === "moon" ? moon.getSpot() : current);
+  const moonImage = new Image();
+  let moonImageWanted = false;
+  moonImage.onload = () => redraw();
+
+  /**
+   * The dots on the map, biggest first (so they're kept when it's crowded): the
+   * poles and 0° N 0° E, then the cities; or on the Moon, where the Earth is
+   * overhead and the Moon's places. Each knows the place it stands you in.
+   */
+  let records = [];
+  function setRecords() {
+    if (mode === "moon") {
+      const under = subEarthPoint(getTime());
+      records = [
+        {
+          name: "Earth overhead",
+          country: "Where the Earth is straight up",
+          lat: under.lat,
+          lon: under.lon,
+          special: true,
+          key: "earth overhead",
+          place: () => ({ lat: under.lat, lon: under.lon, name: moonPlaceName(under.lat, under.lon) }),
+        },
+        ...MOON_SITES.map((m) => ({
+          name: m.name,
+          country: m.kind === "landing" ? `Landing · ${m.year}` : MOON_KIND[m.kind],
+          lat: m.lat,
+          lon: m.lon,
+          mapLat: m.kind === "point" ? m.lat : undefined,
+          special: m.kind === "point",
+          key: fold(m.name),
+          place: () => ({ lat: Math.max(-89.99, Math.min(89.99, m.lat)), lon: m.lon, name: m.name }),
+        })),
+      ];
+    } else {
+      records = [
+        ...EARTH_POINTS.map((p) => ({
+          ...p,
+          country: "",
+          special: true,
+          key: fold(p.name),
+          place: () => ({ ...fromPoint(p.lat, p.lon, p.tz ? { tz: p.tz } : {}), name: p.name }),
+        })),
+        ...cityRecords.map((c) => ({ ...c, place: () => cityLocation(c) })),
+      ];
+    }
+  }
+  /** A place from a point on the open map. */
+  const pointHere = (lat, lon) => (mode === "moon" ? { lat, lon, name: moonPlaceName(lat, lon) } : fromPoint(lat, lon));
 
   // The map is equirectangular and can zoom and pan. It wraps east–west, so
   // the Pacific can sit in the middle.
@@ -261,11 +330,19 @@ export function createLocation({ cities, land, onChange, getTime }) {
   new ResizeObserver(resize).observe(canvas);
 
   function drawNightShade(ms) {
-    const t = A.MakeTime(new Date(ms));
-    const eq = A.Equator(Body.Sun, t, new A.Observer(0, 0, 0), true, true);
-    const gast = A.SiderealTime(t);
-    const subLat = eq.dec * D2R;
-    const subLon = (eq.ra - gast) * 15 * D2R;
+    let subLat;
+    let subLon;
+    if (mode === "moon") {
+      const sub = subSolarPoint(ms);
+      subLat = sub.lat * D2R;
+      subLon = sub.lon * D2R;
+    } else {
+      const t = A.MakeTime(new Date(ms));
+      const eq = A.Equator(Body.Sun, t, new A.Observer(0, 0, 0), true, true);
+      const gast = A.SiderealTime(t);
+      subLat = eq.dec * D2R;
+      subLon = (eq.ra - gast) * 15 * D2R;
+    }
     const img = shadeCtx.createImageData(shade.width, shade.height);
     for (let y = 0; y < shade.height; y++) {
       const lat = (90 - (y + 0.5)) * D2R;
@@ -273,8 +350,14 @@ export function createLocation({ cities, land, onChange, getTime }) {
         const lon = (x + 0.5 - 180) * D2R;
         const sinAlt = Math.sin(lat) * Math.sin(subLat) + Math.cos(lat) * Math.cos(subLat) * Math.cos(lon - subLon);
         const alt = Math.asin(sinAlt) / D2R;
-        // Day 0, twilight ramps to full night at −18°.
-        const night = alt > 0 ? 0 : Math.min(1, 0.35 + (-alt / 18) * 0.65);
+        // Day 0, twilight ramps to full night at −18°. (No air on the Moon, so no
+        // twilight: just a soft edge, about the width of the Sun.)
+        const night =
+          mode === "moon"
+            ? Math.min(1, Math.max(0, (0.5 - alt) / 1.5)) * 0.9
+            : alt > 0
+              ? 0
+              : Math.min(1, 0.35 + (-alt / 18) * 0.65);
         const i = (y * shade.width + x) * 4;
         img.data[i] = 2;
         img.data[i + 1] = 4;
@@ -296,9 +379,9 @@ export function createLocation({ cities, land, onChange, getTime }) {
     dots = [];
     const cell = DOT_SPACING;
     const grid = new Map();
-    for (const c of cityRecords) {
+    for (const c of records) {
       const x = nearX(c.lon);
-      const y = toY(c.lat);
+      const y = Math.max(5, Math.min(H - 5, toY(c.mapLat ?? c.lat)));
       if (x < -cell || x > W + cell || y < -cell || y > H + cell) continue;
       const gx = Math.floor(x / cell);
       const gy = Math.floor(y / cell);
@@ -337,7 +420,7 @@ export function createLocation({ cities, land, onChange, getTime }) {
     if (!W) return;
     const s = scale();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#0d2a4a";
+    ctx.fillStyle = mode === "moon" ? "#111" : "#0d2a4a";
     ctx.fillRect(0, 0, W, H);
 
     // Every copy of the world that shows, east–west.
@@ -363,9 +446,13 @@ export function createLocation({ cities, land, onChange, getTime }) {
     }
     ctx.stroke();
 
+    // The Moon: its photo map (0° E in the middle, as the globe's).
+    if (mode === "moon" && moonImage.complete && moonImage.naturalWidth) {
+      for (const k of copies) ctx.drawImage(moonImage, toX(-180 + k), toY(90), 360 * s, 180 * s);
+    }
     ctx.fillStyle = "#3f6b4a";
     ctx.strokeStyle = "#5d8c66";
-    for (const k of copies) {
+    for (const k of mode === "moon" ? [] : copies) {
       for (const poly of land) {
         ctx.beginPath();
         poly.forEach(([lon, lat], i) => (i ? ctx.lineTo(toX(lon + k), toY(lat)) : ctx.moveTo(toX(lon + k), toY(lat))));
@@ -381,20 +468,25 @@ export function createLocation({ cities, land, onChange, getTime }) {
     // Cities: small dots that swell as the pointer comes near.
     placeDots();
     hovered = pointer ? dotNear(pointer.x, pointer.y, 14) : null;
-    ctx.fillStyle = "rgba(255, 236, 200, 0.85)";
-    ctx.beginPath();
-    for (const d of dots) {
-      const near = pointer ? Math.max(0, 1 - Math.hypot(d.x - pointer.x, d.y - pointer.y) / 60) : 0;
-      const r = d === hovered ? 4.5 : 1.6 + 1.8 * near;
-      ctx.moveTo(d.x + r, d.y);
-      ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
+    // (The poles, 0° N 0° E and where the Earth is overhead in pale blue.)
+    for (const special of [false, true]) {
+      ctx.fillStyle = special ? "rgba(159, 208, 255, 0.95)" : "rgba(255, 236, 200, 0.85)";
+      ctx.beginPath();
+      for (const d of dots) {
+        if (!!d.city.special !== special) continue;
+        const near = pointer ? Math.max(0, 1 - Math.hypot(d.x - pointer.x, d.y - pointer.y) / 60) : 0;
+        const r = d === hovered ? 4.5 : (special ? 2.4 : 1.6) + 1.8 * near;
+        ctx.moveTo(d.x + r, d.y);
+        ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
-    ctx.fill();
 
     // Current location
-    if (current) {
-      const x = nearX(current.lon);
-      const y = toY(current.lat);
+    const cur = here();
+    if (cur) {
+      const x = nearX(cur.lon);
+      const y = toY(cur.lat);
       ctx.strokeStyle = "#fff";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -453,10 +545,14 @@ export function createLocation({ cities, land, onChange, getTime }) {
   }
 
   function choose(loc) {
-    current = loc;
+    if (mode === "moon") moon.onChange(loc);
+    else {
+      current = loc;
+      onChange(loc, { animate: true });
+    }
     setInputs(loc);
+    $("location-title").textContent = loc.name;
     drawMap();
-    onChange(loc, { animate: true });
   }
 
   const cityLocation = (c) => ({ lat: c.lat, lon: c.lon, name: `${c.name}, ${c.country}`, tz: c.tz });
@@ -466,7 +562,27 @@ export function createLocation({ cities, land, onChange, getTime }) {
   const canHover = window.matchMedia("(hover: hover) and (pointer: fine)");
 
   $("location-btn").addEventListener("click", () => {
-    setInputs(current);
+    const was = mode;
+    mode = getWorld() === "moon" && moon ? "moon" : "earth";
+    if (mode === "moon" && !moonImageWanted) {
+      moonImageWanted = true;
+      moonImage.src = "textures/moon.jpg";
+    }
+    if (mode !== was) Object.assign(map, { lon: 0, lat: 0, zoom: 1 });
+    setRecords();
+    const at = here();
+    setInputs(at);
+    $("location-title").textContent = at.name;
+    $("city-search").placeholder = mode === "moon" ? "Search the Moon: Apollo 11, Tycho…" : "Search for a city…";
+    $("geo-btn").hidden = mode === "moon";
+    $("map-hint").textContent =
+      mode === "moon"
+        ? "Click a dot to stand at that place (landings, craters, seas, the poles), or anywhere else for that exact spot. The near side, always facing the Earth, is in the middle. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now."
+        : "Click a dot to choose that city, or anywhere else on the map for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now.";
+    canvas.setAttribute(
+      "aria-label",
+      `${mode === "moon" ? "Map of the Moon" : "World map"}. Click to choose a location.`
+    );
     drawNightShade(getTime());
     dialog.showModal();
     resize();
@@ -538,9 +654,9 @@ export function createLocation({ cities, land, onChange, getTime }) {
     // just that spot, and the map stays open to fine-tune it.
     const dot = dotNear(p.x, p.y, e.pointerType === "mouse" ? 14 : 22);
     if (dot) {
-      choose(cityLocation(dot.city));
+      choose(dot.city.place());
       dialog.close();
-    } else choose(fromPoint(Math.max(-89.9, Math.min(89.9, latAt(p.y))), lonAt(p.x)));
+    } else choose(pointHere(Math.max(-89.9, Math.min(89.9, latAt(p.y))), lonAt(p.x)));
   };
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
@@ -580,7 +696,7 @@ export function createLocation({ cities, land, onChange, getTime }) {
   const goTo = (at) => {
     if (coords.value === applied) return;
     applied = coords.value;
-    choose(fromPoint(Math.max(-89.9, Math.min(89.9, at.lat)), at.lon));
+    choose(pointHere(Math.max(-89.9, Math.min(89.9, at.lat)), at.lon));
   };
   coords.addEventListener("change", () => {
     const at = typed();
@@ -613,7 +729,7 @@ export function createLocation({ cities, land, onChange, getTime }) {
         li.setAttribute("aria-selected", String(i === active));
         li.innerHTML = "<span></span><small></small>";
         li.firstChild.textContent = c.name;
-        li.lastChild.textContent = c.country;
+        li.lastChild.textContent = c.country ?? "";
         li.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           pickCity(c);
@@ -624,7 +740,7 @@ export function createLocation({ cities, land, onChange, getTime }) {
     results.hidden = matches.length === 0;
   }
   function pickCity(c) {
-    choose(cityLocation(c));
+    choose(c.place());
     $("city-search").value = "";
     results.hidden = true;
     dialog.close();
@@ -634,8 +750,8 @@ export function createLocation({ cities, land, onChange, getTime }) {
     if (!q) {
       matches = [];
     } else {
-      const starts = cityRecords.filter((c) => c.key.startsWith(q));
-      const contains = cityRecords.filter((c) => !c.key.startsWith(q) && c.key.includes(q));
+      const starts = records.filter((c) => c.key.startsWith(q));
+      const contains = records.filter((c) => !c.key.startsWith(q) && c.key.includes(q));
       matches = [...starts, ...contains].slice(0, 8);
     }
     active = 0;
@@ -652,10 +768,11 @@ export function createLocation({ cities, land, onChange, getTime }) {
     }
   });
 
+  /** Your place on the Earth (shown on the button, unless you're on the Moon). */
   function set(loc) {
     current = loc;
-    $("location-name").textContent = loc.name;
-    $("location-title").textContent = loc.name;
+    if (getWorld() !== "moon") $("location-name").textContent = loc.name;
+    if (mode === "earth") $("location-title").textContent = loc.name;
   }
 
   return { initialGuess, requestGeolocation, set, fromPoint, fromLink };

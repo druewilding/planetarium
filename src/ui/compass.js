@@ -1,6 +1,7 @@
 // On-screen compass, "heading up": the rose turns as you look around, a wedge
 // shows the field of view, and the Sun and Moon sit on the rim at their
-// azimuths. Drag the rose to turn; tap a direction, the Sun or the Moon to face it.
+// azimuths (on the Moon, the Sun and the Earth). Drag the rose to turn; tap a
+// direction, the Sun or the Moon to face it.
 
 import { compassPoint } from "../astro.js";
 
@@ -105,10 +106,15 @@ export function createCompass(container, { onTurn, onFace, onFaceBody }) {
 
   // ---- Per-frame update ----
   let last = "";
-  function update({ az, alt, hfov, sunAz, sunAlt, moonAz, moonAlt }) {
-    const key = `${az.toFixed(1)}|${hfov.toFixed(1)}|${sunAz.toFixed(1)}|${moonAz.toFixed(1)}|${sunAlt > 0}|${moonAlt > 0}|${alt.toFixed(0)}`;
+  /** `other`: what's on the rim with the Sun, "Moon" (on the Earth) or "Earth" (on the Moon). */
+  function update({ az, alt, hfov, sunAz, sunAlt, moonAz, moonAlt, other = "Moon" }) {
+    const key = `${az.toFixed(1)}|${hfov.toFixed(1)}|${sunAz.toFixed(1)}|${moonAz.toFixed(1)}|${sunAlt > 0}|${moonAlt > 0}|${alt.toFixed(0)}|${other}`;
     if (key === last) return;
     last = key;
+    if (bodies.moon.classList.contains("earth") !== (other === "Earth")) {
+      bodies.moon.classList.toggle("earth", other === "Earth");
+      bodies.moon.querySelector("title").textContent = `Face the ${other}`;
+    }
     rose.setAttribute("transform", `rotate(${-az})`);
     // Keep letters upright while the rose turns.
     for (const l of letters) l.text.setAttribute("transform", `rotate(${az} ${l.x} ${l.y})`);

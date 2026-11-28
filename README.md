@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -108,7 +108,7 @@ sky with no connection (the hills and place names need one the first time you vi
 - **Location:** a world map showing live day/night shading, a search over 1,250 cities (with correct local time zones
   and daylight saving), or typed coordinates. The map zooms and pans (scroll, pinch or drag), and shows the cities as
   dots: the biggest when zoomed out, more as you zoom in. Dots swell as the pointer comes near, and clicking one stands
-  you in that city. Changing location glides smoothly.
+  you in that city. The North and South Poles and 0° N 0° E are pale blue dots. Changing location glides smoothly.
 - **Lift off:** rise straight off the ground, still looking the way you were (zoomed back out, if you were zoomed in). You're a kilometre up in half a second: the hills, with their names, and the lakes and sea fall away below you as the far land comes into view, then the sky
   darkens to black as the air thins. The view tips down a little, as far as it can while what you were looking at stays in sight:
   turn round (or press Face the Earth) to see the Earth below you, lit by the Sun, with city lights on its night side and your spot marked. The stars, the Moon, the planets and their
@@ -120,6 +120,24 @@ sky with no connection (the hills and place names need one the first time you vi
   the Earth, the Earth's round the Sun (with where it will be on the first of each month) and the planets', each
   named in its own colour and fading with distance, so the far side of an orbit is a ghost of its near side. **Back
   to the ground** brings you down over wherever your spot has turned to, turning back to the view you had.
+- **Go to the Moon:** the Moon's card has **Go there**. You lift off, turn to the Moon and fly to it, faster than
+  light: a few seconds, with the Earth falling away behind and the Moon growing ahead, then you come down on the
+  place nearest where you were, where the Earth hangs (nearly) straight overhead. The clock keeps the time back home,
+  so it's "if I were there right now, what would I see?". On the Moon there's no air: the sky is black even by day,
+  with the stars out beside the Sun, there's no twilight and no light pollution, and the grey, dusty ground ends in a
+  sharp horizon. Its north is the Moon's own pole. The Earth is in the sky instead of the Moon, turning, at the
+  opposite phase to the Moon's back home, and lighting the lunar night (a full Earth about 50 times as brightly as a
+  full Moon lights ours); the eye adapts to it, as it does to the Moon from the Earth, and your home is marked on it
+  once it's big enough. From the near side it never rises or sets, only wobbling a little as the Moon rocks to and
+  fro; near the edge of the near side it bobs up and down on the horizon each month, and from the far side it's never
+  seen at all. When it passes in front of the Sun (a lunar eclipse back home), the Sun goes out.
+  The location button shows where you are in the Moon's own latitude and longitude, and opens a map of the Moon
+  with day and night as they are now, where the Earth is overhead, and the places worth knowing: the Apollo landings
+  and the robots before and since (Luna, Lunokhod, Chang'e, Chandrayaan-3), the big craters, the dark seas and the
+  basins, the poles and 0° N 0° E. It works like the Earth's map: zoom and drag, dots that name themselves as the pointer comes near, a search over the Moon's places, and typed latitude and longitude. Tap a dot, or anywhere, to stand there. On the Moon, **Enlarge Sun & Earth** takes the place of Enlarge Sun & Moon, and the compass shows the Earth on its rim. The info panel works from there too:
+  every rise and set is days apart (a day on the Moon lasts a month), with dates, and every distance is from where
+  you are. **Lift off** works just the same, rising over the Moon (up to 50,000 km) with it below you, turning
+  slowly; and the Earth's card has **Go there** too, flying you back to where you left.
 - **Overlays:** the Sun's path today with hour marks, the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -197,7 +215,10 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on, so `lat` and `lon` will mean the same thing on the Moon or Mars. `sel` is `sun`, `moon`,
+you're standing on: `earth` or `moon`. On the Moon, `lat` and `lon` are the Moon's own, and `home=59.91,10.74` is your
+place on the Earth (whose time zone, `tz`, the clock keeps):
+`#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above either, `up` (km) and `from` (when you
+took off) say where you're floating. `sel` is `sun`, `moon`,
 `planet:Mars`, `satellite:Io` (a planet's moon), `star:Sirius` (or a Hipparcos number, `star:32349`), `con:Ori` or
 `dso:M31` (a cluster, nebula or galaxy: `dso:NGC5139`, `dso:LMC`). Editing the address in place jumps
 there.
@@ -251,6 +272,9 @@ planetarium/
 │   ├── png.js             # decoding map tiles by hand
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon): places on them, and their horizons
+│   ├── lunar.js           # on the Moon: its places, the Earth's phase and light, rising and setting there
+│   ├── voyage.js          # flying from one world to the other
 │   ├── stars.js           # more about the stars: names, temperatures, true brightness, pole stars
 │   ├── eclipses.js        # the Earth's shadow on the Moon, and finding eclipses
 │   ├── constants.js       # sizes and distances shared by the astronomy and the drawing
@@ -260,7 +284,7 @@ planetarium/
 │   ├── trail.js           # the trail of what you've looked at, for the info panel's back arrow
 │   ├── scene/
 │   │   ├── atmosphere.js  # scattering model (GLSL + JS twin)
-│   │   ├── earth.js       # the Earth seen from above, drawn into the sky
+│   │   ├── earth.js       # the Earth (and the Moon) seen from above, drawn into the sky
 │   │   ├── bodies.js      # Sun, Moon, ground
 │   │   ├── points.js      # stars and planets as points
 │   │   ├── deepsky.js     # clusters, nebulae and galaxies as soft glows
@@ -270,7 +294,7 @@ planetarium/
 │   │   ├── orbits.js      # the Moon's, the Earth's and the planets' orbits, in perspective
 │   │   ├── moonorbits.js  # the moons' orbits round their planets, on the sky
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
-│   └── ui/                # time bar, compass, location dialog, info panel, layers, search, labels, camera
+│   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land outlines (compact JSON)
 ├── textures/            # the Moon, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
@@ -293,6 +317,7 @@ planetarium/
   distances are the usual modern estimates
 - Moonlit sky (for what's up tonight): Krisciunas & Schaefer, [A model of the brightness of moonlight](https://doi.org/10.1086/132921) (1991)
 - Moon texture: [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO, public domain)
+- Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day, its city lights and its seas: NASA's Blue Marble and Earth at Night (public domain), as prepared for
   the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)
 - Light pollution: NASA's [Black Marble](https://earthobservatory.nasa.gov/features/NightLights) night lights (VIIRS,
@@ -312,8 +337,8 @@ planetarium/
 1. ✅ The sky from your location
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
-3. Fly-to travel between bodies, orbit trails
-4. Standing on the Moon: Earth's phases, the two-week day
+3. Fly-to travel between bodies: ✅ to the Moon and back; still to come: the planets, orbit trails
+4. ✅ Standing on the Moon: Earth's phases, the two-week day
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
 6. The Martian sky, with its blue sunset

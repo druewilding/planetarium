@@ -12,6 +12,20 @@ import {
 import { deepTimeNote, howToSee } from "../deepsky.js";
 import { lunarEclipsesFrom, nextTotalSolarEclipse, solarEclipsesFrom } from "../eclipses.js";
 import { describeSky } from "../lightpollution.js";
+import {
+  earthFrom,
+  earthshineLux,
+  formatMoonLatLon,
+  LUNAR_DAY_DAYS,
+  luxToMag,
+  moonDistanceKm,
+  moonSiteAt,
+  riseSetOnMoon,
+  subEarthPoint,
+  towardsBody,
+  towardsEarth,
+  towardsSky,
+} from "../lunar.js";
 import { glare, moonEventsBetween, MOONS_OF, moonsOf, nextMoonEvents, SATELLITES } from "../satellites.js";
 import { seasonAt } from "../season.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
@@ -39,7 +53,8 @@ const backButton = (to) => {
 // Straight back to the overview, from a long trail (when the back arrow wouldn't go there itself).
 const OVERVIEW_BUTTON = `<button class="icon-btn small info-overview" data-action="overview" aria-label="Back to the overview" title="Back to the overview">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>`;
-const goButton = (text) => `<button class='chip small' data-action=go>${text}</button>`;
+const goButton = (text, title = "") =>
+  `<button class='chip small' data-action=go${title ? ` title='${title.replace(/'/g, "’")}'` : ""}>${text}</button>`;
 const FEATURE_KIND = {
   peak: "Mountain",
   city: "City",
@@ -56,6 +71,8 @@ const STARS_TIP =
   "<p class=note>Turn off the <strong>Atmosphere</strong> layer to see the stars and planets that are up there right now.</p>";
 
 const YEAR_MS = 365.25 * 86400000;
+// What a full Moon gives on the Earth (magnitude −12.7), in lux.
+const FULL_MOON_LUX = 10 ** (-0.4 * (-12.7 + 14.18));
 /** A number rounded to `digits` significant figures, with English separators like the rest of the panel. */
 const sig = (v, digits) => Number(v.toPrecision(digits)).toLocaleString("en-GB", { maximumFractionDigits: 1 });
 const year = (y) => (y > 0 ? String(y) : `${1 - y} BCE`);
@@ -249,8 +266,8 @@ export function createInfo({
   }
 
   /** A time to jump to, looking at something: the clock goes there, and the view turns to it. */
-  const whenButton = (type, id, ms, loc, name) =>
-    `<button class="jump" data-select="${type}" data-id="${esc(id ?? "")}" data-when="${ms}" title="Go to ${formatTime(ms, loc)} and look at ${esc(name)}">${formatTime(ms, loc)}</button>`;
+  const whenButton = (type, id, ms, loc, name, text = formatTime(ms, loc)) =>
+    `<button class="jump" data-select="${type}" data-id="${esc(id ?? "")}" data-when="${ms}" title="Go to ${text} and look at ${esc(name)}">${text}</button>`;
   /**
    * The same for an astronomy-engine time (or an event holding one), looking at `what`
    * ({ type, id, name }); "—" for none.
@@ -259,6 +276,172 @@ export function createInfo({
     d ? whenButton(what.type, what.id, (d.date ?? d.time.date).getTime(), loc, what.name) : "—";
   const SUN = { type: "sun", name: "the Sun" };
   const MOON = { type: "moon", name: "the Moon" };
+  const EARTH = { type: "earth", name: "the Earth" };
+
+  // ---------------------------------------------------------------- On the Moon
+  // Standing on the Moon, everything rises and sets about once a month, as it
+  // turns, so the times come with their dates. They're in your home time zone,
+  // like the clock.
+
+  const onMoon = (s) => s.standingOn === "moon";
+  const an = (word) => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+
+  /**
+   * Rises, highest and sets, seen from your place on the Moon. `key` names the thing.
+   * A month's search is slow, so each answer is kept until the first of its times has
+   * gone by (or a day has), however fast the clock runs.
+   */
+  const moonTimes = new Map();
+  function moonRows(s, key, towards, what) {
+    const { spot, ms, loc } = s;
+    const id = `${key}|${spot.lat.toFixed(2)}|${spot.lon.toFixed(2)}`;
+    let kept = moonTimes.get(id);
+    if (!kept || ms < kept.from || ms >= kept.until) {
+      const found = riseSetOnMoon(spot, towards, ms);
+      const until = Math.min(ms + DAY, ...[found.rise, found.set, found.highest.ms].filter((v) => v != null && v > ms));
+      if (moonTimes.size > 64) moonTimes.clear();
+      kept = { from: ms, until, rs: found };
+      moonTimes.set(id, kept);
+    }
+    const { rs } = kept;
+    const t = (v) => (v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTime(v, loc)));
+    const highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
+    if (rs.always === "up") return `<dt>Rise / set</dt><dd>Never sets here</dd>${highest}`;
+    if (rs.always === "down") return "<dt>Rise / set</dt><dd>Never rises here</dd>";
+    return `<dt>Rises</dt><dd>${t(rs.rise)}</dd>${highest}<dt>Sets</dt><dd>${t(rs.set)}</dd>`;
+  }
+
+  /** Light from the Earth now, where you are (on a surface facing it). */
+  const earthNow = (s) => cached(`earth|${s.ms}`, () => earthFrom(s.youAU, s.ms));
+
+  /** "Full", "a thin crescent"…: the Earth's phase from how much of it is lit. */
+  function earthPhaseName(lit) {
+    if (lit > 0.97) return "Full Earth";
+    if (lit > 0.6) return "Gibbous";
+    if (lit > 0.4) return "Half lit";
+    if (lit > 0.05) return "Crescent";
+    return "New Earth: its night side faces you";
+  }
+
+  function sunOnMoon(s, full) {
+    const sun = s.sky.sun;
+    const covered = 1 - sun.visibleFraction;
+    const eclipseRow =
+      covered > 0 && sun.alt > -1
+        ? `<dt>Eclipse</dt><dd>${covered >= 0.9999 ? "The Earth covers it all!" : `${(covered * 100).toFixed(0)}% covered by the Earth`}</dd>`
+        : "";
+    let html = `<dl>${position(sun, null)}${eclipseRow}${moonRows(s, "sun", towardsBody(Body.Sun), SUN)}</dl>`;
+    if (!full) return html;
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Distance</dt><dd>${((sun.dist * AU_KM) / 1e6).toFixed(2)} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
+      <dt>Apparent size</dt><dd>${(sun.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
+      <dt>A day here</dt><dd>${LUNAR_DAY_DAYS} Earth days, sunrise to sunrise</dd>
+    </dl>
+    <p class="note">A day on the Moon lasts a month: about two weeks of sunshine, then two weeks of night. With no air to scatter its light, the sky stays black all day, and the Sun is a hard white disc with no glow round it. The rocks reach over 100 °C at noon, and fall to −170 °C before dawn.</p></div>`;
+    return html;
+  }
+
+  /** The Earth, from the Moon: where it hangs, its phase, and how far home is. */
+  function earthOnMoon(s, full) {
+    const earth = s.sky.earth;
+    const e = earthNow(s);
+    const lux = earthshineLux(e);
+    const ratio = lux / FULL_MOON_LUX;
+    let html = `<dl>${position(earth, null)}
+      <dt>Phase</dt><dd>${earthPhaseName(e.lit)} · ${(e.lit * 100).toFixed(0)}% lit</dd>
+      ${moonRows(s, "earth", towardsEarth, EARTH)}</dl>`;
+    if (!full) return html;
+    const km = Math.round(e.km).toLocaleString("en-GB");
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Distance</dt><dd>${km} km</dd>
+      <dt>Light travel time</dt><dd>${(e.km / LIGHT_SPEED_KM_S).toFixed(2)} s</dd>
+      <dt>Across the sky</dt><dd>${(earth.angularRadius * 2 * R2D).toFixed(1)}° · nearly four times the Moon’s width from home</dd>
+      <dt>Brightness</dt><dd>mag ${luxToMag(lux).toFixed(1)}</dd>
+      ${ratio > 0.5 ? `<dt>Lights the ground</dt><dd>${ratio > 1.5 ? `about ${sig(ratio, 2)} times` : "about"} as brightly as a full Moon lights the Earth</dd>` : ""}
+      <dt>Home</dt><dd>${esc(s.loc.name)}</dd>
+    </dl>
+    <p class="note">From the side of the Moon that faces it, the Earth hangs in much the same place in the sky all month, only wobbling a little as the Moon rocks to and fro (libration), while the Sun and stars go slowly round. And it turns: watch for a day and you’ll see the whole of it go by.</p>
+    <p class="note">Its phases go the opposite way to the Moon’s: when it’s a new Moon back home, the Earth is full here, and lights the lunar night far more brightly than a full Moon lights ours.</p></div>`;
+    return html;
+  }
+
+  /**
+   * Why the place you're at (or near, or in) is on the map: its story. With its name,
+   * when you're only near it, or in a sea that isn't what you're called after.
+   */
+  function siteNote(spot) {
+    const at = moonSiteAt(spot.lat, spot.lon);
+    if (!at?.site.note) return "";
+    const label = at.near || at.site.name !== spot.name ? `<strong>${esc(at.site.name)}:</strong> ` : "";
+    return `<p class="note">${label}${at.site.note}</p>`;
+  }
+
+  /** The Moon itself, while you're standing on it. */
+  function moonUnderfoot(s) {
+    const { spot, sky } = s;
+    const under = subEarthPoint(s.ms);
+    const fromMiddle = moonDistanceKm(spot, { lat: 0, lon: 0 });
+    const side =
+      moonDistanceKm(spot, under) < (Math.PI / 2) * MOON_RADIUS_KM
+        ? "on the near side, facing the Earth"
+        : "on the far side";
+    return `<dl>
+        <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
+        <dt>Latitude, longitude</dt><dd>${formatMoonLatLon(spot.lat, spot.lon)}</dd>
+        <dt>Here it’s</dt><dd>${sky.sun.alt > 0 ? "Day" : "Night"} · ${side}</dd>
+        <dt>From the middle</dt><dd>${sig(fromMiddle, 3)} km from 0° N 0° E</dd>
+      </dl>
+      ${siteNote(spot)}
+      <div class="section"><h4>Facts</h4><dl>
+        <dt>Size</dt><dd>${sig(MOON_RADIUS_KM * 2, 4)} km across, about a quarter of the Earth</dd>
+        <dt>Gravity</dt><dd>A sixth of the Earth’s</dd>
+        <dt>Air</dt><dd>None to speak of</dd>
+        <dt>Turns once in</dt><dd>27.3 days, the same as it takes to go round the Earth</dd>
+      </dl>
+      <p class="note">With no air there’s no weather and no wind, no blue sky and no twilight: the stars don’t twinkle, and footprints last for millions of years.</p></div>`;
+  }
+
+  /** The overview, standing on the Moon. */
+  function moonOverview(s) {
+    const { sky, spot } = s;
+    const visible = sky.planets
+      .filter((p) => p.alt > 0 && p.mag < 6)
+      .sort((a, b) => a.mag - b.mag)
+      .map(
+        (p) =>
+          `<dt><button class="jump" data-select="planet" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${compassPoint(p.az)}, ${p.alt.toFixed(0)}° up</dd>`
+      )
+      .join("");
+    return {
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sky.sun.alt > 0 ? "day" : "night"}</p></div>`,
+      body: `<div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthOnMoon(s, false)}</div>
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMoon(s, false)}</div>
+      <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
+      ${moonEclipses(s)}
+      ${siteNote(spot)}
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on the Moon, or go back from the Earth’s card.</p>`,
+      foot: "",
+    };
+  }
+
+  /** Eclipses, from the Moon: the Earth covering the Sun (a lunar eclipse back home), and the Moon's shadow on the Earth. */
+  function moonEclipses(s) {
+    const { ms, loc } = s;
+    const day = Math.floor(ms / DAY);
+    const e = cached(`mooneclipses|${day}`, () => ({
+      lunar: A.SearchLunarEclipse(new Date(ms)),
+      solar: A.SearchGlobalSolarEclipse(new Date(ms)),
+    }));
+    const lunar = e.lunar.peak.date.getTime();
+    const solar = e.solar.peak.date.getTime();
+    const title = (t) => `Go to ${formatDateTime(t, loc)}, when it’s at its greatest`;
+    return `<div class="section"><h4>Next eclipses</h4><dl>
+      <dt>${eclipseButton("moon", "The Earth in front of the Sun", lunar, title(lunar))}</dt><dd>${formatYearDate(lunar, loc)} · ${an(e.lunar.kind)} lunar eclipse at home</dd>
+      <dt>${eclipseButton("sun", "The Moon’s shadow on the Earth", solar, title(solar))}</dt><dd>${formatYearDate(solar, loc)} · ${an(e.solar.kind)} solar eclipse at home</dd>
+    </dl></div>`;
+  }
 
   function riseSet(body, obs, start) {
     const d0 = new Date(start);
@@ -393,6 +576,7 @@ export function createInfo({
 
   // ---------------------------------------------------------------- Sections
   function sunDetails(s, full) {
+    if (onMoon(s)) return sunOnMoon(s, full);
     const { sky, loc, ms } = s;
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
@@ -467,6 +651,8 @@ export function createInfo({
   }
 
   function moonDetails(s, full) {
+    // On it (or up above it).
+    if (onMoon(s)) return s.below ? earthDetails(s.below) : moonUnderfoot(s);
     const { sky, loc, ms } = s;
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
@@ -520,12 +706,19 @@ export function createInfo({
     const start = startOfLocalDay(ms, loc);
     const body = Body[p.id];
     const planet = { type: "planet", id: p.id, name: p.name };
-    const rs = cached(`${p.id}|${start}|${loc.lat.toFixed(3)}|${loc.lon.toFixed(3)}`, () => riseSet(body, obs, start));
+    const riseRows = onMoon(s)
+      ? moonRows(s, p.id, towardsBody(body), planet)
+      : (() => {
+          const rs = cached(`${p.id}|${start}|${loc.lat.toFixed(3)}|${loc.lon.toFixed(3)}`, () =>
+            riseSet(body, obs, start)
+          );
+          return riseSetRows(rs, loc, bodyRef(body, obs), planet) + skylineRow(body, s, start, 0, planet);
+        })();
     const elong = A.AngleFromSun(body, new Date(ms));
     const con = A.Constellation(p.ra, p.dec);
     const visible = p.mag < 6;
     const lightMin = (p.dist * AU_KM) / LIGHT_SPEED_KM_S / 60;
-    return `<dl>${position(p, s.skyline)}${riseSetRows(rs, loc, bodyRef(body, obs), planet)}${skylineRow(body, s, start, 0, planet)}</dl>
+    return `<dl>${position(p, s.skyline)}${riseRows}</dl>
       <div class="section"><h4>Facts</h4><dl>
         <dt>Brightness</dt><dd>mag ${p.mag.toFixed(1)}${visible ? "" : " (needs a telescope)"}</dd>
         <dt>Distance</dt><dd>${p.dist.toFixed(3)} AU · ${((p.dist * AU_KM) / 1e6).toFixed(0)} M km</dd>
@@ -855,6 +1048,11 @@ export function createInfo({
   }
 
   function starDetails(s, star) {
+    if (onMoon(s)) {
+      const what = { type: "star", id: star.hip, name: star.name };
+      return `<dl>${position(star.position(s.sky), null)}${moonRows(s, `star${star.hip}`, towardsSky(star.ra, star.dec), what)}</dl>
+        <div class="section"><h4>Facts</h4><dl>${starFactRows(s, star)}</dl>${[starAboutNote(star), starLightNote(s, star)].join("")}</div>`;
+    }
     const { sky, loc, ms } = s;
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
@@ -867,14 +1065,16 @@ export function createInfo({
     const always = !rs.rise && !rs.set;
     const ref = bodyRef(Body.Star1, obs);
     return `<dl>${position(pos, s.skyline)}${always ? `<dt>Rise / set</dt><dd>${rs.transit.hor.altitude > 0 ? "Never sets here" : "Never rises here"}</dd>` : riseSetRows(rs, loc, ref, { type: "star", id: star.hip, name: star.name })}</dl>
-      <div class="section"><h4>Facts</h4><dl>
-        <dt>Brightness</dt><dd>mag ${star.mag.toFixed(2)}</dd>
+      <div class="section"><h4>Facts</h4><dl>${starFactRows(s, star)}</dl>${[starAboutNote(star), poleNote(s, star, pos), starLightNote(s, star), neverRisesNote(s, star, always, rs)].join("")}</div>`;
+  }
+
+  function starFactRows(s, star) {
+    return `<dt>Brightness</dt><dd>mag ${star.mag.toFixed(2)}</dd>
         ${starDistance(s, star).rows}
         ${starNatureRows(s, star)}
         <dt>Colour (B−V)</dt><dd>${star.bv.toFixed(2)}</dd>
         <dt>RA / Dec</dt><dd>${(star.ra / 15).toFixed(2)}h / ${star.dec.toFixed(1)}°</dd>
-        <dt>Catalogue</dt><dd>HIP ${star.hip}</dd>
-      </dl>${[starAboutNote(star), poleNote(s, star, pos), starLightNote(s, star), neverRisesNote(s, star, always, rs)].join("")}</div>`;
+        <dt>Catalogue</dt><dd>HIP ${star.hip}</dd>`;
   }
 
   /** How hot it is, from its colour, and how much light it really gives out, from its distance. */
@@ -999,16 +1199,21 @@ export function createInfo({
     const { sky, loc, ms } = s;
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
-    const rs = cached(`dso${o.id}|${start}|${loc.lat.toFixed(3)}|${loc.lon.toFixed(3)}`, () => {
-      A.DefineStar(Body.Star1, o.ra / 15, o.dec, 1000);
-      return riseSet(Body.Star1, obs, start);
-    });
+    const what = { type: "dso", id: o.id, name: o.name };
+    const rs = onMoon(s)
+      ? null
+      : cached(`dso${o.id}|${start}|${loc.lat.toFixed(3)}|${loc.lon.toFixed(3)}`, () => {
+          A.DefineStar(Body.Star1, o.ra / 15, o.dec, 1000);
+          return riseSet(Body.Star1, obs, start);
+        });
     A.DefineStar(Body.Star1, o.ra / 15, o.dec, 1000);
     const pos = o.position(sky);
-    const always = !rs.rise && !rs.set;
-    const riseRows = always
-      ? `<dt>Rise / set</dt><dd>${rs.transit.hor.altitude > 0 ? "Never sets here" : "Never rises here"}</dd>`
-      : riseSetRows(rs, loc, bodyRef(Body.Star1, obs), { type: "dso", id: o.id, name: o.name });
+    const always = rs && !rs.rise && !rs.set;
+    const riseRows = !rs
+      ? moonRows(s, `dso${o.id}`, towardsSky(o.ra, o.dec), what)
+      : always
+        ? `<dt>Rise / set</dt><dd>${rs.transit.hor.altitude > 0 ? "Never sets here" : "Never rises here"}</dd>`
+        : riseSetRows(rs, loc, bodyRef(Body.Star1, obs), what);
     const how = howToSee(o);
     let rows = "";
     if (o.mag != null) rows += `<dt>Brightness</dt><dd>mag ${o.mag.toFixed(1)}, spread over its size</dd>`;
@@ -1028,7 +1233,7 @@ export function createInfo({
     if (how) rows += `<dt>Best seen</dt><dd>${HOW[how]}</dd>`;
     const now = 1970 + ms / YEAR_MS;
     const light = !o.ly ? "" : o.ly < 15000 ? lightLeftNote(Math.round(now - o.ly), true) : deepTimeNote(o.ly);
-    const notes = [...o.about, light, neverRisesDeepNote(s, o, always, rs)].filter(Boolean);
+    const notes = [...o.about, light, rs ? neverRisesDeepNote(s, o, always, rs) : ""].filter(Boolean);
     return `<dl>${position(pos, s.skyline)}${riseRows}${deepSkyNowRow(s, o)}</dl>
       <div class="section"><h4>Facts</h4><dl>${rows}</dl>
       ${notes.map((n) => `<p class="note">${n}</p>`).join("")}</div>`;
@@ -1175,7 +1380,7 @@ export function createInfo({
     return `<dl>${position(f, null)}${rows}</dl><p class="note">From OpenStreetMap.</p>`;
   }
 
-  /** The Earth, seen from up above it. */
+  /** The world below you (the Earth, or the Moon), seen from up above it. */
   function earthDetails(e) {
     if (!e) return "";
     const km = (v) => (v < 1e6 ? `${Math.round(v).toLocaleString()} km` : `${(v / 1e6).toFixed(1)} million km`);
@@ -1187,10 +1392,16 @@ export function createInfo({
       </dl>
       <div class="section"><h4>Facts</h4><dl>
         <dt>To the Sun</dt><dd>${km(e.sunKm)}</dd>
-        <dt>To the Moon</dt><dd>${km(e.moonKm)}</dd>
+        ${
+          e.world === "moon"
+            ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+        <dt>Size</dt><dd>${km(3475)} across</dd>
+        <dt>Turns once in</dt><dd>27.3 days</dd>`
+            : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(12742)} across</dd>
         <dt>A day</dt><dd>23 h 56 min to turn once</dd>
-        <dt>A year</dt><dd>365.26 days round the Sun</dd>
+        <dt>A year</dt><dd>365.26 days round the Sun</dd>`
+        }
       </dl></div>`;
   }
 
@@ -1211,11 +1422,14 @@ export function createInfo({
     const range = (span) => `${date(span.start)} – ${date(span.end)}`;
     const sun = sunSpans(c.id, year);
     const nearest = nearestStarIn(s, c.id);
-    const notes = [f.story, sunNote(c, sun, year, s.loc), fromHereNote(c, s.loc), f.origin].filter(Boolean);
+    // (From the Moon, "from here" and "at midnight" mean little: they're the Earth's.)
+    const notes = [f.story, sunNote(c, sun, year, s.loc), onMoon(s) ? "" : fromHereNote(c, s.loc), f.origin].filter(
+      Boolean
+    );
     return `<dl>${position(pos, s.skyline)}</dl>
       <div class="section"><h4>Facts</h4><dl>
         <dt>Size</dt><dd>${Math.round(f.area).toLocaleString("en-GB")} square degrees · ${sizeRank(f.rank)}</dd>
-        <dt>Highest at midnight</dt><dd>Around ${date(highestAtMidnight(c.id, year))}</dd>
+        ${onMoon(s) ? "" : `<dt>Highest at midnight</dt><dd>Around ${date(highestAtMidnight(c.id, year))}</dd>`}
         ${sun.length ? `<dt>The Sun’s in front</dt><dd>${sun.map(range).join(", ")}</dd>` : ""}
         ${nearest ? `<dt>Nearest star</dt><dd><button class="jump" data-select="star" data-id="${nearest.star.hip}" title="Look at ${esc(nearest.star.name)}">${esc(nearest.star.label)}</button> · ${sig(nearest.ly, nearest.ly < 10 ? 2 : 3)} light-years</dd>` : ""}
       </dl>${notes.map((n) => `<p class="note">${n}</p>`).join("")}</div>
@@ -1312,6 +1526,7 @@ export function createInfo({
   }
 
   function overview(s) {
+    if (onMoon(s)) return moonOverview(s);
     const { sky, loc } = s;
     const visible = sky.planets
       .filter((p) => p.alt > 0 && p.mag < 6)
@@ -1402,7 +1617,7 @@ export function createInfo({
       kind = "Our star";
       body = sunDetails(s, true);
     } else if (sel.type === "moon") {
-      kind = "Earth’s moon";
+      kind = !onMoon(s) ? "Earth’s moon" : s.below ? "Below you" : "Where you’re standing";
       body = moonDetails(s, true);
     } else if (sel.type === "planet") {
       const p = s.sky.planets.find((x) => x.id === sel.id);
@@ -1426,7 +1641,7 @@ export function createInfo({
       body = featureDetails(s, sel.feature);
     } else if (sel.type === "earth") {
       kind = "Our home planet";
-      body = earthDetails(s.earth);
+      body = s.below ? earthDetails(s.below) : onMoon(s) ? earthOnMoon(s, true) : "";
     }
     // A star's kind links to its constellation, and a moon's to its planet, so they're already HTML.
     const kindHtml = ["star", "satellite", "dso"].includes(sel.type) ? kind : esc(kind);
@@ -1434,8 +1649,10 @@ export function createInfo({
       head: `${backButton(s.backTo)}<div class="info-heading"><h3>${esc(title)}</h3><p class="kind">${kindHtml}</p></div>${s.backTo ? OVERVIEW_BUTTON : ""}`,
       body: linkNotes(body, sel),
       foot: `<div class="info-actions">
-        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${OUT_OF_SIGHT}"` : ""}>Look at it</button>
+        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : OUT_OF_SIGHT}"` : ""}>Look at it</button>
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
+        ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
+        ${sel.type === "earth" && onMoon(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
       </div>`,
     };
   }

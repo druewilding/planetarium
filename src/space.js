@@ -86,27 +86,3 @@ function turnedAxes(ms) {
   const s = Math.sin(theta);
   return { x: axis(c, s, 0), y: axis(-s, c, 0), z: axis(0, 0, 1) };
 }
-
-/** The direction from the Earth's centre to a place on its surface, in the J2000 frame. */
-export function surfaceDirection(lat, lon, ms) {
-  const { x, y, z } = earthAxes(ms);
-  const cl = Math.cos(lat * D2R);
-  const a = cl * Math.cos(lon * D2R);
-  const b = cl * Math.sin(lon * D2R);
-  const n = Math.sin(lat * D2R);
-  return { x: a * x.x + b * y.x + n * z.x, y: a * x.y + b * y.y + n * z.y, z: a * x.z + b * y.z + n * z.z };
-}
-
-/** The other way: the latitude and longitude (degrees) under a J2000 direction from the Earth's centre. */
-export function latLonOf(d, ms) {
-  const { x, y, z } = earthAxes(ms);
-  const dot = (a) => d.x * a.x + d.y * a.y + d.z * a.z;
-  return { lat: Math.asin(Math.max(-1, Math.min(1, dot(z)))) / D2R, lon: Math.atan2(dot(y), dot(x)) / D2R };
-}
-
-/** The direction from the Earth to the Sun, in the J2000 frame (a unit vector). */
-export function sunDirection(ms) {
-  const v = A.GeoVector(A.Body.Sun, new Date(ms), true);
-  const r = Math.hypot(v.x, v.y, v.z);
-  return { x: v.x / r, y: v.y / r, z: v.z / r };
-}

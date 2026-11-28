@@ -13,7 +13,10 @@
 // take-off moment) and `spin` (degrees the view has turned about straight down).
 //
 // `body` is the world you're standing on, so lat/lon mean the same thing on
-// the Moon or Mars once those exist. Unknown keys are ignored, so links stay
+// the Moon or Mars. On the Moon they're the Moon's own; `home` (lat,lon) is your
+// place on the Earth, whose time zone (`tz`) the clock keeps, and where going
+// back to the Earth takes you. Up above the Moon, `up`, `from`, `over` and `spin` work as above the
+// Earth. Unknown keys are ignored, so links stay
 // readable by older and newer versions alike. While the clock follows real
 // time, `t` is left out, so the link opens on the moment it's followed.
 
@@ -31,6 +34,11 @@ export function readLink(hash) {
   const lon = num(p.get("lon"));
   if (lat != null && lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
     link.place = { lat, lon, tz: p.get("tz") || "" };
+  }
+
+  const [hlat, hlon] = (p.get("home") ?? "").split(",").map(num);
+  if (hlat != null && hlon != null && Math.abs(hlat) <= 90 && Math.abs(hlon) <= 180) {
+    link.home = { lat: hlat, lon: hlon, tz: p.get("tz") || "" };
   }
 
   const t = p.get("t");
@@ -77,7 +85,7 @@ const decimals = (x, places) => String(Number(x.toFixed(places)));
 const isoSeconds = (ms) => new Date(Math.round(ms / 1000) * 1000).toISOString().replace(".000Z", "Z");
 
 /** Build the fragment (without '#') for the current state. */
-export function writeLink({ body = DEFAULT_BODY, place, time, view, selection, up }) {
+export function writeLink({ body = DEFAULT_BODY, place, home, time, view, selection, up }) {
   const p = new URLSearchParams();
   p.set("body", body);
   if (place) {
@@ -86,6 +94,10 @@ export function writeLink({ body = DEFAULT_BODY, place, time, view, selection, u
     p.set("lat", decimals(place.lat, 5));
     p.set("lon", decimals(place.lon, 5));
     if (place.tz) p.set("tz", place.tz);
+  }
+  if (home) {
+    p.set("home", `${decimals(home.lat, 4)},${decimals(home.lon, 4)}`);
+    if (home.tz) p.set("tz", home.tz);
   }
   if (time != null) p.set("t", isoSeconds(time));
   if (view) {

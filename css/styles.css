@@ -438,6 +438,12 @@ input[type="text"]:focus {
   stroke-width: 0.8;
 }
 
+/* (On the Moon, the Earth takes the Moon's place on the rim.) */
+.compass-widget .body.moon.earth .disc {
+  fill: #6fb4ff;
+  stroke: #12305a;
+}
+
 .compass-widget .body.below .disc {
   opacity: 0.4;
 }
@@ -1208,6 +1214,9 @@ body:not(.aloft) #look-up {
 }
 .label.orbit.moon {
   color: #c9d6ff;
+}
+.label.orbit.earth {
+  color: rgba(111, 211, 255, 0.95);
 }
 .label.orbit.Mercury {
   color: #c2b8ad;

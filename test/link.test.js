@@ -113,4 +113,21 @@ describe("readLink", () => {
     expect(link).toContain("az=251.3091&alt=35.4532&fov=0.10");
     expect(writeLink({ view: { az: 251.30912, alt: 35.45318, fov: 5 } })).toContain("az=251.31&alt=35.45");
   });
+
+  test("on the Moon, keeps your place on the Earth as home, with its time zone", () => {
+    const hash = writeLink({
+      body: "moon",
+      place: { lat: 0.6741, lon: 23.473 },
+      home: { lat: 59.9139, lon: 10.7522, tz: "Europe/Oslo" },
+    });
+    expect(hash).toContain("body=moon&lat=0.6741&lon=23.473&home=59.9139,10.7522&tz=Europe/Oslo");
+    const link = readLink(`#${hash}`);
+    expect(link.body).toBe("moon");
+    expect(link.place).toEqual({ lat: 0.6741, lon: 23.473, tz: "Europe/Oslo" });
+    expect(link.home).toEqual({ lat: 59.9139, lon: 10.7522, tz: "Europe/Oslo" });
+  });
+
+  test("ignores a home off the globe", () => {
+    expect(readLink("#body=moon&home=100,10").home).toBeUndefined();
+  });
 });

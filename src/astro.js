@@ -6,7 +6,7 @@
 import * as A from "astronomy-engine";
 import { Matrix4, Vector3 } from "three";
 
-import { AU_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "./constants.js";
+import { AU_KM, EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "./constants.js";
 import { earthShadow, moonInShadow } from "./eclipses.js";
 
 export { AU_KM, MOON_RADIUS_KM, SUN_RADIUS_KM };
@@ -199,10 +199,15 @@ function rotationMatrix(rotation, time) {
 /**
  * Everything that moves, for one instant and place. Called every frame.
  *
- * `above` is for when you've risen off the ground: { posAU, eqjToWorld, air }.
- * posAU is where you are (J2000, from the Earth's centre); eqjToWorld is the view
- * frame, held still against the stars while you're up; air (0…1) is how much
- * of the atmosphere is still above you, for refraction.
+ * `above` is for when you've risen off the ground, or are on the Moon:
+ * { posAU, eqjToWorld, air, world }. posAU is where you are (J2000, from the
+ * Earth's centre); eqjToWorld is the view frame (held still against the stars
+ * while you're up); air (0…1) is how much of the atmosphere is still above you,
+ * for refraction; world is the one you're on or over ("earth" or "moon").
+ *
+ * Away from the ground there's the Earth in the sky too (`earth`: its direction,
+ * distance and size). On the Moon or over it, it's the Earth that can cover the
+ * Sun, and the Moon's below you (`moon.below`).
  */
 export function computeSky(ms, loc, above = null) {
   const time = A.MakeTime(new Date(ms));
@@ -237,7 +242,27 @@ export function computeSky(ms, loc, above = null) {
   moon.sunDir = sun.vecAU.clone().sub(moon.vecAU).normalize();
   moon.axis = A.RotationAxis(Body.Moon, time);
   moon.litAngle = litAngle(moon.dir, moon.sunDir);
-  sun.visibleFraction = sunVisibleFraction(sun.angularRadius, moon.angularRadius, sun.trueDir.angleTo(moon.trueDir));
+  let earth = null;
+  if (above) {
+    const v = { x: -above.posAU.x, y: -above.posAU.y, z: -above.posAU.z };
+    const dist = Math.hypot(v.x, v.y, v.z);
+    const trueDir = new Vector3(v.x, v.y, v.z).applyMatrix4(eqjToWorld).normalize();
+    earth = {
+      vecAU: trueDir.clone().multiplyScalar(dist),
+      dist,
+      trueDir,
+      dir: trueDir,
+      ra: ((Math.atan2(v.y, v.x) * R2D + 360) % 360) / 15,
+      dec: Math.asin(v.z / dist) * R2D,
+      angularRadius: Math.asin(Math.min(1, EARTH_RADIUS_KM / (dist * AU_KM))),
+      ...altAz(trueDir),
+    };
+  }
+  const onMoon = above?.world === "moon";
+  moon.below = onMoon;
+  sun.visibleFraction = onMoon
+    ? sunVisibleFraction(sun.angularRadius, earth.angularRadius, sun.trueDir.angleTo(earth.trueDir))
+    : sunVisibleFraction(sun.angularRadius, moon.angularRadius, sun.trueDir.angleTo(moon.trueDir));
 
   const planets = PLANETS.map((p) => {
     const s = bodyState(Body[p.id], time, obs, eqjToWorld, above);
@@ -251,7 +276,7 @@ export function computeSky(ms, loc, above = null) {
     return s;
   });
 
-  return { ms, time, obs, eqjToWorld, eqdToWorld, sun, moon, planets };
+  return { ms, time, obs, eqjToWorld, eqdToWorld, sun, moon, earth, planets, world: above?.world ?? "earth" };
 }
 
 /** A planet's north pole, as a world direction (for drawing its disc: only worked out when it's shown). */
