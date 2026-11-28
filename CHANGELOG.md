@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/druewilding/planetarium/compare/v2.0.1...v2.1.0) (2026-11-28)
+
+
+### Features
+
+* Show the ISS and other spacecraft, ride them, and see the Earth sharp close up ([#79](https://github.com/druewilding/planetarium/issues/79)) ([c037ce1](https://github.com/druewilding/planetarium/commit/c037ce1e6b144899ba97df6f7646268c223472e3))
+
 ## [2.0.1](https://github.com/druewilding/planetarium/compare/v2.0.0...v2.0.1) (2026-11-28)
 
 
