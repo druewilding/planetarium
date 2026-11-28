@@ -43,10 +43,12 @@ export const LAYER_GROUPS = [
         hint: "The glow of towns and cities on the night sky, from NASA’s Black Marble map of the Earth at night. Turn off for the sky as it would be with no lights. Needs a connection",
       },
       { key: "refraction", where: "ground", label: "Refraction near horizon" },
+      // (Named for what hangs big in your sky, besides the Sun: the Moon on the Earth,
+      // the Earth on the Moon. See `companion` in worlds.js.)
       {
         key: "bigBodies",
-        label: "Enlarge Sun & Moon",
-        hint: "Zoomed out, a true-size Moon is a speck on a screen. Zoom in to see its real size",
+        label: (other) => `Enlarge Sun & ${other}`,
+        hint: (other) => `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`,
       },
     ],
   },
@@ -166,8 +168,8 @@ export function createLayersPanel({ onChange }) {
     for (const item of group.items) {
       const label = document.createElement("label");
       label.className = "toggle";
-      rows.push({ where: item.where, el: label });
-      if (item.hint) label.title = item.hint;
+      rows.push({ where: item.where, el: label, item });
+      if (item.hint) label.title = typeof item.hint === "function" ? item.hint("Moon") : item.hint;
       const input = document.createElement("input");
       input.type = "checkbox";
       input.checked = layers[item.key];
@@ -181,7 +183,7 @@ export function createLayersPanel({ onChange }) {
         onChange(layers);
       });
       const span = document.createElement("span");
-      span.textContent = item.label;
+      span.textContent = typeof item.label === "function" ? item.label("Moon") : item.label;
       label.append(input, span);
       if (item.color) {
         const sw = document.createElement("i");
@@ -217,9 +219,16 @@ export function createLayersPanel({ onChange }) {
   });
 
   /** Show the layers for standing on the ground ("ground") or being up in space ("space"). */
-  /** Which layers apply where you are: "ground" (on the Earth), "moon" (standing on it) or "space". */
-  function setPlace(place) {
-    for (const r of rows) r.el.hidden = !!r.where && ![r.where].flat().includes(place);
+  /**
+   * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on it)
+   * or "space". `other` is what hangs big in your sky besides the Sun (the Moon, or the Earth).
+   */
+  function setPlace(place, other = "Moon") {
+    for (const r of rows) {
+      r.el.hidden = !!r.where && ![r.where].flat().includes(place);
+      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other);
+      if (typeof r.item.hint === "function") r.el.title = r.item.hint(other);
+    }
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";
   }
   setPlace("ground");

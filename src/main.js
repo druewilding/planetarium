@@ -59,11 +59,10 @@ import { createCompass } from "./ui/compass.js";
 import { createInfo } from "./ui/info.js";
 import { createLabels } from "./ui/labels.js";
 import { createLocation } from "./ui/location.js";
-import { createMoonMap } from "./ui/moonmap.js";
 import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
-import { createView, DEFAULT_FOV, MIN_FOV, orbitFov, overviewZoom, viewForBoth } from "./ui/view.js";
+import { createView, DEFAULT_FOV, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
 import { glide, GLIDE_SECONDS } from "./voyage.js";
 import {
   alongGreatCircle,
@@ -391,7 +390,7 @@ async function main() {
 
   // ---- Which world you're on ----
   // The Earth, or the Moon. `loc` is always your place on the Earth: the clock
-  // keeps its time zone, and Go home takes you back there. On the Moon, `moonSpot`
+  // keeps its time zone, and Go there on the Earth takes you back there. On the Moon, `moonSpot`
   // is where you're standing, in the Moon's own latitude and longitude.
   let world = "earth";
   let moonSpot = null; // { lat, lon, name }
@@ -421,16 +420,13 @@ async function main() {
     land,
     getTime: () => clock.ms,
     onChange: (next, { animate } = {}) => setLocation(next, animate),
-    // (On the Moon, the button opens the Moon's map instead.)
-    elsewhere: () => onMoon(),
+    // (On the Moon, the button opens the Moon's map, with its places.)
+    getWorld: () => world,
+    moon: {
+      getSpot: () => (spotTween ? spotTween.to : moonSpot),
+      onChange: (place) => setMoonSpot(place, true),
+    },
   });
-  const moonMap = createMoonMap({
-    getTime: () => clock.ms,
-    getSpot: () => (spotTween ? spotTween.to : moonSpot),
-    onChoose: (place) => setMoonSpot(place, true),
-    onHome: () => goToWorld("earth"),
-  });
-  $("location-btn").addEventListener("click", () => onMoon() && moonMap.open());
 
   /**
    * Stand at (or, up above the Earth, float over) `next`. `at`: up there, the
@@ -441,7 +437,7 @@ async function main() {
     // Mountains belong to where you were standing.
     if (selection?.type === "feature") select(null);
     location.set(next);
-    // On the Moon: your home back on the Earth (its clock, and where Go home goes).
+    // On the Moon: your home back on the Earth (its clock, and where you go back to).
     if (onMoon()) {
       loc = { ...next };
       locTween = null;
@@ -580,14 +576,7 @@ async function main() {
    */
   function defaultView(s, fov = DEFAULT_FOV) {
     const base = horizonAltitude(fov);
-    if (onMoon() && s.earth.alt > 3) {
-      // The Earth and the ground both: zoomed out as far as it takes, for an Earth high
-      // up. (Near overhead, its direction means little: face the Sun, if it's up.)
-      const az = s.earth.alt > 75 && s.sun.alt > 0 ? s.sun.az : s.earth.az;
-      const both = viewForBoth(s.earth.alt, horizonAltitude, fov);
-      return both ? { ...both, az } : { alt: Math.max(base, s.earth.alt - 50), az, fov: 120 };
-    }
-    const body = onMoon() ? (s.sun.alt > 3 ? s.sun : null) : s.sun.alt > 3 ? s.sun : s.moon.alt > 3 ? s.moon : null;
+    const body = onMoon() ? [s.earth, s.sun].find((b) => b.alt > 3) : [s.sun, s.moon].find((b) => b.alt > 3);
     if (!body) return { alt: base, az: here().lat >= 0 ? 180 : 0, fov };
     // Tilt up only as far as needed to keep the body comfortably on screen.
     return { alt: Math.max(base, body.alt - fov / 2 + 12), az: body.az, fov };
@@ -619,11 +608,11 @@ async function main() {
   }
   /** Has the view been turned, tilted or zoomed away from where Reset would take it? */
   function awayFromDefault() {
-    const d = sensor.active || isAloft() ? null : defaultView(sky);
-    const fovOff = Math.abs(view.state.fov - (d?.fov ?? DEFAULT_FOV)) > 2;
+    const fovOff = Math.abs(view.state.fov - DEFAULT_FOV) > 2;
     if (sensor.active) return fovOff;
     // (Up above: facing the Earth, any way round, zoomed out as Face the Earth leaves it.)
     if (isAloft()) return belowSeen().angleTo(MIDDLE) > 4 * D2R || zoomedAway();
+    const d = defaultView(sky);
     const azOff = Math.abs(((view.state.az - d.az + 540) % 360) - 180) > 4;
     return fovOff || azOff || Math.abs(view.state.alt - d.alt) > 4;
   }
@@ -706,6 +695,7 @@ async function main() {
     onSelect: (type, id) => {
       if (type === "sun") select(selectSun(), { look: true });
       else if (type === "moon") select(selectMoon(), { look: true });
+      else if (type === "earth") select(selectEarth(), { look: true });
       else if (type === "planet") select(selectPlanet(PLANETS.find((p) => p.id === id)), { look: true });
       else if (type === "satellite") select(selectSatellite(SATELLITES.find((m) => m.id === id)), { look: true });
       else if (type === "star") {
@@ -818,7 +808,7 @@ async function main() {
     riseBtn.title = up
       ? "Come back down to where you're standing"
       : `Rise straight up from where you're standing, high above the ${name}`;
-    layersPanel.setPlace(up ? "space" : onMoon() ? "moon" : "ground");
+    layersPanel.setPlace(up ? "space" : onMoon() ? "moon" : "ground", WORLDS[world].companion);
     resetBtn.querySelector("span").textContent = up ? `Face the ${name}` : "Reset view";
     resetBtn.title = up
       ? `Turn to the ${name}, in the middle of the view (0)`
@@ -1116,7 +1106,9 @@ async function main() {
     north.addScaledVector(axis, -north.dot(axis));
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
     up.addScaledVector(axis, -up.dot(axis));
-    if (north.length() < 0.05 || up.length() < 0.05) return null;
+    // (Looking straight along the pole, as right over it, north is every way out from the
+    // middle: there's no turn that puts it at the top.)
+    if (north.length() < 0.2 || up.length() < 0.05) return null;
     // The turn about the axis that takes the camera's up round to north.
     const angle = Math.atan2(axis.dot(new THREE.Vector3().crossVectors(up, north)), up.dot(north));
     return { axis, angle };
@@ -1145,12 +1137,17 @@ async function main() {
   });
   function updateOrientButton() {
     if (!isAloft()) return;
+    const overPole = !northOnScreen();
     const next = nextUp();
     const text = next === "north" ? "North up" : "South up";
+    const title = overPole
+      ? `Over the ${WORLDS[world].name}'s pole, north is every way out from the middle, so there's no way up to turn to`
+      : `Turn the view so the ${WORLDS[world].name}'s ${next} is at the top`;
+    if (orientBtn.disabled !== overPole) orientBtn.disabled = overPole;
+    if (orientBtn.title !== title) orientBtn.title = title;
     if (orientBtn.querySelector("span").textContent !== text) {
       orientBtn.querySelector("span").textContent = text;
       orientBtn.classList.toggle("south", next === "south");
-      orientBtn.title = `Turn the view so the ${WORLDS[world].name}'s ${next} is at the top`;
     }
   }
 
@@ -1299,14 +1296,21 @@ async function main() {
         // Moon from the Earth (see bodies.js): no brighter on screen than that.
         const peak = (0.3 * sky.sun.illuminance) / Math.PI;
         const local = Math.min(1, 1.2 / (peak * exposure));
-        aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, { sunE: sky.sun.illuminance, airGlow: 0, local });
+        // Enlarged to look the size it feels (see bodyScale), as the Moon is from the Earth:
+        // drawn as if nearer, the same height above it as a globe that size would be.
+        const shown = Math.min(shownRadius(sky.earth), 1.4);
+        const heightRadii = 1 / Math.sin(shown) - 1;
+        aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, { sunE: sky.sun.illuminance, airGlow: 0, local, heightRadii });
       } else aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC);
     }
     // The Moon below you, up above it (standing on it, it's the ground).
     moonGlobe.mesh.visible = onMoon() && isAloft() && aloft.km > 0.005;
     if (moonGlobe.mesh.visible) {
       const earthshine = earthshineLux(earthFrom(moonC, clock.ms));
-      aim(moonGlobe, "moon", moonC, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, earthshine });
+      // The eye adapts to it as to the Moon from the Earth (see bodies.js), however much of
+      // the view it fills: it's never brighter than the full Moon looks from home.
+      const local = Math.min(1, 0.9 / (2500 * exposure));
+      aim(moonGlobe, "moon", moonC, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, earthshine, local });
     }
   }
 
@@ -1357,7 +1361,11 @@ async function main() {
     const spot = n.clone().multiplyScalar(EARTH_RADIUS_KM / AU_KM);
     const toYou = toVector3(youFromEarth()).sub(spot);
     if (n.dot(toYou) <= 0) return null;
-    return toYou.negate().applyMatrix4(sky.eqjToWorld).normalize();
+    const dir = toYou.negate().applyMatrix4(sky.eqjToWorld).normalize();
+    // On an enlarged Earth, as far from its middle as it would be on that bigger disc.
+    const k = bodyScale();
+    if (k === 1) return dir;
+    return sky.earth.dir.clone().addScaledVector(dir.sub(sky.earth.dir), k).normalize();
   }
 
   function altitudeText(km) {
@@ -1946,7 +1954,7 @@ async function main() {
     const perRad = pxPerRad();
     consider(sky.sun.dir, Math.max(20, shownRadius(sky.sun) * perRad + 6), 10, selectSun);
     if (!onMoon()) consider(sky.moon.dir, Math.max(20, shownRadius(sky.moon) * perRad + 6), 10, selectMoon);
-    else if (!isAloft()) consider(sky.earth.dir, Math.max(20, sky.earth.angularRadius * perRad + 6), 10, selectEarth);
+    else if (!isAloft()) consider(sky.earth.dir, Math.max(20, shownRadius(sky.earth) * perRad + 6), 10, selectEarth);
     for (const p of sky.planets) consider(p.dir, Math.max(18, shownExtent(p) * perRad + 6), 6, () => selectPlanet(p));
     // (A little nearer than its planet wins: it's the moon you tapped by it.)
     for (const m of satellitesShown) consider(m.dir, 14, 8, () => selectSatellite(m));
@@ -1965,7 +1973,7 @@ async function main() {
     const dir = view.dirAt(x, y);
     if (isAloft() && globe().mesh.visible && behindLand(dir, 0)) return select(onMoon() ? selectMoon() : selectEarth());
     if (onMoon() && isAloft()) {
-      const r = Math.max(sky.earth.angularRadius, 14 / perRad);
+      const r = Math.max(shownRadius(sky.earth), 14 / perRad);
       if (dir.angleTo(sky.earth.dir) < r) return select(selectEarth());
     }
     // Otherwise: which constellation is that patch of sky in?
@@ -2261,7 +2269,7 @@ async function main() {
         });
     }
     // From the Moon: your place back home, on the Earth (once it's big enough on screen to point at).
-    if (onMoon() && layers.spot && sky.earth.angularRadius * pxPerRad() > 12) {
+    if (onMoon() && layers.spot && shownRadius(sky.earth) * pxPerRad() > 12) {
       const home = homeOnEarth();
       if (home && !hidden(home))
         items.push({
@@ -2718,6 +2726,18 @@ async function main() {
     if (resetBtn.disabled === changed) resetBtn.disabled = !changed;
     const zoomed = isAloft() && zoomedAway();
     if (resetZoomBtn.disabled === zoomed) resetZoomBtn.disabled = !zoomed;
+    // The − + buttons, off at their limits: zoom, and up above, height (where you're heading).
+    const off = (id, on) => {
+      const b = $(id);
+      if (b.disabled !== on) b.disabled = on;
+    };
+    off("zoom-in", view.state.fov <= MIN_FOV * 1.001);
+    off("zoom-out", view.state.fov >= MAX_FOV * 0.999);
+    if (isAloft()) {
+      const to = aloft.tween?.to ?? aloft.km;
+      off("alt-up", !!aloft.voyage || !!aloft.tween?.landing || to >= MAX_KM[world] * 0.999);
+      off("alt-down", !!aloft.voyage || !!aloft.tween?.landing || to <= MIN_KM * 1.001);
+    }
     if (up !== (lookUpBtn.getAttribute("aria-pressed") === "true")) {
       lookUpBtn.setAttribute("aria-pressed", String(up));
       lookUpBtn.querySelector("span").textContent = up ? "Back to horizon" : "Look up";
@@ -2729,9 +2749,10 @@ async function main() {
       hfov,
       sunAz: sky.sun.az,
       sunAlt: sky.sun.alt,
-      // (On the Moon it's under your feet.)
-      moonAz: sky.moon.az,
-      moonAlt: onMoon() ? -90 : sky.moon.alt,
+      // (On the Moon it's under your feet: the Earth takes its place.)
+      moonAz: onMoon() ? sky.earth.az : sky.moon.az,
+      moonAlt: onMoon() ? sky.earth.alt : sky.moon.alt,
+      other: onMoon() ? "Earth" : "Moon",
     });
     const fov = view.state.fov;
     $("fov-label").textContent = `${fov < 1 ? fov.toFixed(2) : fov < 10 ? fov.toFixed(1) : fov.toFixed(0)}°`;

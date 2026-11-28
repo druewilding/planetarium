@@ -1629,7 +1629,7 @@ export function createInfo({
         <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : OUT_OF_SIGHT}"` : ""}>Look at it</button>
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
-        ${sel.type === "earth" && onMoon(s) && !s.voyaging ? goButton("Go home", `Fly home to ${esc(s.loc.name)}`) : ""}
+        ${sel.type === "earth" && onMoon(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
       </div>`,
     };
   }

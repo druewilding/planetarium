@@ -14,8 +14,8 @@
 //
 // `body` is the world you're standing on, so lat/lon mean the same thing on
 // the Moon or Mars. On the Moon they're the Moon's own; `home` (lat,lon) is your
-// place on the Earth, whose time zone (`tz`) the clock keeps, and where Go home
-// takes you. Up above the Moon, `up`, `from`, `over` and `spin` work as above the
+// place on the Earth, whose time zone (`tz`) the clock keeps, and where going
+// back to the Earth takes you. Up above the Moon, `up`, `from`, `over` and `spin` work as above the
 // Earth. Unknown keys are ignored, so links stay
 // readable by older and newer versions alike. While the clock follows real
 // time, `t` is left out, so the link opens on the moment it's followed.

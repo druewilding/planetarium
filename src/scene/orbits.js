@@ -14,13 +14,14 @@
 import * as THREE from "three";
 
 import { A, AU_KM, Body, PLANETS } from "../astro.js";
-import { EARTH_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, MOON_RADIUS_KM } from "../constants.js";
 import { lines } from "./lines.js";
 
 const DAY = 86400000;
 const YEAR = 365.25 * DAY;
 const EARTH_RADIUS_AU = EARTH_RADIUS_KM / AU_KM;
-const IN_FRONT = 870; // the Earth is drawn at 920 (see earth.js)
+const MOON_RADIUS_AU = MOON_RADIUS_KM / AU_KM;
+const IN_FRONT = 870; // the Earth is drawn at 920 and the Moon below you at 910 (see earth.js)
 const BEHIND = 960;
 const MAX_STEP = (1.5 * Math.PI) / 180; // longest piece of line, as an angle on the sky
 const MAX_BEND = (0.05 * Math.PI) / 180; // split a piece that bends more than this
@@ -186,13 +187,20 @@ export function createOrbits(shared, glsl) {
     dist[count++] = r;
   };
 
-  /** Is a point (relative to you) hidden by the Earth (centre `e`, relative to you)? */
+  /**
+   * Is a point (relative to you) hidden by the Earth (centre `e`, relative to you),
+   * or by the Moon (`moonFromYou`, set by update: it hides things too, from close by it)?
+   */
+  let moonFromYou = null;
   function behindEarth(x, y, z, e) {
+    return behind(x, y, z, e, EARTH_RADIUS_AU) || (!!moonFromYou && behind(x, y, z, moonFromYou, MOON_RADIUS_AU));
+  }
+  function behind(x, y, z, e, radius) {
     const d = Math.hypot(x, y, z);
-    const along = (x * e.x + y * e.y + z * e.z) / d; // the Earth's centre, along the line of sight
+    const along = (x * e.x + y * e.y + z * e.z) / d; // the ball's centre, along the line of sight
     if (along <= 0) return false;
     const miss2 = e.x * e.x + e.y * e.y + e.z * e.z - along * along;
-    const r2 = EARTH_RADIUS_AU * EARTH_RADIUS_AU;
+    const r2 = radius * radius;
     return miss2 < r2 && d > along - Math.sqrt(r2 - miss2);
   }
 
@@ -273,6 +281,13 @@ export function createOrbits(shared, glsl) {
     const o = { x: earthNow.x + you.x, y: earthNow.y + you.y, z: earthNow.z + you.z }; // you, from the Sun
     const e = { x: -you.x, y: -you.y, z: -you.z }; // the Earth's centre, from you
     const height = Math.hypot(you.x, you.y, you.z); // from the Earth's centre
+    const m = A.GeoMoon(A.MakeTime(new Date(ms)));
+    const toMoon = { x: m.x - you.x, y: m.y - you.y, z: m.z - you.z };
+    // (Only near it does it hide much: within a few of its own sizes. Then the orbits
+    // must be drawn again as you move, as round the Earth.)
+    const nearMoon = Math.hypot(toMoon.x, toMoon.y, toMoon.z) < 60 * MOON_RADIUS_AU;
+    if (!!moonFromYou !== nearMoon) for (const orbit of [...planets, earth, moon]) orbit.drawnFrom = null;
+    moonFromYou = nearMoon ? toMoon : null;
     names = [];
     // (Switched off, it's drawn afresh when it's switched back on.)
     if (!on.planetOrbits) for (const p of planets) p.drawnFrom = null;
@@ -305,6 +320,11 @@ export function createOrbits(shared, glsl) {
         c.fix = { s, width: 1.5, dx: earthNow.x - at[0], dy: earthNow.y - at[1], dz: earthNow.z - at[2] };
         draw(earth, c, o, e, 0.3);
       }
+    }
+    if (on.earthOrbit) {
+      // Named about a month ahead of the Earth.
+      const dir = labelAt(earth.ring, (indexAt(earth.ring, ms) + 30) % 366, o, e);
+      if (dir) names.push({ key: "orbitEarth", text: "Earth’s orbit", cls: "orbit earth", dir });
     }
     if (on.earthOrbit || on.months) updateMonths(ms);
 

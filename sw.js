@@ -74,7 +74,6 @@ const APP_SHELL = [
   "./src/ui/info.js",
   "./src/ui/labels.js",
   "./src/ui/location.js",
-  "./src/ui/moonmap.js",
   "./src/ui/panels.js",
   "./src/ui/sensor.js",
   "./src/ui/timebar.js",

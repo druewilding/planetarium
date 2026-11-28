@@ -17,6 +17,9 @@ const SHELL = { earth: 920, moon: 910 };
 // The Moon's lit surface, as in bodies.js: the full Moon's average luminance, in full sunlight.
 const FULL_MOON_LUMINANCE = 2500;
 const SUNLIGHT = 127000; // lux at 1 AU
+// How much brighter the Moon's earthlit side looks than it is, beside its sunlit side
+// (see the shader).
+const EARTHSHINE_SEEN = 400;
 
 /**
  * `world`: "earth", or "moon" (airless and grey, from the Moon's map: pass it
@@ -207,7 +210,10 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           float ci = max(sun, 0.0);
           float ce = max(dot(n, -d), 0.0);
           float ls = 2.0 * ci / (ci + ce + 1e-4);
-          vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(n) + uEarthshine * ce);
+          // (The earthshine as the eye sees it, beside the sunlit part: the eye adapts to the
+          // two separately, as it does seeing the dark side of a crescent Moon from home,
+          // so it's a faint glow wherever the Moon is in the view.)
+          vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(n) + uEarthshine * ce * ${EARTHSHINE_SEEN.toFixed(1)});
           gl_FragColor = display(M * uLocal);
           return;
         }

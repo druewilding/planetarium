@@ -44,6 +44,9 @@ export const WORLDS = {
     id: "earth",
     name: "Earth",
     radiusKm: EARTH_RADIUS_KM,
+    // What hangs big in its sky, besides the Sun (for "Enlarge Sun & …"). On Mars it
+    // would be "Phobos & Deimos"; on Enceladus, "Saturn".
+    companion: "Moon",
     centre: () => ({ x: 0, y: 0, z: 0 }),
     axes: earthAxes,
   },
@@ -51,6 +54,7 @@ export const WORLDS = {
     id: "moon",
     name: "Moon",
     radiusKm: MOON_RADIUS_KM,
+    companion: "Earth",
     centre: (ms) => {
       const v = A.GeoMoon(A.MakeTime(new Date(ms)));
       return { x: v.x, y: v.y, z: v.z };

@@ -108,7 +108,7 @@ sky with no connection (the hills and place names need one the first time you vi
 - **Location:** a world map showing live day/night shading, a search over 1,250 cities (with correct local time zones
   and daylight saving), or typed coordinates. The map zooms and pans (scroll, pinch or drag), and shows the cities as
   dots: the biggest when zoomed out, more as you zoom in. Dots swell as the pointer comes near, and clicking one stands
-  you in that city. The North and South Poles and 0° N 0° E are marked too. Changing location glides smoothly.
+  you in that city. The North and South Poles and 0° N 0° E are pale blue dots. Changing location glides smoothly.
 - **Lift off:** rise straight off the ground, still looking the way you were (zoomed back out, if you were zoomed in). You're a kilometre up in half a second: the hills, with their names, and the lakes and sea fall away below you as the far land comes into view, then the sky
   darkens to black as the air thins. The view tips down a little, as far as it can while what you were looking at stays in sight:
   turn round (or press Face the Earth) to see the Earth below you, lit by the Sun, with city lights on its night side and your spot marked. The stars, the Moon, the planets and their
@@ -134,10 +134,10 @@ sky with no connection (the hills and place names need one the first time you vi
   The location button shows where you are in the Moon's own latitude and longitude, and opens a map of the Moon
   with day and night as they are now, where the Earth is overhead, and the places worth knowing: the Apollo landings
   and the robots before and since (Luna, Lunokhod, Chang'e, Chandrayaan-3), the big craters, the dark seas and the
-  basins, the poles and 0° N 0° E. Tap one, or anywhere, to stand there. The info panel works from there too:
+  basins, the poles and 0° N 0° E. It works like the Earth's map: zoom and drag, dots that name themselves as the pointer comes near, a search over the Moon's places, and typed latitude and longitude. Tap a dot, or anywhere, to stand there. On the Moon, **Enlarge Sun & Earth** takes the place of Enlarge Sun & Moon, and the compass shows the Earth on its rim. The info panel works from there too:
   every rise and set is days apart (a day on the Moon lasts a month), with dates, and every distance is from where
   you are. **Lift off** works just the same, rising over the Moon (up to 50,000 km) with it below you, turning
-  slowly; and the Earth's card has **Go home**, flying you back to where you left.
+  slowly; and the Earth's card has **Go there** too, flying you back to where you left.
 - **Overlays:** the Sun's path today with hour marks, the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon

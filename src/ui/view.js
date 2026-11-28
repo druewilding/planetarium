@@ -11,26 +11,12 @@ import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { altAz } from "../astro.js";
 
 export const MIN_FOV = 0.04; // as through a big telescope: close enough to pick out Pluto
-const MAX_FOV = 180; // wide views switch to a stereographic projection (see projection.js)
+export const MAX_FOV = 180; // wide views switch to a stereographic projection (see projection.js)
 
 /** The usual view on the ground (degrees across, top to bottom). */
 export const DEFAULT_FOV = 80;
 /** Up above the Earth, zoomed back out: as far as Face the Earth leaves it, 50° to 100°. */
 export const orbitFov = (fov) => Math.max(50, Math.min(fov, 100));
-
-/**
- * The narrowest view, from `fov` out to `maxFov`, that shows both the horizon (low
- * down, where `horizonAlt(fov)`, the tilt for that zoom, puts it) and something
- * `alt` degrees up, `margin` degrees in from the top: { alt (the tilt), fov }. Null
- * if even the widest won't do. (On the Moon, for the Earth hanging overhead.)
- */
-export function viewForBoth(alt, horizonAlt, fov = DEFAULT_FOV, maxFov = 120, margin = 8) {
-  for (let f = fov; f <= maxFov; f += 2) {
-    const tilt = horizonAlt(f);
-    if (alt <= tilt + f / 2 - margin) return { alt: tilt, fov: f };
-  }
-  return null;
-}
 
 /**
  * The zoom to go to when the info panel goes back to its overview: back out to the usual
