@@ -363,7 +363,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
             vec3 colour = mix(vec3(0.12, 0.3, 1.0), vec3(0.85, 0.92, 1.0), 1.0 - exp(-0.4 * air));
             colour = mix(colour, vec3(1.0, 0.45, 0.15), 1.0 - smoothstep(0.0, 0.25, sunUp));
             vec3 L = colour * uSunE / PI * 0.06 * (1.0 - exp(-air)) * lit;
-            L += vec3(0.35, 1.0, 0.45) * 0.03 * exp(-pow((above - 95.0) / 6.0, 2.0)) * (1.0 - lit);
+            L += vec3(0.35, 1.0, 0.45) * 0.015 * exp(-pow((above - 95.0) / 6.0, 2.0)) * (1.0 - lit);
             // (In the air yourself, the sky's own glow is all around: none of this.)
             gl_FragColor = display(L * uLocal * (1.0 - uAirGlow));
           }

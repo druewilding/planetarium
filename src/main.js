@@ -2946,8 +2946,16 @@ async function main() {
     if (isAloft()) {
       const look = dirFromAltAz(view.state.alt, view.state.az);
       const half = (view.state.fov / 2) * D2R;
+      // (Out to the corners of the screen: a sunlit Earth glaring in a corner counts too.)
+      const corner = Math.min(
+        89 * D2R,
+        Math.atan(Math.hypot(Math.tan(Math.min(half, 1.5)), Math.tan(Math.min(projection.halfFovX() * D2R, 1.5))))
+      );
       const rho = aloft.belowRadius;
-      const overlap = Math.min(1, Math.max(0, (rho + half - look.angleTo(aloft.belowDir)) / (2 * Math.min(rho, half))));
+      const overlap = Math.min(
+        1,
+        Math.max(0, (rho + corner - look.angleTo(aloft.belowDir)) / (2 * Math.min(rho, corner)))
+      );
       const fills = overlap * Math.min(1, (rho / half) ** 2);
       // (How much of the Earth you can see is sunlit: see litPartInView.)
       const sunAway = Math.acos(Math.max(-1, Math.min(1, -sky.sun.trueDir.dot(aloft.belowDir))));
