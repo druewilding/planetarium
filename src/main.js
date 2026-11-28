@@ -45,6 +45,7 @@ import { createOrbits } from "./scene/orbits.js";
 import { createOverlays } from "./scene/overlays.js";
 import { createPlanetDiscs, discExtent } from "./scene/planets.js";
 import { createPlanetPoints, createPointsMaterial, createStars } from "./scene/points.js";
+import { craftSeen, groundPosition, knownAt, loadOrbits, pathOrbit, SPACECRAFT, sunFromEarth } from "./spacecraft.js";
 import {
   computeProfile,
   createTerrain,
@@ -260,6 +261,24 @@ async function main() {
   scene.add(satellitePoints.points);
   const moonOrbits = createMoonOrbits(shared, glsl, SATELLITES);
   scene.add(moonOrbits.group);
+  // The spacecraft going round the Earth (the ISS and the others), once their orbits are in.
+  const craftPoints = createPlanetPoints(SPACECRAFT, planetPoints.points.material);
+  craftPoints.points.renderOrder = 5.4;
+  scene.add(craftPoints.points);
+  let craftOrbits = {};
+  loadOrbits()
+    .then((o) => {
+      craftOrbits = { ...craftOrbits, ...o };
+      if (sky) info?.update(true);
+    })
+    .catch((err) => console.warn("Couldn’t load the spacecraft’s orbits", err));
+  // The Webb telescope's path, from Horizons, as it's flown and as it's planned.
+  loadJSON("data/jwst.json")
+    .then((d) => {
+      craftOrbits = { ...craftOrbits, jwst: pathOrbit(d) };
+      if (sky) info?.update(true);
+    })
+    .catch((err) => console.warn("Couldn’t load the Webb telescope’s path", err));
 
   moonTex.texture.colorSpace = THREE.NoColorSpace;
   moonTex.texture.wrapS = THREE.RepeatWrapping;
@@ -646,8 +665,14 @@ async function main() {
   function skyFromGround() {
     if (!isAloft()) return sky;
     const spot = here();
-    if (groundSky?.ms !== clock.ms || groundSky.spot !== spot)
-      groundSky = { ...computeSky(clock.ms, loc, onMoon() ? onMoonGround(clock.ms, spot) : null), spot };
+    if (groundSky?.ms !== clock.ms || groundSky.spot !== spot) {
+      const above = onMoon() ? onMoonGround(clock.ms, spot) : null;
+      groundSky = { ...computeSky(clock.ms, loc, above), spot };
+      const from = above
+        ? above.posAU
+        : groundPosition(loc.lat, loc.lon, (skyline?.ground ?? 0) / 1000 + 0.002, clock.ms);
+      groundSky.spacecraft = spacecraftIn(groundSky, from, above ? 0 : 1);
+    }
     return groundSky;
   }
   info = createInfo({
@@ -676,6 +701,7 @@ async function main() {
       skyline: !flight && skylineFade > 0.5 ? skyline : null,
       lightPollution: cityGlowHere(),
       deepSkyNow,
+      craftOrbits,
     }),
     onLook: () => lookAtSelection(),
     onClear: () => goBack(),
@@ -700,6 +726,7 @@ async function main() {
       else if (type === "earth") select(selectEarth(), { look: true });
       else if (type === "planet") select(selectPlanet(PLANETS.find((p) => p.id === id)), { look: true });
       else if (type === "satellite") select(selectSatellite(SATELLITES.find((m) => m.id === id)), { look: true });
+      else if (type === "spacecraft") select(selectCraft(SPACECRAFT.find((d) => d.id === id)), { look: true });
       else if (type === "star") {
         const star = catalog.stars.find((st) => String(st.hip) === id);
         if (star) select(selectStar(star), { look: true });
@@ -1464,6 +1491,8 @@ async function main() {
         return { type: "planet", id: sel.id };
       case "satellite":
         return { type: "satellite", id: sel.id };
+      case "spacecraft":
+        return { type: "craft", id: sel.id };
       case "star":
         return { type: "star", id: sel.star.proper || sel.star.hip };
       case "constellation":
@@ -1491,6 +1520,10 @@ async function main() {
       case "satellite": {
         const m = SATELLITES.find((mm) => mm.id.toLowerCase() === id);
         return m ? selectSatellite(m) : null;
+      }
+      case "craft": {
+        const d = SPACECRAFT.find((dd) => dd.id === id);
+        return d ? selectCraft(d) : null;
       }
       case "star": {
         const star = catalog.stars.find((st) => String(st.hip) === id || st.proper?.toLowerCase() === id);
@@ -1649,6 +1682,8 @@ async function main() {
         return sky.planets.find((p) => p.id === selection.id).dir;
       case "satellite":
         return moonsOf(sky, selection.parent).find((m) => m.id === selection.id).dir;
+      case "spacecraft":
+        return sky.spacecraft.find((c) => c.id === selection.id)?.dir ?? null;
       case "star":
         return selection.star.position(sky).dir;
       case "constellation":
@@ -1756,6 +1791,8 @@ async function main() {
     // neighbours (fainter ones show, zoomed in: see telescopeGain).
     if (selection.type === "star") fov = Math.min(fov, STAR_FOV);
     if (selection.type === "constellation") fov = Math.max(fov, 50);
+    // A spacecraft crosses the sky in minutes: look with room to see it move.
+    if (selection.type === "spacecraft") fov = Math.min(Math.max(fov, 20), 40);
     // A cluster, nebula or galaxy: zoomed in to show all of it, with some sky round it.
     if (selection.type === "dso") fov = Math.min(60, Math.max(0.5, (selection.dso.major / 60) * 2.5));
     const { az } = altAz(d);
@@ -1822,6 +1859,7 @@ async function main() {
   const selectMoon = () => ({ type: "moon", name: "Moon" });
   const selectPlanet = (p) => ({ type: "planet", id: p.id, name: p.name });
   const selectSatellite = (m) => ({ type: "satellite", id: m.id, name: m.name, parent: m.parent });
+  const selectCraft = (d) => ({ type: "spacecraft", id: d.id, name: d.name });
   const selectStar = (s) => ({ type: "star", name: s.name, star: s });
   const selectConstellation = (c) => ({ type: "constellation", name: c.name, constellation: c });
   const selectDeepSky = (o) => ({ type: "dso", name: o.name, dso: o });
@@ -1917,6 +1955,12 @@ async function main() {
       kind: `Moon of ${m.parent}`,
       select: () => select(selectSatellite(m), { look: true }),
     })),
+    ...SPACECRAFT.map((d) => ({
+      name: d.name,
+      aka: d.aka,
+      kind: d.kind,
+      select: () => select(selectCraft(d), { look: true }),
+    })),
     ...catalog.named.map((s) => ({
       name: s.proper,
       kind: `Star · mag ${s.mag.toFixed(1)}`,
@@ -1967,6 +2011,7 @@ async function main() {
     for (const p of sky.planets) consider(p.dir, Math.max(18, shownExtent(p) * perRad + 6), 6, () => selectPlanet(p));
     // (A little nearer than its planet wins: it's the moon you tapped by it.)
     for (const m of satellitesShown) consider(m.dir, 14, 8, () => selectSatellite(m));
+    for (const c of sky.spacecraft) if (c.lit > 0) consider(c.dir, 16, 8, () => selectCraft(c.def));
     for (const s of catalog.stars) {
       if (s.mag > zoomedLimit() + 0.5) break; // sorted by magnitude
       consider(s.position(sky).dir, 14, Math.max(0, 4 - s.mag) * 1.5, () => selectStar(s));
@@ -2112,6 +2157,40 @@ async function main() {
     return shown;
   }
 
+  // ---- Spacecraft ----
+  /**
+   * The spacecraft as seen from `from` (J2000, AU, from the Earth's centre), in a
+   * sky's frame: where each one is in the sky, how bright, and whether it's in
+   * sunlight. Only the ones whose orbits are in, and known for that time.
+   */
+  function spacecraftIn(s, from, air) {
+    const sun = sunFromEarth(s.ms);
+    const out = [];
+    for (const def of SPACECRAFT) {
+      const orbit = craftOrbits[def.id];
+      if (!knownAt(orbit, s.ms)) continue;
+      const seen = craftSeen(def, orbit, s.ms, from, sun);
+      if (!seen) continue;
+      const trueDir = new THREE.Vector3(seen.vec.x, seen.vec.y, seen.vec.z).applyMatrix4(s.eqjToWorld).normalize();
+      const dir = air > 0 ? trueDir.clone().lerp(refract(trueDir.clone()), air).normalize() : trueDir;
+      out.push({ ...seen, id: def.id, name: def.name, short: def.short, def, orbit, trueDir, dir, ...altAz(dir) });
+    }
+    return out;
+  }
+  /** Where you are, for the spacecraft: on the Earth's true shape on the ground, else wherever you are. */
+  function craftViewpoint() {
+    const above = abovePoint();
+    if (above) return { from: above.posAU, air: above.air };
+    const km = (skyline?.ground ?? 0) / 1000 + 0.002;
+    return { from: groundPosition(loc.lat, loc.lon, km, clock.ms), air: 1 };
+  }
+  /** Place their points: hidden in the Earth's shadow, where there's nothing to see. */
+  function updateCraft() {
+    const shown = SPACECRAFT.map((d) => sky.spacecraft.find((c) => c.id === d.id) ?? null);
+    craftPoints.points.visible = !glasses && shown.some((c) => c && c.lit > 0);
+    if (craftPoints.points.visible) craftPoints.update(shown.map((c) => (c && c.lit > 0 ? c : HIDDEN)));
+  }
+
   // A moon's name goes on the side away from its planet, clear of the planet's own
   // (Charon is only a few pixels from Pluto, even zoomed right in).
   function awayFromPlanet(m) {
@@ -2198,6 +2277,20 @@ async function main() {
         });
       }
     }
+    // The spacecraft, while they're in sunlight (in the Earth's shadow there's nothing to see).
+    if (layers.planetLabels)
+      for (const c of sky.spacecraft) {
+        if (c.lit < 0.5 || hidden(c.dir)) continue;
+        items.push({
+          key: `craft-${c.id}`,
+          text: c.short,
+          dir: c.dir,
+          cls: `body small${c.mag > zoomedLimit() ? " dim" : ""}`,
+          priority: 85 - c.mag,
+          offset: [8, -8],
+          pick: () => selectCraft(c.def),
+        });
+      }
     const zoomBoost = Math.max(0, Math.log2(70 / view.state.fov)) * 1.2;
     if (layers.starNames) {
       const limit = Math.min(zoomedLimit(), 2.2 + zoomBoost);
@@ -2549,6 +2642,8 @@ async function main() {
     updateAloft(dt);
     updateVoyage(dt);
     sky = computeSky(clock.ms, loc, abovePoint());
+    const viewpoint = craftViewpoint();
+    sky.spacecraft = spacecraftIn(sky, viewpoint.from, viewpoint.air);
     if (lookWhenThere) {
       lookWhenThere = false;
       lookAtSelection();
@@ -2720,6 +2815,7 @@ async function main() {
     });
     planetPoints.update(sky.planets, discs);
     satellitesShown = updateSatellites();
+    updateCraft();
     overlays.updateFrames(sky);
     updatePlaceLayers(km);
     if (onGround > 0 && !onMoon()) updatePaths(now);

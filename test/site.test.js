@@ -97,6 +97,8 @@ describe("the page", () => {
     const libraries = listed("LIBRARIES");
     const needed = new Set(Object.values(importMap(html)));
     for (const url of needed) {
+      // (jsDelivr's "+esm" is the whole package bundled into one file: it imports nothing more.)
+      if (url.endsWith("/+esm")) continue;
       // The same file in node_modules: /npm/three@0.180.0/build/x.js is three/build/x.js
       const local = new URL(url).pathname.replace(/^\/npm\/((?:@[^/]+\/)?[^@/]+)@[^/]+/, "node_modules/$1");
       for (const [, path] of read(local).matchAll(/^(?:import|export)\b[^;]*?\bfrom\s*["'](\.{1,2}\/[^"']+)["']/gm)) {

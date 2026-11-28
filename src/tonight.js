@@ -77,7 +77,8 @@ export function nightWindow(ms, obs, limit = NIGHT) {
     start = edge(t - STEP, t);
   }
   const until = Math.max(start, ms) + DAY;
-  let end = Math.max(start, ms);
+  // (From a minute in: rounded to the minute, the start itself can be a few seconds before it's dark.)
+  let end = Math.max(start + MINUTE, ms);
   while (end < until && below(end)) end += STEP;
   return { start, end: end < until ? edge(end - STEP, end) : until };
 }

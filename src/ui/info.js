@@ -29,6 +29,7 @@ import {
 import { glare, moonEventsBetween, MOONS_OF, moonsOf, nextMoonEvents, SATELLITES } from "../satellites.js";
 import { seasonAt } from "../season.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
+import { heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT } from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
@@ -1047,6 +1048,96 @@ export function createInfo({
       <p class="note">${MOON_ABOUT[id]}</p>${accuracy}</div>`;
   }
 
+  /** The Webb telescope, far out at L2: where it is, and why you can't see it. */
+  function farCraftDetails(s, def) {
+    const c = s.sky.spacecraft?.find((x) => x.id === def.id);
+    const orbit = s.craftOrbits?.[def.id];
+    const facts = `<div class="section"><h4>Facts</h4><dl>
+        <dt>Up since</dt><dd>${formatYearDate(def.launched, s.loc)}</dd>
+        <dt>Size</dt><dd>${sig(def.sizeM, 3)} m across, its sunshield</dd>
+        <dt>Crew</dt><dd>${def.crew}</dd>
+        <dt>Goes round L2 in</dt><dd>About six months</dd>
+      </dl><p class="note">${def.note}</p>${orbit ? `<p class="note">Where it is comes from JPL’s Horizons: the path it’s flown, from its tracking, then the one planned for it, to ${formatYearDate(orbit.to, s.loc)}.</p>` : ""}</div>`;
+    if (!c) {
+      const why = !orbit
+        ? "Its path hasn’t loaded yet."
+        : s.ms < orbit.from
+          ? `It wasn’t launched until ${formatYearDate(def.launched, s.loc)}.`
+          : `Its planned path only runs to ${formatYearDate(orbit.to, s.loc)}.`;
+      return `<p class="note">${why}</p>${facts}`;
+    }
+    const lightSec = c.km / LIGHT_SPEED_KM_S;
+    return `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
+        <dt>Brightness</dt><dd>mag ${c.mag.toFixed(1)}</dd>
+        <dt>Distance</dt><dd>${sig(c.km / 1e6, 3)} million km from you</dd>
+        <dt>Light travel time</dt><dd>${lightSec.toFixed(1)} seconds</dd></dl>
+      <div class="section"><h4>Seeing it</h4><p class="note">At about magnitude 16 it’s far too faint for the eye, or for the closest zoom here: it takes a big telescope and a camera. It’s always roughly opposite the Sun, so from the Earth it’s up at night, highest around midnight.</p></div>
+      ${facts}`;
+  }
+
+  /**
+   * The passes of a spacecraft you can see from where you are in the next three
+   * days (worked out again every ten minutes), still to come or going on now.
+   */
+  function visiblePasses(s, id) {
+    const def = SPACECRAFT.find((d) => d.id === id);
+    const orbit = s.craftOrbits?.[id];
+    if (!orbit?.satrec || onMoon(s)) return [];
+    const from = Math.floor(s.ms / 600000) * 600000;
+    if (Math.abs(from - orbit.epochMs) > KNOWN_FOR_DAYS * 86400000) return [];
+    const place = { lat: s.loc.lat, lon: s.loc.lon, heightKm: (s.skyline?.ground ?? 0) / 1000 };
+    return cached(`craft|${id}|${from}|${place.lat.toFixed(3)}|${place.lon.toFixed(3)}|${orbit.epochMs}`, () =>
+      nextPasses(def, orbit, place, from, { days: 3, max: 30 })
+    ).filter((p) => p.visible && p.seen.to.ms > s.ms);
+  }
+
+  /** A spacecraft going round the Earth: where it is now, and when you can see it go over. */
+  function craftDetails(s, id) {
+    const def = SPACECRAFT.find((d) => d.id === id);
+    if (def.far) return farCraftDetails(s, def);
+    const c = s.sky.spacecraft?.find((x) => x.id === id);
+    const orbit = s.craftOrbits?.[id];
+    const facts = `<div class="section"><h4>Facts</h4><dl>
+        <dt>Up since</dt><dd>${formatYearDate(def.launched, s.loc)}</dd>
+        <dt>Size</dt><dd>${sig(def.sizeM, 3)} m across</dd>
+        <dt>Crew</dt><dd>${def.crew}</dd>
+        ${orbit ? `<dt>Goes round in</dt><dd>${Math.round((2 * Math.PI) / orbit.satrec.no)} minutes</dd>` : ""}
+      </dl><p class="note">${def.note}</p>${orbit ? `<p class="note">Its orbit was measured on ${formatYearDate(orbit.epochMs, s.loc)} (from CelesTrak). The air drags it down a little more some days than others, so it’s only shown for ${KNOWN_FOR_DAYS} days either side.</p>` : ""}</div>`;
+    if (!c) {
+      const why = !orbit
+        ? "Its orbit hasn’t come in yet. It’s fetched from CelesTrak, so the first time it needs a connection."
+        : `Where it is can only be worked out from ${formatYearDate(orbit.epochMs - KNOWN_FOR_DAYS * 86400000, s.loc)} to ${formatYearDate(orbit.epochMs + KNOWN_FOR_DAYS * 86400000, s.loc)}, either side of when its orbit was last measured.`;
+      return `<p class="note">${why}</p>${facts}`;
+    }
+    const lit =
+      c.lit >= 1
+        ? "In sunlight"
+        : c.lit <= 0
+          ? "In the Earth’s shadow: dark"
+          : "Slipping in or out of the Earth’s shadow";
+    const speed = Math.hypot(c.vel.x, c.vel.y, c.vel.z) * 3600;
+    const now = `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
+        <dt>Light</dt><dd>${lit}</dd>
+        ${c.lit > 0 ? `<dt>Brightness</dt><dd>mag ${c.mag.toFixed(1)}</dd>` : ""}
+        <dt>Distance</dt><dd>${sig(c.km, 3)} km from you</dd>
+        <dt>Height</dt><dd>${sig(heightKm(c.pos), 3)} km above the Earth</dd>
+        <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>`;
+    if (onMoon(s)) return `${now}${facts}`;
+    const passes = visiblePasses(s, id);
+    const what = { type: "spacecraft", id, name: def.name };
+    const row = (p) => {
+      const start = p.seen.from;
+      const into =
+        p.shadow && p.shadow <= p.seen.to.ms + 30000 ? `, into the shadow at ${formatTime(p.shadow, s.loc)}` : "";
+      const label = `${formatShortDate(start.ms, s.loc)}, ${whenButton(what.type, id, start.ms, s.loc, def.name)}`;
+      return `<dt>${label}</dt><dd>Up to ${p.top.alt.toFixed(0)}°, ${compassPoint(start.az)} to ${compassPoint(p.seen.to.az)}, mag ${p.mag.toFixed(1)}${into}</dd>`;
+    };
+    const coming = passes.length
+      ? `<dl>${passes.slice(0, 6).map(row).join("")}</dl>`
+      : "<p class=note>None in the next three days. It’s only seen in sunlight, while the sky where you are is dark: around dawn and dusk, for a few weeks at a time.</p>";
+    return `${now}<div class="section"><h4>When you can see it</h4>${coming}</div>${facts}`;
+  }
+
   function starDetails(s, star) {
     if (onMoon(s)) {
       const what = { type: "star", id: star.hip, name: star.name };
@@ -1333,6 +1424,18 @@ export function createInfo({
       "<button class=jump data-select=moon title='Look at the Moon'>Moon</button>",
       `${moon ?? "Down all night"} · ${Math.round(plan.moon.lit * 100)}% lit`,
     ]);
+    // The spacecraft going over in the next few hours (the ISS most nights, for weeks at a time).
+    for (const d of SPACECRAFT) {
+      const soon = visiblePasses(s, d.id).filter((p) => p.seen.from.ms < s.ms + 18 * 3600000);
+      if (!soon.length) continue;
+      const when = soon
+        .slice(0, 3)
+        .map((p) => `${whenButton("spacecraft", d.id, p.seen.from.ms, loc, d.name)} (${p.top.alt.toFixed(0)}° up)`);
+      rows.push([
+        `<button class=jump data-select=spacecraft data-id=${d.id} title='Look at the ${d.name}'>${d.short}</button>`,
+        when.join(", "),
+      ]);
+    }
     if (plan.constellations.length) {
       const names = plan.constellations.map((c) => catalog.constellations.find((cc) => cc.id === c.id));
       rows.push([`High up at ${tm(plan.middle)}`, names.map((c) => conButton(c)).join(", ")]);
@@ -1567,6 +1670,7 @@ export function createInfo({
     targets ??= [
       ...PLANETS.map((p) => ({ name: p.name, type: "planet", id: p.id })),
       ...SATELLITES.map((m) => ({ name: m.name, type: "satellite", id: m.id })),
+      ...SPACECRAFT.map((d) => ({ name: d.name, type: "spacecraft", id: d.id })),
       ...catalog.constellations.flatMap((c) => [
         { name: c.name, type: "constellation", id: c.id },
         ...(c.id === "Ser" ? [{ name: "Serpens", type: "constellation", id: "Ser" }] : []),
@@ -1626,6 +1730,9 @@ export function createInfo({
     } else if (sel.type === "satellite") {
       kind = `Moon of <button class='jump' data-select='planet' data-id='${sel.parent}' title='Look at ${sel.parent}'>${sel.parent}</button>`;
       body = satelliteDetails(s, sel.id, sel.parent);
+    } else if (sel.type === "spacecraft") {
+      kind = SPACECRAFT.find((d) => d.id === sel.id).kind;
+      body = craftDetails(s, sel.id);
     } else if (sel.type === "star") {
       kind = starKind(sel.star);
       body = starDetails(s, sel.star);

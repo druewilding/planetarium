@@ -57,6 +57,12 @@ first.
   the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. Anything that only makes
   sense on the Earth (terrain, light pollution, the Sun's path, Tonight, Earth rise/set searches) checks `onMoon()`.
   Rise and set on the Moon come from `riseSetOnMoon` in `lunar.js`.
+- **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
+  Their orbits are CelesTrak's two-line elements, run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file
+  `+esm`). SGP4's frame goes through the Earth's axes to J2000, and from the ground you stand on the Earth's flattened
+  shape (`groundPosition`), not the sphere `worlds.js` uses: at 400 km the difference is degrees. An orbit is only
+  trusted for `KNOWN_FOR_DAYS` either side of its date. The Webb telescope (`far`) is out at L2, where SGP4 doesn't
+  work: its path is a table from Horizons (`data/jwst.json`, `pathOrbit`), with its own card (no passes). Checked against Horizons (`-125544`, ask for `TIME_TYPE=UT`).
 - **Up above the Earth or the Moon** (Lift off) the view is held still against the stars. The info panel still talks about the
   sky from your spot on the ground (`skyFromGround`).
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
