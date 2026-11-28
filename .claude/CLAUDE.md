@@ -57,10 +57,27 @@ first.
   the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. Anything that only makes
   sense on the Earth (terrain, light pollution, the Sun's path, Tonight, Earth rise/set searches) checks `onMoon()`.
   Rise and set on the Moon come from `riseSetOnMoon` in `lunar.js`.
+- **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
+  Their orbits are CelesTrak's two-line elements, run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file
+  `+esm`). SGP4's frame goes through the Earth's axes to J2000, and from the ground you stand on the Earth's flattened
+  shape (`groundPosition`), not the sphere `worlds.js` uses: at 400 km the difference is degrees. An orbit is only
+  trusted for `KNOWN_FOR_DAYS` either side of its date. The Webb telescope (`far`) is out at L2, where SGP4 doesn't
+  work: its path is a table from Horizons (`data/jwst.json`, `pathOrbit`), with its own card (no passes). Checked against Horizons (`-170`, ask for `TIME_TYPE=UT`).
+  Go there rides one (`ride.js`, `aloft.ride` in `main.js`): you're up aloft as in Lift off, but `updateRide` sets
+  your place and frame from the craft every frame, and the ridden craft drops out of `sky.spacecraft` (under 1 km).
+  Anything that takes you elsewhere calls `stepOff`.
 - **Up above the Earth or the Moon** (Lift off) the view is held still against the stars. The info panel still talks about the
-  sky from your spot on the ground (`skyFromGround`).
+  sky from your spot on the ground (`skyFromGround`) for what's up and when it rises, but distances, sizes and
+  brightness in its Facts come from where you really are (`here`, via `fromYou` in `info.js`). `computeSky` with
+  `above` corrects the Moon's and planets' brightness for the viewpoint (astronomy-engine's `Illumination` is
+  geocentric).
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
-  hand (`png.js`).
+  hand (`png.js`). (Averaging a picture is fine: `earth.js` reads the day map at 1° for the eye's adaptation.)
+- **The Earth close up** (`earthpatch.js`, `scene/earthpatch.js`): an 8 × 8 patch of NASA GIBS tiles (Blue Marble,
+  Black Marble) where the middle of the view meets the Earth, at the zoom where a map pixel is about a screen pixel.
+  The whole-Earth maps are the same layers (`tools/fetch-earth-maps.mjs`), so they blend. Close up, the eye adapts
+  to the ground in view (`albedoInView`); from 2,000 to 20,000 km it hands back to a fixed quarter. In shaders, a
+  pixel just off a discarded edge still computes for its neighbours' derivatives: keep its sums finite.
 - **Elevation tiles can't tell sea from land;** water comes from OpenFreeMap's map tiles instead.
 
 ## Data

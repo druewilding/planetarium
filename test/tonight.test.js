@@ -23,6 +23,14 @@ describe("the night", () => {
     expect(Math.abs(dark.start - Date.parse("2026-11-28T17:02Z"))).toBeLessThan(5 * MINUTE);
   });
 
+  test("lasts the night, though its start rounds to a minute that isn't quite dark yet", () => {
+    // From Greenwich the Sun gets 18° down at 17:57:3x on 28 November 2026: rounded to 17:57.
+    const { obs } = place(51.4769, -0.0005);
+    const dark = nightWindow(Date.parse("2026-11-28T17:18Z"), obs, -18);
+    expect(dark.start).toBe(Date.parse("2026-11-28T17:57Z"));
+    expect(Math.abs(dark.end - Date.parse("2026-11-29T05:40Z"))).toBeLessThan(5 * MINUTE);
+  });
+
   test("already dark: the night that's going on now", () => {
     const { obs } = place(55.68, 12.57);
     const night = nightWindow(Date.parse("2026-11-29T01:00Z"), obs);

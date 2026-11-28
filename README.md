@@ -87,6 +87,29 @@ sky with no connection (the hills and place names need one the first time you vi
 - **Pluto:** a dwarf planet, far too faint for the eye (magnitude 14½), it just shows at the closest zoom, a tiny
   point, from a dark site with Pluto high up. **Look at it** on Pluto zooms all the way in, and on a star it zooms in
   to 3°, as through binoculars: the star among its fainter neighbours.
+- **The International Space Station:** a bright point gliding across the sky in a few minutes, as it does after dusk
+  and before dawn, then fading out in seconds as it slips into the Earth's shadow. Tiangong (China's space station)
+  and the Hubble Space Telescope too. Where each one is comes from its latest orbit, published daily by
+  [CelesTrak](https://celestrak.org) and worked forward with SGP4 (to within a few hundredths of a degree of JPL's
+  Horizons); you're placed on the Earth's true, flattened shape, which matters with something only 400 km up. Their
+  cards say how high, how fast and how bright they are now, and list the passes you can see in the next three days
+  (sunlit, with your sky dark): tap one to go there. The overview's **Tonight** lists them too. The orbits are kept for
+  offline use, and each is only trusted for ten days either side of when it was measured. **Satellites** in the
+  layers turns them all off (the Webb telescope too). From far off (the Moon, or out by Webb) they're only named once you've zoomed in far enough to tell them apart from
+  the Earth. Round behind the Earth they're hidden, as from the Moon, where
+  the ISS loops round the Earth's edge every hour and a half.
+- **The James Webb Space Telescope:** far out beyond the Moon, a million and a half kilometres away at the Sun–Earth
+  L2 point, roughly opposite the Sun, so it's up at night. At about magnitude 16 it's far too faint to see, so it shows
+  as a dimmed name; its card gives its distance and how long its light takes. Its path comes from JPL's Horizons, as
+  flown and then as planned, to November 2031 (`tools/fetch-jwst.mjs`; run it again now and then to swap the forecast
+  for what it really did).
+- **Riding a spacecraft:** **Go there** on a spacecraft's card flies you up to it (rising off the ground first, as in
+  Lift off; from the Moon, across to the Earth first, high over where it is) and catches it up wherever it's got to. On the ISS, Tiangong or Hubble you go round the Earth with it,
+  turning with its orbit as the crew do: the Earth stays below you, the way it's flying stays ahead, and the stars
+  stream past, once round every hour and a half. Out with the Webb telescope you float still against the stars, the
+  Earth small below you with the Moon's orbit round it. The height buttons are off while you ride; **Land** brings you
+  back down to your place, and choosing another place leaves you floating where the ride left you. If the clock runs
+  outside the days its orbit is known for, you're left floating there too.
 - **Eclipses:** in a solar eclipse the Moon covers the Sun and the sky darkens with it. Even with most of the Sun
   covered, what's left still dazzles, so **Eclipse glasses** appear: like the real thing, they black out everything
   but the Sun, and the Moon's bite finally shows (in totality they show nothing, which is your cue to take them off). In a lunar eclipse the Earth's
@@ -111,14 +134,21 @@ sky with no connection (the hills and place names need one the first time you vi
   you in that city. The North and South Poles and 0° N 0° E are pale blue dots. Changing location glides smoothly.
 - **Lift off:** rise straight off the ground, still looking the way you were (zoomed back out, if you were zoomed in). You're a kilometre up in half a second: the hills, with their names, and the lakes and sea fall away below you as the far land comes into view, then the sky
   darkens to black as the air thins. The view tips down a little, as far as it can while what you were looking at stays in sight:
-  turn round (or press Face the Earth) to see the Earth below you, lit by the Sun, with city lights on its night side and your spot marked. The stars, the Moon, the planets and their
+  turn round (or press Face the Earth) to see the Earth below you, lit by the Sun, with city lights on its night side and your spot marked.
+  Close up, wherever the middle of your view meets the Earth, sharp map tiles take over from the whole-Earth map
+  (NASA's Blue Marble by day and Black Marble's city lights by night, down to about half a kilometre a pixel), so
+  from the ISS you can make out valleys, coasts and towns. Along the Earth's edge glows the thin band of the air:
+  pale near the ground, deepening to blue, orange over the sunset, and on the night side the faint green airglow,
+  about 95 km up. The eye adapts to the ground you're looking at, as a camera would, so the Sahara isn't a glare
+  and the sea stays dark. The stars, the Moon, the planets and their
   labels stay with you. Up there you float still against the stars, so the sky stops turning and the Earth turns
   beneath you instead, carrying your spot round into the night and back into the day. There's no up or down in
   space, so dragging slides the sky freely under your finger; drag on the Earth instead and it turns like a ball, with the sky turning with it, carrying you round to look down on anywhere. The Moon, being near, shifts against the stars as you
   climb. Choosing another place while you're up glides you round the Earth until you're floating straight over it. The upper − + set how high you are, from 1 km to 250,000 km, and the lower ones zoom (**Reset zoom** zooms back out, still looking the same way); **Face the Earth** turns it back to the middle of the view and zooms back out. Up here the Earth is in the search too, or tap it, for what's below you and how much of it is lit. **North up** turns the Earth in place, with the sky turning round it, until its north is at the top, and then offers **South up** (the one it offers first depends on which hemisphere you're in). The layers
   change to suit space: the horizon, the compass and the Sun's path fade out, and the orbits fade in: the Moon's round
   the Earth, the Earth's round the Sun (with where it will be on the first of each month) and the planets', each
-  named in its own colour and fading with distance, so the far side of an orbit is a ghost of its near side. **Back
+  named in its own colour and fading with distance, so the far side of an orbit is a ghost of its near side, and further-off orbits are fainter overall
+  (where the Moon's crosses Venus's on the sky, as from out by the Webb telescope, the Moon's stands out). **Back
   to the ground** brings you down over wherever your spot has turned to, turning back to the view you had.
 - **Go to the Moon:** the Moon's card has **Go there**. You lift off, turn to the Moon and fly to it, faster than
   light: a few seconds, with the Earth falling away behind and the Moon growing ahead, then you come down on the
@@ -218,8 +248,9 @@ Every part is optional; whatever a link leaves out stays as it is (here and now,
 you're standing on: `earth` or `moon`. On the Moon, `lat` and `lon` are the Moon's own, and `home=59.91,10.74` is your
 place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above either, `up` (km) and `from` (when you
-took off) say where you're floating. `sel` is `sun`, `moon`,
-`planet:Mars`, `satellite:Io` (a planet's moon), `star:Sirius` (or a Hipparcos number, `star:32349`), `con:Ori` or
+took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
+place, as the moment alone says where it is and how the view is turned. `sel` is `sun`, `moon`,
+`planet:Mars`, `satellite:Io` (a planet's moon), `craft:iss` (or `craft:tiangong`, `craft:hubble`, `craft:jwst`), `star:Sirius` (or a Hipparcos number, `star:32349`), `con:Ori` or
 `dso:M31` (a cluster, nebula or galaxy: `dso:NGC5139`, `dso:LMC`). Editing the address in place jumps
 there.
 
@@ -263,6 +294,7 @@ planetarium/
 │   ├── moon-states.js     # Himalia's and Elara's positions from JPL (generated)
 │   ├── satellites.js      # the planets' moons: positions, shadows, eclipses, next events (from anywhere)
 │   ├── climb.js           # how high you are, second by second, rising and landing
+│   ├── earthpatch.js      # which sharp map tiles to show close up, where you're looking
 │   ├── clock.js           # simulated time, rates, smooth jumps
 │   ├── timezone.js        # wall-clock time for any location
 │   ├── projection.js      # perspective ↔ stereographic projection (JS side)
@@ -272,8 +304,10 @@ planetarium/
 │   ├── png.js             # decoding map tiles by hand
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
+│   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
 │   ├── worlds.js          # the worlds you can stand on (Earth, Moon): places on them, and their horizons
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light, rising and setting there
+│   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to the other
 │   ├── stars.js           # more about the stars: names, temperatures, true brightness, pole stars
 │   ├── eclipses.js        # the Earth's shadow on the Moon, and finding eclipses
@@ -284,7 +318,8 @@ planetarium/
 │   ├── trail.js           # the trail of what you've looked at, for the info panel's back arrow
 │   ├── scene/
 │   │   ├── atmosphere.js  # scattering model (GLSL + JS twin)
-│   │   ├── earth.js       # the Earth (and the Moon) seen from above, drawn into the sky
+│   │   ├── earth.js       # the Earth (and the Moon) seen from above, drawn into the sky, and the air along its edge
+│   │   ├── earthpatch.js  # the sharp map tiles close up, drawn into textures
 │   │   ├── bodies.js      # Sun, Moon, ground
 │   │   ├── points.js      # stars and planets as points
 │   │   ├── deepsky.js     # clusters, nebulae and galaxies as soft glows
@@ -295,7 +330,7 @@ planetarium/
 │   │   ├── moonorbits.js  # the moons' orbits round their planets, on the sky
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
-├── data/                  # stars, constellations, cities, land outlines (compact JSON)
+├── data/                  # stars, constellations, cities, land outlines, Webb's path (compact JSON)
 ├── textures/            # the Moon, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
@@ -305,6 +340,10 @@ planetarium/
 
 - Positions: [astronomy-engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT)
 - 3D: [three.js](https://threejs.org) (MIT)
+- Spacecraft orbits: [CelesTrak](https://celestrak.org) (from the US Space Force's tracking), worked forward with
+  [satellite.js](https://github.com/shashwatak/satellite-js) (MIT)
+- The Webb telescope's path: [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) (from NASA Goddard's flight
+  dynamics team)
 - Stars (Hipparcos, to mag 6), constellation lines and star names:
   [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (BSD-3-Clause)
 - Star distances: parallaxes from the Hipparcos new reduction (van Leeuwen 2007, ESA), via the
@@ -318,8 +357,11 @@ planetarium/
 - Moonlit sky (for what's up tonight): Krisciunas & Schaefer, [A model of the brightness of moonlight](https://doi.org/10.1086/132921) (1991)
 - Moon texture: [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO, public domain)
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
-- Earth by day, its city lights and its seas: NASA's Blue Marble and Earth at Night (public domain), as prepared for
-  the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)
+- Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
+  domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
+  and, close up, its map tiles
+- The Earth's seas (for the Sun's reflection): NASA's Blue Marble, as prepared for the
+  [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)
 - Light pollution: NASA's [Black Marble](https://earthobservatory.nasa.gov/features/NightLights) night lights (VIIRS,
   2016, public domain), as tiles from [NASA GIBS](https://www.earthdata.nasa.gov/gibs). The model is fitted to come
   out near the [World Atlas of Artificial Night Sky Brightness](https://doi.org/10.1126/sciadv.1600377) (Falchi et al. 2016)
@@ -350,6 +392,7 @@ planetarium/
      radiant where they are, and the odd streak
    - variable stars that really vary as the clock runs: Algol dimming every 2 days 21 hours, Mira over 11 months
    - twinkling low down, and the Earth's shadow and the Belt of Venus after sunset
-10. The International Space Station: see it cross the sky, flare and vanish into the Earth's shadow, with its next
-    passes, then ride on it, with the Earth close below, its cities' lights drawn from the same night-lights tiles as
-    the light pollution
+10. The International Space Station: ✅ see it cross the sky and vanish into the Earth's shadow, with its next
+    passes (and Tiangong's and Hubble's), ✅ ride on it (and the others, Webb too), ✅ the Earth close
+    below in detail, its cities' lights from the same night-lights tiles as the light pollution, and the air along its
+    edge

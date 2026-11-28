@@ -16,7 +16,9 @@
 // the Moon or Mars. On the Moon they're the Moon's own; `home` (lat,lon) is your
 // place on the Earth, whose time zone (`tz`) the clock keeps, and where going
 // back to the Earth takes you. Up above the Moon, `up`, `from`, `over` and `spin` work as above the
-// Earth. Unknown keys are ignored, so links stay
+// Earth. Riding a spacecraft (`ride`, its id: iss, tiangong, hubble, jwst), the
+// view turns with it (see ride.js), so the moment alone says where you are and how
+// your frame is turned: `up` and `from` are left out. Unknown keys are ignored, so links stay
 // readable by older and newer versions alike. While the clock follows real
 // time, `t` is left out, so the link opens on the moment it's followed.
 
@@ -67,6 +69,8 @@ export function readLink(hash) {
       link.up.spin = num(p.get("spin")) ?? 0;
     }
   }
+  const ride = p.get("ride")?.toLowerCase();
+  if (ride && /^[a-z0-9-]+$/.test(ride)) link.ride = ride;
   const roll = num(p.get("roll"));
   if (roll != null && link.view) link.view.roll = roll;
 
@@ -85,7 +89,7 @@ const decimals = (x, places) => String(Number(x.toFixed(places)));
 const isoSeconds = (ms) => new Date(Math.round(ms / 1000) * 1000).toISOString().replace(".000Z", "Z");
 
 /** Build the fragment (without '#') for the current state. */
-export function writeLink({ body = DEFAULT_BODY, place, home, time, view, selection, up }) {
+export function writeLink({ body = DEFAULT_BODY, place, home, time, view, selection, up, ride }) {
   const p = new URLSearchParams();
   p.set("body", body);
   if (place) {
@@ -106,7 +110,7 @@ export function writeLink({ body = DEFAULT_BODY, place, home, time, view, select
     p.set("az", view.az.toFixed(places));
     p.set("alt", view.alt.toFixed(places));
     p.set("fov", view.fov < 10 ? view.fov.toFixed(2) : view.fov.toFixed(1));
-    if (up && Math.abs(view.roll ?? 0) >= 0.05) p.set("roll", view.roll.toFixed(1));
+    if ((up || ride) && Math.abs(view.roll ?? 0) >= 0.05) p.set("roll", view.roll.toFixed(1));
   }
   if (up) {
     p.set("up", String(Math.round(up.km * 10) / 10));
@@ -116,6 +120,7 @@ export function writeLink({ body = DEFAULT_BODY, place, home, time, view, select
       p.set("spin", (up.spin ?? 0).toFixed(1));
     }
   }
+  if (ride) p.set("ride", ride);
   if (selection) p.set("sel", selection.id != null ? `${selection.type}:${selection.id}` : selection.type);
   // Slashes, colons and commas read fine in a fragment; keep them unescaped.
   return p.toString().replace(/%2F/gi, "/").replace(/%3A/gi, ":").replace(/%2C/gi, ",");

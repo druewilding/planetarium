@@ -49,6 +49,9 @@ const APP_SHELL = [
   "./src/season.js",
   "./src/stars.js",
   "./src/space.js",
+  "./src/earthpatch.js",
+  "./src/ride.js",
+  "./src/spacecraft.js",
   "./src/terrain.js",
   "./src/tonight.js",
   "./src/trail.js",
@@ -62,6 +65,7 @@ const APP_SHELL = [
   "./src/scene/bodies.js",
   "./src/scene/deepsky.js",
   "./src/scene/earth.js",
+  "./src/scene/earthpatch.js",
   "./src/scene/glsl.js",
   "./src/scene/lines.js",
   "./src/scene/milkyway.js",
@@ -81,6 +85,7 @@ const APP_SHELL = [
   "./data/cities.json",
   "./data/constellations.json",
   "./data/deepsky.json",
+  "./data/jwst.json",
   "./data/land.json",
   "./data/stars.json",
   "./textures/earth-day.jpg",
@@ -97,6 +102,7 @@ const LIBRARIES = [
   "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
   "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.js",
   "https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/esm/astronomy.js",
+  "https://cdn.jsdelivr.net/npm/satellite.js@7.1.0/+esm",
 ];
 
 self.addEventListener("install", (event) => {

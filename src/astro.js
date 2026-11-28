@@ -227,6 +227,9 @@ export function computeSky(ms, loc, above = null) {
   moon.angularRadius = Math.asin(MOON_RADIUS_KM / (moon.dist * AU_KM));
   moon.mag = moonIllum.mag;
   moon.phaseFraction = moonIllum.phase_fraction;
+  // (As seen from the Earth, wherever you are: the Earth's own phase, from the Moon, is
+  // the other way round, and that's what lights its dark side.)
+  moon.phaseFromEarth = moonIllum.phase_fraction;
   moon.phaseAngle = A.MoonPhase(time); // 0 new, 90 first quarter, 180 full…
   // The Earth's shadow, for lunar eclipses: in the world frame for drawing, and how much it dims the Moon.
   const shadow = earthShadow(time);
@@ -237,6 +240,15 @@ export function computeSky(ms, loc, above = null) {
     penumbraKm: shadow.penumbraKm,
     ...moonInShadow(shadow),
   };
+  if (above && above.world !== "moon") {
+    // Off the ground (out by the Webb telescope, say) it's seen from somewhere else:
+    // further or nearer, and lit from a different angle. (Not on it or over it: then
+    // it's the ground, or the globe below you.)
+    const sunFromMoon = sun.vecAU.clone().sub(moon.vecAU);
+    const phase = sunFromMoon.angleTo(moon.vecAU.clone().negate()) * R2D;
+    moon.mag = moonMagnitude(phase, sunFromMoon.length(), moon.dist);
+    moon.phaseFraction = (1 + Math.cos(phase * D2R)) / 2;
+  }
   if (moon.shadow.light < 1) moon.mag -= 2.5 * Math.log10(moon.shadow.light);
   moon.illuminance = sun.illuminance * 10 ** (-0.4 * (moon.mag - sun.mag));
   moon.sunDir = sun.vecAU.clone().sub(moon.vecAU).normalize();
@@ -270,13 +282,26 @@ export function computeSky(ms, loc, above = null) {
     s.id = p.id;
     s.name = p.name;
     s.color = p.color;
-    s.mag = ill.mag;
+    // (Off the ground, as far away as it is from you. The angle it's lit from barely
+    // changes anywhere near the Earth.)
+    s.mag = ill.mag + (above ? 5 * Math.log10(s.dist / ill.geo_dist) : 0);
     s.phaseFraction = ill.phase_fraction;
     s.angularRadius = Math.asin(p.radiusKm / (s.dist * AU_KM));
     return s;
   });
 
   return { ms, time, obs, eqjToWorld, eqdToWorld, sun, moon, earth, planets, world: above?.world ?? "earth" };
+}
+
+/**
+ * The Moon's brightness (magnitude), lit from `phase` degrees away (0 full, 180
+ * new), `helioAU` from the Sun and `distAU` from you: astronomy-engine's own
+ * formula (its Illumination only works it out from the Earth's centre).
+ */
+export function moonMagnitude(phase, helioAU, distAU) {
+  const rad = phase * D2R;
+  const meanAU = 385000.6 / AU_KM;
+  return -12.717 + 1.49 * Math.abs(rad) + 0.0431 * rad ** 4 + 5 * Math.log10(helioAU * (distAU / meanAU));
 }
 
 /** A planet's north pole, as a world direction (for drawing its disc: only worked out when it's shown). */

@@ -5,6 +5,7 @@ import { A, altAz, horizonFrame } from "../src/astro.js";
 import {
   alongGreatCircle,
   latLonOf,
+  litPartInView,
   moonAxes,
   placeUnder,
   positionOn,
@@ -125,5 +126,26 @@ describe("alongGreatCircle", () => {
     expect(end.lon).toBeCloseTo(-170, 6);
     const half = alongGreatCircle({ lat: 0, lon: 170 }, { lat: 0, lon: -170 }, 0.5);
     expect(Math.abs(half.lon)).toBeCloseTo(180, 5);
+  });
+});
+
+describe("litPartInView", () => {
+  const D = Math.PI / 180;
+  // How big the Earth looks from a height (its angular radius).
+  const looks = (km) => Math.asin(6371 / (6371 + km));
+
+  it("from the ISS, all of it over day and none over night (you only see 20° round)", () => {
+    const iss = looks(420);
+    expect(litPartInView(iss, 30 * D)).toBe(1); // the Sun 60° up below you
+    expect(litPartInView(iss, 120 * D)).toBe(0); // 30° below the horizon there
+    // Over the line between day and night, about half.
+    expect(litPartInView(iss, 90 * D)).toBeCloseTo(0.5, 6);
+  });
+
+  it("from far off, about half, whichever half, as the Moon's phases go", () => {
+    const moon = looks(384000);
+    expect(litPartInView(moon, 0)).toBeCloseTo(1, 1); // full Earth
+    expect(litPartInView(moon, 180 * D)).toBeCloseTo(0, 1); // new Earth
+    expect(litPartInView(moon, 90 * D)).toBeCloseTo(0.5, 6);
   });
 });

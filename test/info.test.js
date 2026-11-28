@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
-import { daySpans, lightLeftNote, linkMentions, phaseName, starDistance } from "../src/ui/info.js";
+import { orbitsFrom, pathOrbit, SPACECRAFT } from "../src/spacecraft.js";
+import { formatYearDate } from "../src/timezone.js";
+import { cantRideWhy, daySpans, lightLeftNote, linkMentions, phaseName, starDistance } from "../src/ui/info.js";
 
 const { stars } = JSON.parse(readFileSync(new URL("../data/stars.json", import.meta.url), "utf8"));
 const star = (hip) => {
@@ -190,5 +192,54 @@ describe("over the mountains: when something is in sight during the day", () => 
     expect(daySpans([[h(21), end]], start, end)).toEqual([{ from: h(21), to: null }]); // "from 21.00"
     expect(daySpans([[start, end]], start, end)).toEqual([{ from: null, to: null }]); // all day
     expect(daySpans([], start, end)).toEqual([]); // hidden all day
+  });
+});
+
+describe("cantRideWhy", () => {
+  // As CelesTrak sent it on 28 November 2026.
+  const iss = orbitsFrom(`ISS (ZARYA)
+1 25544U 98067A   26332.04031741  .00004674  00000+0  90938-4 0  9999
+2 25544  51.6312 209.2135 0007395  72.8625 287.3173 15.49639368597158
+`).iss;
+  const def = (id) => SPACECRAFT.find((d) => d.id === id);
+  const copenhagen = { lat: 55.68, lon: 12.56, tz: "Europe/Copenhagen" };
+  const at = (iso) => Date.parse(iso);
+
+  test("nothing's in the way while its orbit is trusted", () => {
+    expect(cantRideWhy(def("iss"), iss, at("2026-12-07T12:00Z"), copenhagen)).toBeNull();
+  });
+
+  test("too long after its orbit was measured: not known yet", () => {
+    const why = cantRideWhy(def("iss"), iss, at("2026-12-10T08:53Z"), copenhagen);
+    // (Dates in the browser's own language.)
+    const date = (iso) => formatYearDate(at(iso), copenhagen);
+    expect(why).toBe(
+      `Where the International Space Station is on ${date("2026-12-10T12:00Z")} isn’t known yet: its orbit was measured on ${date("2026-11-28T12:00Z")}.`
+    );
+  });
+
+  test("too long before: only trusted for so many days either side", () => {
+    expect(cantRideWhy(def("iss"), iss, at("2026-10-01T12:00Z"), copenhagen)).toMatch(/only trusted for 10 days/);
+  });
+
+  test("before it was launched, or before its orbit has come in", () => {
+    expect(cantRideWhy(def("tiangong"), null, at("2020-01-01T00:00Z"), copenhagen)).toMatch(
+      /^Tiangong wasn’t launched/
+    );
+    expect(cantRideWhy(def("iss"), null, at("2026-12-01T00:00Z"), copenhagen)).toMatch(/hasn’t come in yet/);
+  });
+
+  test("Webb: past the end of its planned path", () => {
+    const path = pathOrbit({ segments: [{ start: at("2022-01-25T00:00Z"), step: 86400000, km: [1, 2, 3, 4, 5, 6] }] });
+    expect(cantRideWhy(def("jwst"), path, at("2032-01-01T00:00Z"), copenhagen)).toMatch(
+      /^Its planned path only runs to/
+    );
+    expect(cantRideWhy(def("jwst"), path, at("2022-01-25T12:00Z"), copenhagen)).toBeNull();
+    // (Launched at 12:20, but Horizons' path only starts at 13:10.)
+    const webb = pathOrbit({ segments: [{ start: at("2021-12-25T13:10Z"), step: 600000, km: [1, 2, 3, 4, 5, 6] }] });
+    expect(cantRideWhy(def("jwst"), webb, at("2021-12-25T12:40Z"), copenhagen)).toMatch(
+      /isn’t known until .*just after its launch/
+    );
+    expect(cantRideWhy(def("jwst"), webb, at("2021-12-25T12:00Z"), copenhagen)).toMatch(/wasn’t launched until/);
   });
 });

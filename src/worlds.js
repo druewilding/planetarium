@@ -129,3 +129,17 @@ export function alongGreatCircle(from, to, k) {
   const p = add(scale(a, Math.sin((1 - k) * angle) / s), scale(b, Math.sin(k * angle) / s));
   return { lat: Math.asin(Math.max(-1, Math.min(1, p.z))) / D2R, lon: Math.atan2(p.y, p.x) / D2R };
 }
+
+/**
+ * How much of the part of a world you can see is in sunlight (0…1), seen from
+ * up above it: `belowRadius` is how big the world looks (its angular radius, as
+ * from above it, radians), `sunAway` how far round it the Sun is from straight
+ * over you (radians, at its centre). From far off you see half the world, and
+ * about half of that is lit, whichever half; close by (only the ground within
+ * 20° of below you shows from the ISS), all of it or none, as you're over day
+ * or night.
+ */
+export function litPartInView(belowRadius, sunAway) {
+  const seen = Math.PI / 2 - belowRadius; // the ground in view reaches this far round
+  return Math.max(0, Math.min(1, (seen + Math.PI / 2 - sunAway) / (2 * seen)));
+}

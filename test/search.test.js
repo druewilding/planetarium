@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { buildDeepSky } from "../src/deepsky.js";
+import { SPACECRAFT } from "../src/spacecraft.js";
 import { fold, searchMatches, searchRecords } from "../src/ui/panels.js";
 
-// The deep-sky objects as the search box has them (see main.js).
+// The deep-sky objects and the spacecraft as the search box has them (see main.js).
 const objects = buildDeepSky(
   JSON.parse(readFileSync(new URL("../data/deepsky.json", import.meta.url), "utf8")),
   () => null
@@ -13,6 +14,8 @@ const objects = buildDeepSky(
 const records = searchRecords([
   { name: "Saturn" },
   { name: "Mars" },
+  { name: "Meissa" },
+  ...SPACECRAFT.map((d) => ({ name: d.name, aka: d.aka })),
   ...objects.map((o) => ({ name: o.name, aka: o.numbers })),
 ]);
 const find = (typed) => searchMatches(records, fold(typed)).map((r) => r.name);
@@ -30,6 +33,19 @@ describe("the search box", () => {
     expect(find("pleia")).toEqual(["Pleiades", "Southern Pleiades"]);
     expect(find("sat")[0]).toBe("Saturn");
     expect(find("magellanic")).toEqual(["Large Magellanic Cloud", "Small Magellanic Cloud"]);
+  });
+
+  test("the spacecraft, by their full names and the short ones people use", () => {
+    expect(find("ISS")[0]).toBe("International Space Station");
+    expect(find("international space station")[0]).toBe("International Space Station");
+    expect(find("space station")).toEqual(expect.arrayContaining(["International Space Station"]));
+    expect(find("Hubble")[0]).toBe("Hubble Space Telescope");
+    expect(find("HST")[0]).toBe("Hubble Space Telescope");
+    expect(find("Tiangong")[0]).toBe("Tiangong");
+    expect(find("CSS")[0]).toBe("Tiangong");
+    expect(find("chinese space station")[0]).toBe("Tiangong");
+    expect(find("JWST")[0]).toBe("James Webb Space Telescope");
+    expect(find("Webb")[0]).toBe("James Webb Space Telescope");
   });
 
   test("at most eight", () => {
