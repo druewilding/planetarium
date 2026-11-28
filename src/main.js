@@ -23,6 +23,7 @@ import { createLightPollution } from "./lightpollution.js";
 import { readLink, writeLink } from "./link.js";
 import { earthFrom, earthshineLux, moonPlaceName } from "./lunar.js";
 import { createProjection, eyeScale, telescopeGain } from "./projection.js";
+import { approachPoint, arrivalView, rideFrame } from "./ride.js";
 import { glare, MOON_REACH_KM, MOONS_OF, moonsOf, SATELLITES } from "./satellites.js";
 import {
   ATMOSPHERES,
@@ -45,7 +46,18 @@ import { createOrbits } from "./scene/orbits.js";
 import { createOverlays } from "./scene/overlays.js";
 import { createPlanetDiscs, discExtent } from "./scene/planets.js";
 import { createPlanetPoints, createPointsMaterial, createStars } from "./scene/points.js";
-import { craftSeen, groundPosition, knownAt, loadOrbits, pathOrbit, SPACECRAFT, sunFromEarth } from "./spacecraft.js";
+import {
+  craftAt,
+  craftSeen,
+  groundPosition,
+  heightKm,
+  knownAt,
+  loadOrbits,
+  pathOrbit,
+  SPACECRAFT,
+  sunFromEarth,
+  theName,
+} from "./spacecraft.js";
 import {
   computeProfile,
   createTerrain,
@@ -266,6 +278,7 @@ async function main() {
   craftPoints.points.renderOrder = 5.4;
   scene.add(craftPoints.points);
   let craftOrbits = {};
+  let pendingRide = null; // a spacecraft a link rides, waiting for its orbit
   const orbitsIn = (o) => {
     craftOrbits = { ...craftOrbits, ...o };
     groundSky = null; // (worked out again with them, even with the clock stopped)
@@ -403,6 +416,7 @@ async function main() {
     belowDir: new THREE.Vector3(0, -1, 0), // from you to the centre of the world below you (view frame)
     belowRadius: 0, // its angular radius as you see it, radians
     voyage: null, // flying to another world (see goToWorld)
+    ride: null, // riding a spacecraft (see rideCraft)
   };
   const isAloft = () => aloft.frame !== null;
 
@@ -466,6 +480,7 @@ async function main() {
     // Up above the Earth: glide round it to float over the new place instead.
     let there = null;
     if (isAloft() && !aloft.tween?.landing) {
+      stepOff();
       there = moveAloftOver(next, animate && !!loc, at);
       duration = MOVE_SECONDS;
     }
@@ -700,6 +715,8 @@ async function main() {
       deepSkyNow,
       craftOrbits,
       showCraft: layers.spacecraft,
+      // (Once you're there: on the way, it's still out ahead of you.)
+      riding: aloft.ride?.stage === "aboard" ? aloft.ride.id : null,
     }),
     onLook: () => lookAtSelection(),
     onClear: () => goBack(),
@@ -708,6 +725,7 @@ async function main() {
       if (selection?.type === "feature") flyTo(selection.feature);
       else if (selection?.type === "moon") goToWorld("moon");
       else if (selection?.type === "earth") goToWorld("earth");
+      else if (selection?.type === "spacecraft") rideCraft(selection.id);
     },
     onEclipse: (body, ms, place) => goToEclipse(body, ms, place),
     // (Look once the sky has caught up with the new time.)
@@ -869,6 +887,7 @@ async function main() {
   function comeDown() {
     if (!isAloft() || aloft.tween?.landing) return;
     if (aloft.voyage && aloft.voyage.stage !== "land") return; // (on the way to another world)
+    stepOff();
     aloft.move = aloft.spin = null; // (landing goes wherever your spot is)
     const landing = { frame: aloft.frame.clone(), dir: aloft.dir.clone() };
     // The climb up to here, run backwards: falling fast, slowing as the ground comes up.
@@ -898,7 +917,7 @@ async function main() {
     aloft.turned = !!over;
     aloft.spin = null;
     aloft.move = null;
-    aloft.voyage = null;
+    aloft.voyage = aloft.ride = null;
     if (!wasUp) aloft.before = null;
     if (animate) {
       if (!wasUp) aloft.km = GROUND_KM;
@@ -946,14 +965,16 @@ async function main() {
   // is (almost) straight overhead. Home again, you come down where you left.
   const VOYAGE_SPEED = 1.6; // the rise and the landing, this much quicker than Lift off and Land
   const VOYAGE_KM = { earth: 20000, moon: 3000 }; // how high over each world the glide starts or ends
-  function goToWorld(to) {
+  /** `ride`: on the way to ride a spacecraft (see rideCraft), high `over` the place it's above. */
+  function goToWorld(to, { ride = null, over = null, def = null } = {}) {
     if (to === world || aloft.voyage || aloft.tween?.landing) return;
     if (sensor.active) stopSensor();
     if (glasses) setGlasses(false);
     earth.load(loadEarthMaps, renderer);
     if (selection?.type === "feature") select(null);
-    const dest = to === "moon" ? moonArrival() : { ...loc };
-    aloft.voyage = { to, dest, stage: "rise", glide: null };
+    const dest = to === "moon" ? moonArrival() : over ? { ...loc, lat: over.lat, lon: over.lon } : { ...loc };
+    stepOff();
+    aloft.voyage = { to, dest, stage: "rise", glide: null, ride };
     if (!isAloft()) {
       riseUp(VOYAGE_KM[world]);
       aloft.tween.speed = VOYAGE_SPEED;
@@ -964,7 +985,7 @@ async function main() {
     aloft.tipped = true; // (no tipping down: you're heading off)
     // Turn to where you're going, as you rise.
     view.lookAt(towardsWorld(to), Math.max(40, Math.min(view.state.fov, 70)));
-    showToast(to === "moon" ? "Off to the Moon…" : `Home to ${loc.name}…`, 4000);
+    showToast(ride ? `Off to ${theName(def)}…` : to === "moon" ? "Off to the Moon…" : `Home to ${loc.name}…`, 4000);
   }
   /** The place on the Moon nearest you: where you'd be if you fell straight there. */
   function moonArrival() {
@@ -1008,12 +1029,148 @@ async function main() {
     aloft.takeoff = clock.ms;
     aloft.turned = false;
     if (v.t < 1) return;
+    if (v.ride) {
+      // High over it: on to the spacecraft itself (see updateRide).
+      aloft.voyage = null;
+      aloft.before = null; // (Land comes down to your place, as from any ride)
+      aloft.ride = {
+        id: v.ride,
+        def: SPACECRAFT.find((d) => d.id === v.ride),
+        orbit: craftOrbits[v.ride],
+        stage: "rise",
+      };
+      return;
+    }
     // There: come down, turning to the view you'd have standing there.
     v.stage = "land";
     const there = computeSky(clock.ms, loc, onMoon() ? onMoonGround() : null);
     aloft.before = defaultView(there);
     comeDown();
   }
+  // ---- Riding a spacecraft ----
+  // Up off the ground as in Lift off (if you're not up already), across to where
+  // it is, catching it up wherever it's got to, and then along with it: round
+  // the Earth, turning with its orbit, or out at L2, still against the stars (see
+  // ride.js). Land comes back down to your place, as ever. The height buttons are
+  // off while you ride, and anything that takes you somewhere else steps you off,
+  // floating still where it left you.
+  const RIDE_SECONDS = 4; // the flight across to it
+  const RIDE_RISE_KM = { near: 3000, far: 20000 }; // how high you rise off the ground first
+  const rideMatrix = new THREE.Matrix4();
+  const rideTurn = new THREE.Quaternion();
+  const rideTo = new THREE.Quaternion();
+  const rideEase = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+  /** Go to the spacecraft `id` and ride along with it (animated, or straight there, as from a link). */
+  function rideCraft(id, animate = true) {
+    const def = SPACECRAFT.find((d) => d.id === id);
+    const orbit = craftOrbits[id];
+    if (!def || aloft.voyage || aloft.tween?.landing || aloft.ride?.id === id) return;
+    const at = orbit && knownAt(orbit, clock.ms) ? craftAt(orbit, clock.ms) : null;
+    if (!at) {
+      showToast(`Where ${theName(def)} is right now isn’t known, so you can’t go there.`, 6000);
+      return;
+    }
+    // From the Moon: across to the Earth as Go there on it does, high over the place
+    // the spacecraft is above, and then on to it.
+    if (onMoon()) {
+      if (animate) goToWorld("earth", { ride: id, over: placeUnder("earth", at.pos, clock.ms), def });
+      return;
+    }
+    if (sensor.active) stopSensor();
+    if (glasses) setGlasses(false);
+    earth.load(loadEarthMaps, renderer);
+    if (selection?.type === "feature") select(null);
+    beforeLookUp = null;
+    if (!animate) {
+      if (!isAloft()) {
+        aloft.frame = new THREE.Matrix4();
+        aloft.dir = new THREE.Vector3();
+        aloft.before = null;
+      }
+      aloft.move = aloft.spin = aloft.tween = null;
+      aloft.tipped = true;
+      aloft.ride = { id, def, orbit, stage: "aboard" };
+      view.setFree(true);
+      setAloftUi(true);
+      updateRide(0);
+      return;
+    }
+    const wasUp = isAloft();
+    if (wasUp) aloft.move = aloft.spin = aloft.tween = null;
+    else {
+      riseUp(RIDE_RISE_KM[def.far ? "far" : "near"]);
+      aloft.tween.speed = VOYAGE_SPEED;
+    }
+    aloft.tipped = true; // (no tipping down: you're heading off)
+    aloft.ride = { id, def, orbit, stage: "rise" };
+    if (wasUp) startApproach();
+    showToast(`Off to ${theName(def)}…`, 4000);
+  }
+  /** High enough: across to it. */
+  function startApproach() {
+    const r = aloft.ride;
+    r.stage = "approach";
+    r.t = 0;
+    r.from = aloft.dir.clone().multiplyScalar(worldRadius() + aloft.km);
+    r.fromTurn = new THREE.Quaternion().setFromRotationMatrix(aloft.frame);
+    const at = craftAt(r.orbit, clock.ms);
+    if (at) view.lookTo(arrivalView(heightKm(at.pos), r.def.far), { duration: RIDE_SECONDS * 0.9 });
+  }
+  /** Off the spacecraft (somewhere else to go): floating still against the stars, where it left you. */
+  function stepOff() {
+    if (!aloft.ride) return;
+    aloft.ride = null;
+    aloft.turned = true; // (over wherever it had got to, not where you took off)
+  }
+  function updateRide(dt) {
+    // (A link to a ride, opened before its orbit came in.)
+    if (pendingRide && craftOrbits[pendingRide] && sky) {
+      const id = pendingRide;
+      pendingRide = null;
+      rideCraft(id, false);
+    }
+    const r = aloft.ride;
+    if (!r || !isAloft()) return;
+    if (r.stage === "rise") {
+      if (aloft.tween) return;
+      startApproach();
+    }
+    const at = knownAt(r.orbit, clock.ms) ? craftAt(r.orbit, clock.ms) : null;
+    if (!at) {
+      stepOff();
+      showToast(
+        `Where ${theName(r.def)} is at this time isn’t known, so you’ve been left floating where it was.`,
+        8000
+      );
+      return;
+    }
+    rideFrame(at, r.def.far, rideMatrix);
+    const pos = toVector3(at.pos).multiplyScalar(AU_KM);
+    if (r.stage === "approach") {
+      r.t = Math.min(1, r.t + dt / RIDE_SECONDS);
+      const k = rideEase(r.t);
+      pos.copy(approachPoint(r.from, pos, k));
+      rideTo.setFromRotationMatrix(rideMatrix);
+      aloft.frame.makeRotationFromQuaternion(rideTurn.slerpQuaternions(r.fromTurn, rideTo, k));
+      if (r.t >= 1) {
+        r.stage = "aboard";
+        showToast(aboardText(r, at), 9000);
+        info.update(true);
+      }
+    } else aloft.frame.copy(rideMatrix);
+    aloft.km = pos.length() - worldRadius();
+    aloft.dir.copy(pos.normalize());
+    aloft.takeoff = clock.ms;
+    aloft.turned = false;
+  }
+  function aboardText({ def, orbit }, at) {
+    const km = heightKm(at.pos);
+    if (def.far)
+      return `You’re out with ${theName(def)}, ${(km / 1e6).toFixed(1)} million km from the Earth, on the side away from the Sun. The Earth is below you.`;
+    const minutes = Math.round((2 * Math.PI) / orbit.satrec.no);
+    return `You’re riding ${theName(def)}, ${Math.round(km)} km up, round the Earth every ${minutes} minutes. Land brings you back down to ${loc.name}.`;
+  }
+
   const moveTurn = new THREE.Quaternion();
   function updateMove(dt) {
     const m = aloft.move;
@@ -1070,7 +1227,8 @@ async function main() {
   }
 
   function grabEarth(x, y) {
-    if (!isAloft() || aloft.tween?.landing || aloft.move || aloft.voyage || !globe().mesh.visible) return false;
+    if (!isAloft() || aloft.tween?.landing || aloft.move || aloft.voyage || aloft.ride || !globe().mesh.visible)
+      return false;
     if (!earthPointAt(x, y, false)) return false; // on empty space: turn the view instead
     aloft.spin = grabSpin = null;
     grabbedAt = [x, y];
@@ -1180,7 +1338,7 @@ async function main() {
 
   /** Straight back on the ground, with no flight down (a link to the ground opened while you're up). */
   function landNow() {
-    aloft.frame = aloft.dir = aloft.tween = aloft.move = aloft.spin = aloft.voyage = null;
+    aloft.frame = aloft.dir = aloft.tween = aloft.move = aloft.spin = aloft.voyage = aloft.ride = null;
     aloft.km = 0;
     view.setFree(false);
     setAloftUi(false);
@@ -1193,7 +1351,7 @@ async function main() {
   }
   /** Go higher (factor > 1) or lower, from wherever the last change was heading. */
   function changeHeight(factor) {
-    if (!isAloft() || aloft.tween?.landing || aloft.voyage) return;
+    if (!isAloft() || aloft.tween?.landing || aloft.voyage || aloft.ride) return;
     const to = Math.min(MAX_KM[world], Math.max(MIN_KM, (aloft.tween?.to ?? aloft.km) * factor));
     aloft.tween = { from: aloft.km, to, t: 0, duration: 1.2 };
   }
@@ -1553,8 +1711,9 @@ async function main() {
       view: view.state,
       selection: selectionToLink(selection),
       // Up above the Earth: how high (where you're heading, if you're on the way) and when you took off.
+      ride: isAloft() && !aloft.tween?.landing ? (aloft.ride?.id ?? null) : null,
       up:
-        isAloft() && !aloft.tween?.landing && !aloft.voyage
+        isAloft() && !aloft.tween?.landing && !aloft.voyage && !aloft.ride
           ? { km: aloft.tween?.to ?? aloft.km, from: aloft.takeoff, ...(aloft.turned ? aloftOver() : {}) }
           : null,
     });
@@ -1597,7 +1756,12 @@ async function main() {
       if (l.place)
         setMoonSpot({ lat: l.place.lat, lon: l.place.lon, name: moonPlaceName(l.place.lat, l.place.lon) }, animate);
     } else if (l.place) setLocation(location.fromLink(l.place.lat, l.place.lon, l.place.tz), animate);
-    if (l.up) goAloft(l.up, l.place ?? here(), animate);
+    pendingRide = null;
+    if (l.ride && to === "earth" && SPACECRAFT.some((d) => d.id === l.ride)) {
+      // (Its orbit may not have come in yet: then as soon as it does.)
+      if (craftOrbits[l.ride]) rideCraft(l.ride, animate);
+      else pendingRide = l.ride;
+    } else if (l.up) goAloft(l.up, l.place ?? here(), animate);
     else if (isAloft() && l.place) {
       // A link to the ground: come down to it.
       if (animate) comeDown();
@@ -1636,9 +1800,12 @@ async function main() {
     history.replaceState(null, "", writtenHash);
     const url = window.location.href;
     const place = onMoon() ? `${moonSpot.name}, on the Moon` : loc.name;
-    const from = isAloft()
-      ? `${altitudeText(aloft.tween?.to ?? aloft.km).replace(" up", "")} above ${onMoon() ? `${moonSpot.name} on the Moon` : loc.name}`
-      : place;
+    const riding = aloft.ride && SPACECRAFT.find((d) => d.id === aloft.ride.id);
+    const from = riding
+      ? theName(riding)
+      : isAloft()
+        ? `${altitudeText(aloft.tween?.to ?? aloft.km).replace(" up", "")} above ${onMoon() ? `${moonSpot.name} on the Moon` : loc.name}`
+        : place;
     const what = selection
       ? `${selection.name} from ${from}`
       : isAloft()
@@ -1681,7 +1848,7 @@ async function main() {
       case "satellite":
         return moonsOf(sky, selection.parent).find((m) => m.id === selection.id).dir;
       case "spacecraft":
-        return sky.spacecraft.find((c) => c.id === selection.id)?.dir ?? null;
+        return sky.spacecraft?.find((c) => c.id === selection.id)?.dir ?? null;
       case "star":
         return selection.star.position(sky).dir;
       case "constellation":
@@ -1704,6 +1871,8 @@ async function main() {
    */
   const lookTmp = new THREE.Vector3();
   function canLookAtSelection() {
+    if (selection?.type === "spacecraft" && aloft.ride?.id === selection.id && aloft.ride.stage === "aboard")
+      return false;
     if (selection?.type === "moon" && onMoon() && !isAloft()) return false; // (you're standing on it)
     if (!selection || isAloft() || selection.type === "feature") return true;
     if (selection.type === "earth" && !onMoon()) return true;
@@ -2011,7 +2180,7 @@ async function main() {
     // (A little nearer than its planet wins: it's the moon you tapped by it.)
     for (const m of satellitesShown) consider(m.dir, 14, 8, () => selectSatellite(m));
     if (layers.spacecraft)
-      for (const c of sky.spacecraft) if (c.lit > 0) consider(c.dir, 16, 8, () => selectCraft(c.def));
+      for (const c of sky.spacecraft) if (craftShowing(c)) consider(c.dir, 16, 8, () => selectCraft(c.def));
     for (const s of catalog.stars) {
       if (s.mag > zoomedLimit() + 0.5) break; // sorted by magnitude
       consider(s.position(sky).dir, 14, Math.max(0, 4 - s.mag) * 1.5, () => selectStar(s));
@@ -2170,7 +2339,7 @@ async function main() {
       const orbit = craftOrbits[def.id];
       if (!knownAt(orbit, s.ms)) continue;
       const seen = craftSeen(def, orbit, s.ms, from, sun);
-      if (!seen) continue;
+      if (!seen || seen.km < 1) continue; // (the one you're riding)
       const trueDir = new THREE.Vector3(seen.vec.x, seen.vec.y, seen.vec.z).applyMatrix4(s.eqjToWorld).normalize();
       const dir = air > 0 ? trueDir.clone().lerp(refract(trueDir.clone()), air).normalize() : trueDir;
       out.push({ ...seen, id: def.id, name: def.name, short: def.short, def, orbit, trueDir, dir, ...altAz(dir) });
@@ -2183,11 +2352,13 @@ async function main() {
     const km = (skyline?.ground ?? 0) / 1000 + 0.002;
     return { from: groundPosition(loc.lat, loc.lon, km, clock.ms), air: 1 };
   }
+  /** In sunlight, and not round behind the Earth (as it goes, seen from the Moon). */
+  const craftShowing = (c) => c.lit > 0 && !c.behind;
   /** Place their points: hidden in the Earth's shadow, where there's nothing to see. */
   function updateCraft() {
     const shown = SPACECRAFT.map((d) => sky.spacecraft.find((c) => c.id === d.id) ?? null);
-    craftPoints.points.visible = layers.spacecraft && !glasses && shown.some((c) => c && c.lit > 0);
-    if (craftPoints.points.visible) craftPoints.update(shown.map((c) => (c && c.lit > 0 ? c : HIDDEN)));
+    craftPoints.points.visible = layers.spacecraft && !glasses && shown.some((c) => c && craftShowing(c));
+    if (craftPoints.points.visible) craftPoints.update(shown.map((c) => (c && craftShowing(c) ? c : HIDDEN)));
   }
 
   // A moon's name goes on the side away from its planet, clear of the planet's own
@@ -2279,7 +2450,7 @@ async function main() {
     // The spacecraft, while they're in sunlight (in the Earth's shadow there's nothing to see).
     if (layers.planetLabels && layers.spacecraft)
       for (const c of sky.spacecraft) {
-        if (c.lit < 0.5 || hidden(c.dir)) continue;
+        if (c.lit < 0.5 || c.behind || hidden(c.dir)) continue;
         items.push({
           key: `craft-${c.id}`,
           text: c.short,
@@ -2640,6 +2811,7 @@ async function main() {
 
     updateAloft(dt);
     updateVoyage(dt);
+    updateRide(dt);
     sky = computeSky(clock.ms, loc, abovePoint());
     const viewpoint = craftViewpoint();
     sky.spacecraft = spacecraftIn(sky, viewpoint.from, viewpoint.air);
@@ -2839,8 +3011,9 @@ async function main() {
     off("zoom-out", view.state.fov >= MAX_FOV * 0.999);
     if (isAloft()) {
       const to = aloft.tween?.to ?? aloft.km;
-      off("alt-up", !!aloft.voyage || !!aloft.tween?.landing || to >= MAX_KM[world] * 0.999);
-      off("alt-down", !!aloft.voyage || !!aloft.tween?.landing || to <= MIN_KM * 1.001);
+      const stuck = !!aloft.voyage || !!aloft.ride || !!aloft.tween?.landing;
+      off("alt-up", stuck || to >= MAX_KM[world] * 0.999);
+      off("alt-down", stuck || to <= MIN_KM * 1.001);
     }
     if (up !== (lookUpBtn.getAttribute("aria-pressed") === "true")) {
       lookUpBtn.setAttribute("aria-pressed", String(up));

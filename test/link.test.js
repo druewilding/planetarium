@@ -69,6 +69,20 @@ describe("risen up above the Earth", () => {
   });
 });
 
+describe("riding a spacecraft", () => {
+  test("names it, and how the view is turned, without a height or take-off time", () => {
+    const hash = writeLink({ place: oslo, view: { az: 10, alt: -20, fov: 90, roll: 5 }, ride: "iss" });
+    expect(hash).toBe("body=earth&lat=59.91&lon=10.75&tz=Europe/Oslo&az=10.0&alt=-20.0&fov=90.0&roll=5.0&ride=iss");
+    expect(readLink(`#${hash}`)).toMatchObject({ ride: "iss", view: { roll: 5 } });
+    expect(readLink(`#${hash}`).up).toBeUndefined();
+  });
+
+  test("ignores a ride that couldn't be an id", () => {
+    expect(readLink("#body=earth&ride=<b>").ride).toBeUndefined();
+    expect(readLink("#body=earth&ride=JWST").ride).toBe("jwst");
+  });
+});
+
 describe("readLink", () => {
   test("reads back what writeLink wrote", () => {
     const time = Date.parse("2026-12-04T19:22:12Z");

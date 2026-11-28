@@ -29,7 +29,7 @@ import {
 import { glare, moonEventsBetween, MOONS_OF, moonsOf, nextMoonEvents, SATELLITES } from "../satellites.js";
 import { seasonAt } from "../season.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
-import { heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT } from "../spacecraft.js";
+import { heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT, theName } from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
@@ -1069,7 +1069,7 @@ export function createInfo({
     const lightSec = c.km / LIGHT_SPEED_KM_S;
     return `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
         <dt>Brightness</dt><dd>mag ${c.mag.toFixed(1)}</dd>
-        <dt>Distance</dt><dd>${sig(c.km / 1e6, 3)} million km from you</dd>
+        <dt>Distance</dt><dd>${sig(c.km / 1e6, 3)} million km from ${fromWhom(s, def.id)}</dd>
         <dt>Light travel time</dt><dd>${lightSec.toFixed(1)} seconds</dd></dl>
       <div class="section"><h4>Seeing it</h4><p class="note">At about magnitude 16 it’s far too faint for the eye, or for the closest zoom here: it takes a big telescope and a camera. It’s always roughly opposite the Sun, so from the Earth it’s up at night, highest around midnight.</p></div>
       ${facts}`;
@@ -1101,6 +1101,25 @@ export function createInfo({
     return m.passes.filter((p) => p.visible && p.seen.to.ms > s.ms);
   }
 
+  /** Can you fly to the spacecraft `id` and ride it? (Only while where it is is known.) */
+  function canRide(s, id) {
+    return !s.voyaging && s.riding !== id && !!s.sky.spacecraft?.some((c) => c.id === id);
+  }
+  /** Riding it, the card still talks about it as seen from your place on the ground. */
+  const fromWhom = (s, id) => (s.riding === id ? esc(s.loc.name) : "you");
+  function rideTitle(id) {
+    const def = SPACECRAFT.find((d) => d.id === id);
+    return def.far
+      ? `Fly out to ${theName(def)}, faster than light, and float there with it`
+      : `Fly up to ${theName(def)} and ride along with it, round the Earth`;
+  }
+  function aboardNote(id) {
+    const def = SPACECRAFT.find((d) => d.id === id);
+    return def.far
+      ? "You’re out here with it, still against the stars. Land to come home."
+      : "You’re riding it: the Earth turns past below you and the stars stream by. Land to come back down.";
+  }
+
   /** A spacecraft going round the Earth: where it is now, and when you can see it go over. */
   function craftDetails(s, id) {
     const def = SPACECRAFT.find((d) => d.id === id);
@@ -1129,7 +1148,7 @@ export function createInfo({
     const now = `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
         <dt>Light</dt><dd>${lit}</dd>
         ${c.lit > 0 ? `<dt>Brightness</dt><dd>mag ${c.mag.toFixed(1)}</dd>` : ""}
-        <dt>Distance</dt><dd>${sig(c.km, 3)} km from you</dd>
+        <dt>Distance</dt><dd>${sig(c.km, 3)} km from ${fromWhom(s, id)}</dd>
         <dt>Height</dt><dd>${sig(heightKm(c.pos), 3)} km above the Earth</dd>
         <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>`;
     if (onMoon(s)) return `${now}${facts}`;
@@ -1442,7 +1461,7 @@ export function createInfo({
         .slice(0, 3)
         .map((p) => `${whenButton("spacecraft", d.id, p.seen.from.ms, loc, d.name)} (${p.top.alt.toFixed(0)}° up)`);
       rows.push([
-        `<button class=jump data-select=spacecraft data-id=${d.id} title='Look at the ${d.name}'>${d.short}</button>`,
+        `<button class=jump data-select=spacecraft data-id=${d.id} title='Look at ${theName(d)}'>${d.short}</button>`,
         when.join(", "),
       ]);
     }
@@ -1742,7 +1761,7 @@ export function createInfo({
       body = satelliteDetails(s, sel.id, sel.parent);
     } else if (sel.type === "spacecraft") {
       kind = SPACECRAFT.find((d) => d.id === sel.id).kind;
-      body = craftDetails(s, sel.id);
+      body = (s.riding === sel.id ? `<p class="note">${aboardNote(sel.id)}</p>` : "") + craftDetails(s, sel.id);
     } else if (sel.type === "star") {
       kind = starKind(sel.star);
       body = starDetails(s, sel.star);
@@ -1766,10 +1785,11 @@ export function createInfo({
       head: `${backButton(s.backTo)}<div class="info-heading"><h3>${esc(title)}</h3><p class="kind">${kindHtml}</p></div>${s.backTo ? OVERVIEW_BUTTON : ""}`,
       body: linkNotes(body, sel),
       foot: `<div class="info-actions">
-        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : OUT_OF_SIGHT}"` : ""}>Look at it</button>
+        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : OUT_OF_SIGHT}"` : ""}>Look at it</button>
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
         ${sel.type === "earth" && onMoon(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
+        ${sel.type === "spacecraft" && canRide(s, sel.id) ? goButton("Go there", rideTitle(sel.id)) : ""}
       </div>`,
     };
   }

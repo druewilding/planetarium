@@ -250,8 +250,31 @@ export function craftSeen(def, orbit, ms, from, sun = sunFromEarth(ms)) {
   const s = { x: sun.x - at.pos.x, y: sun.y - at.pos.y, z: sun.z - at.pos.z };
   const cos = -(s.x * vec.x + s.y * vec.y + s.z * vec.z) / (Math.hypot(s.x, s.y, s.z) * (km / AU_KM));
   const phase = Math.acos(Math.max(-1, Math.min(1, cos)));
-  return { ...at, vec, km, lit, phase, mag: brightness(def.stdMag, km, phase, lit) };
+  const behind = behindEarth(from, at.pos);
+  return { ...at, vec, km, lit, phase, mag: brightness(def.stdMag, km, phase, lit), behind };
 }
+
+// (The Earth's radius at the poles, a little under: from the ground you stand on its
+// flattened shape, which is never inside this, so nothing above your horizon is behind it.)
+const SOLID_RADIUS_KM = 6350;
+/**
+ * Is the Earth in the way, from `from` to `to` (J2000, AU, from its centre)? As from
+ * the Moon, when a spacecraft goes round behind it; or from the ground, below the horizon.
+ */
+export function behindEarth(from, to) {
+  const r = SOLID_RADIUS_KM / AU_KM;
+  const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+  const dd = d.x * d.x + d.y * d.y + d.z * d.z;
+  if (dd === 0) return false;
+  // The point on the line from `from` to `to` nearest the Earth's centre, as a fraction of the way.
+  const t = -(from.x * d.x + from.y * d.y + from.z * d.z) / dd;
+  if (t <= 0 || t >= 1) return false;
+  const p = { x: from.x + d.x * t, y: from.y + d.y * t, z: from.z + d.z * t };
+  return Math.hypot(p.x, p.y, p.z) < r;
+}
+
+/** Its name in a sentence: "the International Space Station", but plain "Tiangong". */
+export const theName = (def) => (def.name.includes(" ") ? `the ${def.name}` : def.name);
 
 /** How high it is above the Earth's surface (km, over the mean radius). */
 export const heightKm = (pos) => Math.hypot(pos.x, pos.y, pos.z) * AU_KM - EARTH_RADIUS_KM;

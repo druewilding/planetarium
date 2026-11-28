@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { AU_KM } from "../src/astro.js";
 import {
+  behindEarth,
   brightness,
   craftAt,
   craftSeen,
@@ -282,5 +283,28 @@ describe("SPACECRAFT", () => {
       expect(d.note, d.id).toMatch(/\S.{40,}\.$/);
       expect(d.note, d.id).not.toMatch(/'/);
     }
+  });
+});
+
+describe("behind the Earth", () => {
+  const km = (x, y, z) => ({ x: x / AU_KM, y: y / AU_KM, z: z / AU_KM });
+  const moon = km(384000, 0, 0);
+
+  it("hides one round the far side of the Earth, seen from the Moon", () => {
+    expect(behindEarth(moon, km(-6790, 0, 0))).toBe(true);
+    // (In front, or off to the side past the Earth's edge, it shows.)
+    expect(behindEarth(moon, km(6790, 0, 0))).toBe(false);
+    expect(behindEarth(moon, km(-3000, 6790, 0))).toBe(false);
+  });
+
+  it("from the ground, hides it below the horizon but not above it", () => {
+    // Standing on the flattened Earth near a pole, a little inside the mean radius.
+    const ground = km(0, 0, 6357);
+    expect(behindEarth(ground, km(0, 6790, 0))).toBe(true);
+    expect(behindEarth(ground, km(0, 3000, 6500))).toBe(false);
+  });
+
+  it("is never in the way of one you're right beside", () => {
+    expect(behindEarth(km(6790, 0, 0), km(6790, 0, 0))).toBe(false);
   });
 });

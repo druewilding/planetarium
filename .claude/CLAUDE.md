@@ -62,7 +62,10 @@ first.
   `+esm`). SGP4's frame goes through the Earth's axes to J2000, and from the ground you stand on the Earth's flattened
   shape (`groundPosition`), not the sphere `worlds.js` uses: at 400 km the difference is degrees. An orbit is only
   trusted for `KNOWN_FOR_DAYS` either side of its date. The Webb telescope (`far`) is out at L2, where SGP4 doesn't
-  work: its path is a table from Horizons (`data/jwst.json`, `pathOrbit`), with its own card (no passes). Checked against Horizons (`-125544`, ask for `TIME_TYPE=UT`).
+  work: its path is a table from Horizons (`data/jwst.json`, `pathOrbit`), with its own card (no passes). Checked against Horizons (`-170`, ask for `TIME_TYPE=UT`).
+  Go there rides one (`ride.js`, `aloft.ride` in `main.js`): you're up aloft as in Lift off, but `updateRide` sets
+  your place and frame from the craft every frame, and the ridden craft drops out of `sky.spacecraft` (under 1 km).
+  Anything that takes you elsewhere calls `stepOff`.
 - **Up above the Earth or the Moon** (Lift off) the view is held still against the stars. The info panel still talks about the
   sky from your spot on the ground (`skyFromGround`).
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by

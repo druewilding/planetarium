@@ -49,6 +49,7 @@ const APP_SHELL = [
   "./src/season.js",
   "./src/stars.js",
   "./src/space.js",
+  "./src/ride.js",
   "./src/spacecraft.js",
   "./src/terrain.js",
   "./src/tonight.js",

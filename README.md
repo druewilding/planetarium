@@ -95,12 +95,20 @@ sky with no connection (the hills and place names need one the first time you vi
   cards say how high, how fast and how bright they are now, and list the passes you can see in the next three days
   (sunlit, with your sky dark): tap one to go there. The overview's **Tonight** lists them too. The orbits are kept for
   offline use, and each is only trusted for ten days either side of when it was measured. **Satellites** in the
-  layers turns them all off (the Webb telescope too).
+  layers turns them all off (the Webb telescope too). Round behind the Earth they're hidden, as from the Moon, where
+  the ISS loops round the Earth's edge every hour and a half.
 - **The James Webb Space Telescope:** far out beyond the Moon, a million and a half kilometres away at the Sun–Earth
   L2 point, roughly opposite the Sun, so it's up at night. At about magnitude 16 it's far too faint to see, so it shows
   as a dimmed name; its card gives its distance and how long its light takes. Its path comes from JPL's Horizons, as
   flown and then as planned, to November 2031 (`tools/fetch-jwst.mjs`; run it again now and then to swap the forecast
   for what it really did).
+- **Riding a spacecraft:** **Go there** on a spacecraft's card flies you up to it (rising off the ground first, as in
+  Lift off; from the Moon, across to the Earth first, high over where it is) and catches it up wherever it's got to. On the ISS, Tiangong or Hubble you go round the Earth with it,
+  turning with its orbit as the crew do: the Earth stays below you, the way it's flying stays ahead, and the stars
+  stream past, once round every hour and a half. Out with the Webb telescope you float still against the stars, the
+  Earth small below you with the Moon's orbit round it. The height buttons are off while you ride; **Land** brings you
+  back down to your place, and choosing another place leaves you floating where the ride left you. If the clock runs
+  outside the days its orbit is known for, you're left floating there too.
 - **Eclipses:** in a solar eclipse the Moon covers the Sun and the sky darkens with it. Even with most of the Sun
   covered, what's left still dazzles, so **Eclipse glasses** appear: like the real thing, they black out everything
   but the Sun, and the Moon's bite finally shows (in totality they show nothing, which is your cue to take them off). In a lunar eclipse the Earth's
@@ -232,7 +240,8 @@ Every part is optional; whatever a link leaves out stays as it is (here and now,
 you're standing on: `earth` or `moon`. On the Moon, `lat` and `lon` are the Moon's own, and `home=59.91,10.74` is your
 place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above either, `up` (km) and `from` (when you
-took off) say where you're floating. `sel` is `sun`, `moon`,
+took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
+place, as the moment alone says where it is and how the view is turned. `sel` is `sun`, `moon`,
 `planet:Mars`, `satellite:Io` (a planet's moon), `craft:iss` (or `craft:tiangong`, `craft:hubble`, `craft:jwst`), `star:Sirius` (or a Hipparcos number, `star:32349`), `con:Ori` or
 `dso:M31` (a cluster, nebula or galaxy: `dso:NGC5139`, `dso:LMC`). Editing the address in place jumps
 there.
@@ -289,6 +298,7 @@ planetarium/
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
 │   ├── worlds.js          # the worlds you can stand on (Earth, Moon): places on them, and their horizons
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light, rising and setting there
+│   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to the other
 │   ├── stars.js           # more about the stars: names, temperatures, true brightness, pole stars
 │   ├── eclipses.js        # the Earth's shadow on the Moon, and finding eclipses
@@ -370,5 +380,5 @@ planetarium/
    - variable stars that really vary as the clock runs: Algol dimming every 2 days 21 hours, Mira over 11 months
    - twinkling low down, and the Earth's shadow and the Belt of Venus after sunset
 10. The International Space Station: ✅ see it cross the sky and vanish into the Earth's shadow, with its next
-    passes (and Tiangong's and Hubble's); still to come: ride on it, with the Earth close below, its cities' lights
-    drawn from the same night-lights tiles as the light pollution
+    passes (and Tiangong's and Hubble's), ✅ ride on it (and the others, Webb too); still to come: the Earth close
+    below in detail, its cities' lights drawn from the same night-lights tiles as the light pollution
