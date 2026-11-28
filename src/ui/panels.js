@@ -17,10 +17,16 @@ export const LAYER_GROUPS = [
         label: "Clusters, nebulae & galaxies",
         hint: "Faint smudges that show on dark nights, and more of them zoomed in, as through binoculars or a telescope",
       },
-      { key: "atmosphere", label: "Atmosphere", hint: "Turn off to see a Moon-like black sky" },
+      // (None on the Moon: there's nothing to turn off.)
+      {
+        key: "atmosphere",
+        where: ["ground", "space"],
+        label: "Atmosphere",
+        hint: "Turn off to see a Moon-like black sky",
+      },
       {
         key: "ground",
-        where: "ground",
+        where: ["ground", "moon"],
         label: "Solid ground",
         hint: "Turn off to see through the earth: the sky below is always dark, with the hills outlined",
       },
@@ -65,8 +71,14 @@ export const LAYER_GROUPS = [
         color: "#dcc2ff",
         hint: "Towns, villages, lighthouses, observatories, towers and masts you can see from here. © OpenStreetMap contributors",
       },
-      { key: "compass", where: "ground", label: "Horizon & compass", color: OVERLAY_COLORS.horizon },
-      { key: "spot", where: "space", label: "Where you came from", color: "var(--accent)" },
+      { key: "compass", where: ["ground", "moon"], label: "Horizon & compass", color: OVERLAY_COLORS.horizon },
+      {
+        key: "spot",
+        where: ["space", "moon"],
+        label: "Where you came from",
+        color: "var(--accent)",
+        hint: "Your place on the world below you, and from the Moon, your place back home on the Earth",
+      },
       { key: "monthMarks", where: "space", label: "Months along the Earth’s orbit", color: ORBIT_COLORS.earth },
     ],
   },
@@ -88,7 +100,12 @@ export const LAYER_GROUPS = [
       },
       { key: "ecliptic", label: "Ecliptic (planets’ highway)", color: OVERLAY_COLORS.ecliptic },
       { key: "equator", label: "Celestial equator", color: OVERLAY_COLORS.equator },
-      { key: "altAzGrid", where: "ground", label: "Altitude / azimuth grid", color: OVERLAY_COLORS.altAzGrid },
+      {
+        key: "altAzGrid",
+        where: ["ground", "moon"],
+        label: "Altitude / azimuth grid",
+        color: OVERLAY_COLORS.altAzGrid,
+      },
       { key: "eqGrid", label: "RA / Dec grid", color: OVERLAY_COLORS.eqGrid },
     ],
   },
@@ -200,8 +217,9 @@ export function createLayersPanel({ onChange }) {
   });
 
   /** Show the layers for standing on the ground ("ground") or being up in space ("space"). */
+  /** Which layers apply where you are: "ground" (on the Earth), "moon" (standing on it) or "space". */
   function setPlace(place) {
-    for (const r of rows) r.el.hidden = !!r.where && r.where !== place;
+    for (const r of rows) r.el.hidden = !!r.where && ![r.where].flat().includes(place);
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";
   }
   setPlace("ground");

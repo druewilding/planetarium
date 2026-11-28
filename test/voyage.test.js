@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import { AU_KM } from "../src/astro.js";
+import { glide } from "../src/voyage.js";
+import { positionOn, WORLDS } from "../src/worlds.js";
+
+const MS = Date.parse("2026-11-28T20:00:00Z");
+const trip = {
+  from: { world: "earth", lat: 59.91, lon: 10.75 },
+  to: { world: "moon", lat: 0, lon: 0 },
+  km: 20000,
+  toKm: 5000,
+};
+const km = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * AU_KM;
+
+describe("glide", () => {
+  it("starts high over where you left, and ends high over where you're going", () => {
+    const start = glide(trip, 0, MS);
+    expect(start.world).toBe("earth");
+    expect(start.km).toBeCloseTo(20000, 3);
+    expect(km(start.pos, positionOn("earth", 59.91, 10.75, MS, 20000))).toBeLessThan(0.01);
+    const end = glide(trip, 1, MS);
+    expect(end.world).toBe("moon");
+    expect(end.km).toBeCloseTo(5000, 3);
+    expect(km(end.pos, positionOn("moon", 0, 0, MS, 5000))).toBeLessThan(0.01);
+  });
+
+  it("changes over to the other world halfway, without a jump", () => {
+    const before = glide(trip, 0.5 - 1e-6, MS);
+    const after = glide(trip, 0.5 + 1e-6, MS);
+    expect(before.world).toBe("earth");
+    expect(after.world).toBe("moon");
+    expect(km(before.pos, after.pos)).toBeLessThan(10);
+  });
+
+  it("never goes through the Earth or the Moon, even leaving from the far side", () => {
+    // Under the Moon, and the opposite way round: leaving away from it.
+    const away = { ...trip, from: { world: "earth", lat: -20, lon: -170 } };
+    for (const t of [trip, away]) {
+      for (let i = 0; i <= 100; i++) {
+        const p = glide(t, i / 100, MS);
+        expect(km(p.pos, WORLDS.earth.centre(MS))).toBeGreaterThan(6371);
+        expect(km(p.pos, WORLDS.moon.centre(MS))).toBeGreaterThan(1737.4);
+      }
+    }
+  });
+
+  it("works the other way round, home from the Moon", () => {
+    const home = { from: trip.to, to: trip.from, km: 5000, toKm: 20000 };
+    expect(glide(home, 0, MS).world).toBe("moon");
+    const end = glide(home, 1, MS);
+    expect(end.world).toBe("earth");
+    expect(end.km).toBeCloseTo(20000, 3);
+  });
+});

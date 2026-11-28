@@ -1351,6 +1351,41 @@ body:not(.aloft) #look-up {
   border-color: #e07a6a;
 }
 
+#moon-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 10px;
+  cursor: crosshair;
+  background: #111;
+  touch-action: manipulation;
+}
+
+.moon-places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.moon-places h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.moon-places div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.moon-places .chip[aria-current="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* ---------- Small screens ---------- */
 @media (max-width: 760px) {
   :root {

@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
-import { DEFAULT_FOV, MIN_FOV, orbitFov, overviewZoom } from "../src/ui/view.js";
+import { DEFAULT_FOV, MIN_FOV, orbitFov, overviewZoom, viewForBoth } from "../src/ui/view.js";
 
 describe("zooming back out at the overview", () => {
   test("on the ground: back out to the usual 80°, from a planet, a star or a galaxy", () => {
@@ -22,5 +22,25 @@ describe("zooming back out at the overview", () => {
     expect(orbitFov(0.1)).toBe(50);
     expect(orbitFov(70)).toBe(70);
     expect(orbitFov(140)).toBe(100);
+  });
+});
+
+describe("viewForBoth", () => {
+  // As if the horizon sat a third of the way down from the middle, whatever the zoom.
+  const horizonAlt = (fov) => fov / 3;
+
+  it("keeps the usual zoom when that already shows both", () => {
+    expect(viewForBoth(40, horizonAlt)).toEqual({ alt: 80 / 3, fov: 80 });
+  });
+
+  it("zooms out just far enough for something high up, keeping the horizon low down", () => {
+    const v = viewForBoth(85, horizonAlt);
+    expect(v.fov).toBeGreaterThan(80);
+    expect(85).toBeLessThanOrEqual(v.alt + v.fov / 2 - 8);
+    expect(viewForBoth(85, horizonAlt, 80, v.fov - 2)).toBeNull();
+  });
+
+  it("gives up when even the widest view won't do", () => {
+    expect(viewForBoth(89, () => 0, 80, 120)).toBeNull();
   });
 });

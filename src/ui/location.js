@@ -129,7 +129,19 @@ function distanceKm(lat1, lon1, lat2, lon2) {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 
-export function createLocation({ cities, land, onChange, getTime }) {
+// Points on the map that aren't towns: the poles, and where the equator meets the
+// line through Greenwich. (The poles a touch short of 90°, where east and west would be lost.)
+export const EARTH_POINTS = [
+  { name: "North Pole", lat: 89.99, lon: 0, mapLat: 90 },
+  { name: "South Pole", lat: -89.99, lon: 0, mapLat: -90 },
+  { name: "0° N 0° E", lat: 0, lon: 0, tz: "Etc/UTC", note: "in the Gulf of Guinea" },
+];
+
+/**
+ * `elsewhere`: when it says so (standing on the Moon, say), the location button
+ * leaves this map shut, for another one to open.
+ */
+export function createLocation({ cities, land, onChange, getTime, elsewhere = () => false }) {
   const $ = (id) => document.getElementById(id);
   const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const cityRecords = cities.map(([name, country, lat, lon, tz]) => ({ name, country, lat, lon, tz, key: fold(name) }));
@@ -406,7 +418,37 @@ export function createLocation({ cities, land, onChange, getTime }) {
       ctx.fill();
     }
 
+    // The poles and 0° N 0° E: small crosses, always named.
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    for (const p of EARTH_POINTS) {
+      const x = nearX(p.lon);
+      const y = Math.max(6, Math.min(H - 6, toY(p.mapLat ?? p.lat)));
+      ctx.strokeStyle = "#9fd0ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y);
+      ctx.lineTo(x + 5, y);
+      ctx.moveTo(x, y - 5);
+      ctx.lineTo(x, y + 5);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      const ly = p.mapLat > 0 ? y + 10 : p.mapLat < 0 ? y - 10 : y + 10;
+      ctx.strokeText(p.name, x + 7, ly);
+      ctx.fillStyle = "#cfe6ff";
+      ctx.fillText(p.name, x + 7, ly);
+    }
+
     if (hovered) drawLabel(hovered);
+  }
+
+  /** The pole or 0° N 0° E within reach of (x, y) on the map, if any. */
+  function pointNear(x, y, reach) {
+    return EARTH_POINTS.find((p) => {
+      const py = Math.max(6, Math.min(H - 6, toY(p.mapLat ?? p.lat)));
+      return Math.hypot(nearX(p.lon) - x, py - y) < reach;
+    });
   }
 
   function drawLabel({ city, x, y }) {
@@ -466,6 +508,7 @@ export function createLocation({ cities, land, onChange, getTime }) {
   const canHover = window.matchMedia("(hover: hover) and (pointer: fine)");
 
   $("location-btn").addEventListener("click", () => {
+    if (elsewhere()) return;
     setInputs(current);
     drawNightShade(getTime());
     dialog.showModal();
@@ -536,7 +579,14 @@ export function createLocation({ cities, land, onChange, getTime }) {
     if (e.type !== "pointerup" || moved || !p) return;
     // A tap near a city takes the city itself, and that's that; anywhere else is
     // just that spot, and the map stays open to fine-tune it.
-    const dot = dotNear(p.x, p.y, e.pointerType === "mouse" ? 14 : 22);
+    const reach = e.pointerType === "mouse" ? 14 : 22;
+    const point = pointNear(p.x, p.y, reach);
+    if (point) {
+      choose({ ...fromPoint(point.lat, point.lon, point.tz ? { tz: point.tz } : {}), name: point.name });
+      dialog.close();
+      return;
+    }
+    const dot = dotNear(p.x, p.y, reach);
     if (dot) {
       choose(cityLocation(dot.city));
       dialog.close();

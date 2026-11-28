@@ -277,6 +277,25 @@
       </form>
     </dialog>
 
+    <!-- Places on the Moon (the location button, while you're there) -->
+    <dialog id="moon-dialog" class="dialog">
+      <form method="dialog" class="dialog-inner">
+        <div class="panel-head">
+          <h2 id="moon-title">Choose a place on the Moon</h2>
+          <button class="icon-btn small" value="cancel" aria-label="Close">×</button>
+        </div>
+        <canvas id="moon-map" width="1024" height="512" aria-label="Map of the Moon. Click to choose a place."></canvas>
+        <p class="hint" id="moon-map-hint">
+          Click a marked place, or anywhere else for that exact spot. The near side, which always faces the Earth, is in
+          the middle; the far side is at the edges. The shading shows where it is night right now.
+        </p>
+        <div id="moon-places" class="moon-places"></div>
+        <div class="loc-row">
+          <button id="moon-home" type="button" class="chip">Go home to the Earth</button>
+        </div>
+      </form>
+    </dialog>
+
     <noscript>This planetarium needs JavaScript and WebGL.</noscript>
   </body>
 </html>

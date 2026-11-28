@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon) at any moment, or lift off above it. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -49,9 +49,15 @@ first.
 - **JavaScript and GLSL twins:** the same sums live in JS (for labels, picking, the info panel) and in shaders (for
   drawing): `airmass` and `limitingMag` in `deepsky.js` and `glsl.SEEING`, `seeing()` and `scene/deepsky.js`, the
   projection in `projection.js` and `glsl.PROJECTION`. Change both together.
-- **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: standing on the Moon and
-  other worlds is planned, and everything should work from any viewpoint.
-- **Up above the Earth** (Lift off) the view is held still against the stars. The info panel still talks about the
+- **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
+  from any viewpoint (the Moon now, other worlds later).
+- **Worlds:** `world` in `main.js` is "earth" or "moon". `loc` is always your place on the Earth (its time zone runs
+  the clock, and Go home goes there); on the Moon, `moonSpot` is where you stand, and `here()` is whichever applies.
+  `worlds.js` places you on either world and gives its horizon frame; `computeSky`'s `above` carries `world`, and from
+  the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. Anything that only makes
+  sense on the Earth (terrain, light pollution, the Sun's path, Tonight, Earth rise/set searches) checks `onMoon()`.
+  Rise and set on the Moon come from `riseSetOnMoon` in `lunar.js`.
+- **Up above the Earth or the Moon** (Lift off) the view is held still against the stars. The info panel still talks about the
   sky from your spot on the ground (`skyFromGround`).
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
   hand (`png.js`).

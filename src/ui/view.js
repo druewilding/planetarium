@@ -19,6 +19,20 @@ export const DEFAULT_FOV = 80;
 export const orbitFov = (fov) => Math.max(50, Math.min(fov, 100));
 
 /**
+ * The narrowest view, from `fov` out to `maxFov`, that shows both the horizon (low
+ * down, where `horizonAlt(fov)`, the tilt for that zoom, puts it) and something
+ * `alt` degrees up, `margin` degrees in from the top: { alt (the tilt), fov }. Null
+ * if even the widest won't do. (On the Moon, for the Earth hanging overhead.)
+ */
+export function viewForBoth(alt, horizonAlt, fov = DEFAULT_FOV, maxFov = 120, margin = 8) {
+  for (let f = fov; f <= maxFov; f += 2) {
+    const tilt = horizonAlt(f);
+    if (alt <= tilt + f / 2 - margin) return { alt: tilt, fov: f };
+  }
+  return null;
+}
+
+/**
  * The zoom to go to when the info panel goes back to its overview: back out to the usual
  * view (in orbit, as Reset zoom does), or null to stay as you are, when you're already
  * zoomed out that far or wider (like Look up's whole-sky view). The direction never changes.
