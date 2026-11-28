@@ -9,7 +9,9 @@
 //
 // To show how far away each part is, the line fades with distance: strongly
 // along each orbit (the far side of Mars's is a ghost of its near side), and
-// overall the further out the orbit is.
+// overall the further away the orbit is, on one scale for them all (see
+// orbitFade). So where orbits cross on the sky, as the Moon's does Mercury's and
+// Venus's seen from out by the Webb telescope, the near one stands out.
 
 import * as THREE from "three";
 
@@ -26,6 +28,18 @@ const BEHIND = 960;
 const MAX_STEP = (1.5 * Math.PI) / 180; // longest piece of line, as an angle on the sky
 const MAX_BEND = (0.05 * Math.PI) / 180; // split a piece that bends more than this
 const MAX_SPLITS = 14;
+const FADE_FROM = 0.01; // AU (1.5 million km): orbits nearer than this are drawn at full strength
+const FADE_POWER = 0.22; // then fainter by about two fifths for every ten times further away
+const FADE_LEAST = 0.15;
+
+/**
+ * How strongly to draw an orbit whose nearest point is `near` AU away (0…1),
+ * on one scale for all of them: the Moon's (or the Earth's, which you're on)
+ * fully, the planets' fainter the further out they are.
+ */
+export function orbitFade(near) {
+  return Math.min(1, Math.max(FADE_LEAST, (FADE_FROM / near) ** FADE_POWER));
+}
 
 /** Sidereal periods, in days. */
 const PERIOD = {
@@ -160,7 +174,7 @@ export function createOrbits(shared, glsl) {
   };
   const moon = make("moon", 0.7);
   const earth = make("earth", 0.75);
-  const planets = PLANETS.map((p) => ({ ...make(p.id, 0.8), name: p.name }));
+  const planets = PLANETS.map((p) => ({ ...make(p.id, 0.9), name: p.name }));
   const planetGroup = new THREE.Group();
   planetGroup.add(...planets.map((p) => p.line));
   group.add(moon.line, earth.line, planetGroup);
@@ -210,7 +224,7 @@ export function createOrbits(shared, glsl) {
   };
 
   /** Draw ring `c` seen from `o` (same frame), with the Earth's centre at `e` (relative to you). */
-  /** `close`: distances nearer than this (AU) all count as near, for the fade. */
+  /** `close`: distances nearer than this (AU) all count as near, for the fade along it. */
   function draw(orbit, c, o, e, close = 0) {
     const rel = (s) => {
       const p = pointAt(c, s, [0, 0, 0]);
@@ -238,11 +252,11 @@ export function createOrbits(shared, glsl) {
       a = b;
     }
     // Fainter the further away: against the nearest part of this orbit, and for
-    // the whole orbit, the further out it is.
-    let near = Infinity;
-    for (let i = 0; i < count; i++) near = Math.min(near, dist[i]);
-    near = Math.max(near, close);
-    const overall = close > 0 ? Math.max(0.3, (1 / Math.max(1, near)) ** 0.35) : 1;
+    // the whole orbit, the further away it is.
+    let nearest = Infinity;
+    for (let i = 0; i < count; i++) nearest = Math.min(nearest, dist[i]);
+    const overall = orbitFade(nearest);
+    const near = Math.max(nearest, close);
     for (let i = 0; i < count; i++) dist[i] = Math.max(0.1, Math.min(1, (near / dist[i]) ** 1.2)) * overall;
     const geom = orbit.line.geometry;
     setAttribute(geom, "position", pos, 3, count);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
-import { createOrbits } from "../src/scene/orbits.js";
+import { createOrbits, orbitFade } from "../src/scene/orbits.js";
 import { surfaceDirection } from "../src/worlds.js";
 
 // The shaders aren't compiled here: only the lines' geometry is checked.
@@ -66,8 +66,8 @@ describe("orbits", () => {
     const fade = orbits.layers.planetOrbits.children[2].geometry.attributes.aFade;
     const n = orbits.layers.planetOrbits.children[2].geometry.drawRange.count;
     const values = Array.from(fade.array.subarray(0, n));
-    expect(Math.max(...values)).toBeGreaterThan(0.9);
-    expect(Math.min(...values)).toBeLessThan(0.25);
+    // (The whole orbit is fainter than the Moon's, too, being further away: see orbitFade.)
+    expect(Math.max(...values) / Math.min(...values)).toBeGreaterThan(4);
   });
 
   test("each orbit is named, along the line", () => {
@@ -99,5 +99,27 @@ describe("orbits", () => {
     const r = Math.hypot(sun.x, sun.y, sun.z);
     const may = marks[5].dir;
     expect(Math.acos((may.x * sun.x + may.y * sun.y + may.z * sun.z) / r) * (180 / Math.PI)).toBeLessThan(15);
+  });
+});
+
+describe("fading with distance, on one scale for every orbit", () => {
+  const KM = 1 / AU_KM;
+
+  test("draws the Moon's orbit at full strength, from the Earth or from out by the Webb telescope", () => {
+    expect(orbitFade(363000 * KM)).toBe(1);
+    expect(orbitFade(1.1e6 * KM)).toBe(1);
+  });
+
+  test("seen from out there, Mercury's and Venus's orbits behind it are about half as strong", () => {
+    const venus = orbitFade(0.7);
+    expect(venus).toBeGreaterThan(0.35);
+    expect(venus).toBeLessThan(0.55);
+  });
+
+  test("fainter the further out, but never gone", () => {
+    const [venus, jupiter, neptune, beyond] = [0.28, 4.2, 29, 1e6].map(orbitFade);
+    expect(venus).toBeGreaterThan(jupiter);
+    expect(jupiter).toBeGreaterThan(neptune);
+    expect(beyond).toBe(0.15);
   });
 });

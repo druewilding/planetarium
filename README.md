@@ -140,7 +140,8 @@ sky with no connection (the hills and place names need one the first time you vi
   climb. Choosing another place while you're up glides you round the Earth until you're floating straight over it. The upper − + set how high you are, from 1 km to 250,000 km, and the lower ones zoom (**Reset zoom** zooms back out, still looking the same way); **Face the Earth** turns it back to the middle of the view and zooms back out. Up here the Earth is in the search too, or tap it, for what's below you and how much of it is lit. **North up** turns the Earth in place, with the sky turning round it, until its north is at the top, and then offers **South up** (the one it offers first depends on which hemisphere you're in). The layers
   change to suit space: the horizon, the compass and the Sun's path fade out, and the orbits fade in: the Moon's round
   the Earth, the Earth's round the Sun (with where it will be on the first of each month) and the planets', each
-  named in its own colour and fading with distance, so the far side of an orbit is a ghost of its near side. **Back
+  named in its own colour and fading with distance, so the far side of an orbit is a ghost of its near side, and further-off orbits are fainter overall
+  (where the Moon's crosses Venus's on the sky, as from out by the Webb telescope, the Moon's stands out). **Back
   to the ground** brings you down over wherever your spot has turned to, turning back to the view you had.
 - **Go to the Moon:** the Moon's card has **Go there**. You lift off, turn to the Moon and fly to it, faster than
   light: a few seconds, with the Earth falling away behind and the Moon growing ahead, then you come down on the
