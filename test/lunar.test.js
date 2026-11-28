@@ -7,6 +7,7 @@ import {
   luxToMag,
   MOON_SITES,
   moonPlaceName,
+  moonSiteAt,
   riseSetOnMoon,
   subEarthPoint,
   subSolarPoint,
@@ -125,6 +126,18 @@ describe("moonPlaceName", () => {
 
   it("falls back on latitude and longitude", () => {
     expect(moonPlaceName(60, 100)).toBe("60.00°N 100.00°E");
+  });
+
+  it("says why each place is on the map", () => {
+    for (const s of MOON_SITES) expect(s.note, s.name).toMatch(/\S.{40,}\.$/);
+  });
+
+  it("knows the place you're at, near or in, for its story", () => {
+    expect(moonSiteAt(0.6741, 23.473)).toEqual({ site: MOON_SITES.find((s) => s.id === "apollo11"), near: false });
+    expect(moonSiteAt(-43.3, -14.5).near).toBe(true);
+    expect(moonSiteAt(-43.3, -14.5).site.id).toBe("tycho");
+    expect(moonSiteAt(30, -20).site.id).toBe("imbrium");
+    expect(moonSiteAt(60, 100)).toBeNull();
   });
 
   it("has every place once, on the Moon", () => {

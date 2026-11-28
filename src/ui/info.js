@@ -18,8 +18,8 @@ import {
   formatMoonLatLon,
   LUNAR_DAY_DAYS,
   luxToMag,
-  MOON_SITES,
   moonDistanceKm,
+  moonSiteAt,
   riseSetOnMoon,
   subEarthPoint,
   towardsBody,
@@ -355,21 +355,31 @@ export function createInfo({
     return html;
   }
 
+  /**
+   * Why the place you're at (or near, or in) is on the map: its story. With its name,
+   * when you're only near it, or in a sea that isn't what you're called after.
+   */
+  function siteNote(spot) {
+    const at = moonSiteAt(spot.lat, spot.lon);
+    if (!at?.site.note) return "";
+    const label = at.near || at.site.name !== spot.name ? `<strong>${esc(at.site.name)}:</strong> ` : "";
+    return `<p class="note">${label}${at.site.note}</p>`;
+  }
+
   /** The Moon itself, while you're standing on it. */
   function moonUnderfoot(s) {
     const { spot, sky } = s;
-    const site = MOON_SITES.find((x) => moonDistanceKm(x, spot) < 5);
     const under = subEarthPoint(s.ms);
     const fromMiddle = moonDistanceKm(spot, { lat: 0, lon: 0 });
     const side =
-      moonDistanceKm(spot, under) < (Math.PI / 2) * 1737.4 ? "The near side, facing the Earth" : "The far side";
+      moonDistanceKm(spot, under) < (Math.PI / 2) * 1737.4 ? "on the near side, facing the Earth" : "on the far side";
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatMoonLatLon(spot.lat, spot.lon)}</dd>
-        <dt>Here it’s</dt><dd>${sky.sun.alt > 0 ? "Day" : "Night"} · ${side.toLowerCase()}</dd>
+        <dt>Here it’s</dt><dd>${sky.sun.alt > 0 ? "Day" : "Night"} · ${side}</dd>
         <dt>From the middle</dt><dd>${sig(fromMiddle, 3)} km from 0° N 0° E</dd>
       </dl>
-      ${site?.note ? `<p class="note">${site.note}</p>` : ""}
+      ${siteNote(spot)}
       <div class="section"><h4>Facts</h4><dl>
         <dt>Size</dt><dd>${sig(MOON_RADIUS_KM * 2, 4)} km across, about a quarter of the Earth</dd>
         <dt>Gravity</dt><dd>A sixth of the Earth’s</dd>
@@ -390,15 +400,14 @@ export function createInfo({
           `<dt><button class="jump" data-select="planet" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${compassPoint(p.az)}, ${p.alt.toFixed(0)}° up</dd>`
       )
       .join("");
-    const site = MOON_SITES.find((x) => moonDistanceKm(x, spot) < 5);
     return {
       head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sky.sun.alt > 0 ? "day" : "night"}</p></div>`,
       body: `<div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthOnMoon(s, false)}</div>
       <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMoon(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       ${moonEclipses(s)}
-      ${site?.note ? `<p class="note">${site.note}</p>` : ""}
-      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name below to choose somewhere else on the Moon, or go home from the Earth’s card.</p>`,
+      ${siteNote(spot)}
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on the Moon, or go back from the Earth’s card.</p>`,
       foot: "",
     };
   }
