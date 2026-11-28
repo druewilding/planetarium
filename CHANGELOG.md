@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/druewilding/planetarium/compare/v2.0.0...v2.0.1) (2026-11-28)
+
+
+### Documentation
+
+* Describe the sky as seen from anywhere in the solar system ([#77](https://github.com/druewilding/planetarium/issues/77)) ([b285d07](https://github.com/druewilding/planetarium/commit/b285d07893905eb701983eb687ff5a02c7314eaa))
+
 ## [2.0.0](https://github.com/druewilding/planetarium/compare/v1.7.0...v2.0.0) (2026-11-28)
 
 
