@@ -2180,7 +2180,8 @@ async function main() {
     // (A little nearer than its planet wins: it's the moon you tapped by it.)
     for (const m of satellitesShown) consider(m.dir, 14, 8, () => selectSatellite(m));
     if (layers.spacecraft)
-      for (const c of sky.spacecraft) if (craftShowing(c)) consider(c.dir, 16, 8, () => selectCraft(c.def));
+      for (const c of sky.spacecraft)
+        if (craftShowing(c) && !againstEarth(c)) consider(c.dir, 16, 8, () => selectCraft(c.def));
     for (const s of catalog.stars) {
       if (s.mag > zoomedLimit() + 0.5) break; // sorted by magnitude
       consider(s.position(sky).dir, 14, Math.max(0, 4 - s.mag) * 1.5, () => selectStar(s));
@@ -2352,6 +2353,16 @@ async function main() {
     const km = (skyline?.ground ?? 0) / 1000 + 0.002;
     return { from: groundPosition(loc.lat, loc.lon, km, clock.ms), air: 1 };
   }
+  // From far off (out by the Webb telescope, say) the ones going round the Earth
+  // are all within a few pixels of it, and their names would jostle on top of it.
+  // Like the planets' moons, they're only named, or picked, once you can tell
+  // them apart from it: zoomed in far enough.
+  const CRAFT_APART_PX = 24;
+  /** Too close to the Earth, on screen, to name? (From the ground, never: it's underfoot.) */
+  function againstEarth(c) {
+    const earthDir = onMoon() ? sky.earth?.dir : isAloft() ? aloft.belowDir : null;
+    return !!earthDir && c.dir.angleTo(earthDir) * pxPerRad() < CRAFT_APART_PX;
+  }
   /** In sunlight, and not round behind the Earth (as it goes, seen from the Moon). */
   const craftShowing = (c) => c.lit > 0 && !c.behind;
   /** Place their points: hidden in the Earth's shadow, where there's nothing to see. */
@@ -2450,7 +2461,7 @@ async function main() {
     // The spacecraft, while they're in sunlight (in the Earth's shadow there's nothing to see).
     if (layers.planetLabels && layers.spacecraft)
       for (const c of sky.spacecraft) {
-        if (c.lit < 0.5 || c.behind || hidden(c.dir)) continue;
+        if (c.lit < 0.5 || c.behind || hidden(c.dir) || againstEarth(c)) continue;
         items.push({
           key: `craft-${c.id}`,
           text: c.short,
