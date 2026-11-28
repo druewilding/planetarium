@@ -1078,17 +1078,27 @@ export function createInfo({
   /**
    * The passes of a spacecraft you can see from where you are in the next three
    * days (worked out again every ten minutes), still to come or going on now.
+   * Like Tonight's plan it's a lot of sums, so it's kept on its own, and with time
+   * running fast it waits a couple of seconds between goes.
    */
+  const passMemo = new Map();
   function visiblePasses(s, id) {
     const def = SPACECRAFT.find((d) => d.id === id);
     const orbit = s.craftOrbits?.[id];
     if (!orbit?.satrec || onMoon(s)) return [];
     const from = Math.floor(s.ms / 600000) * 600000;
-    if (Math.abs(from - orbit.epochMs) > KNOWN_FOR_DAYS * 86400000) return [];
+    // (Only as far as the orbit can be trusted.)
+    const days = Math.min(3, (orbit.epochMs + KNOWN_FOR_DAYS * 86400000 - from) / 86400000);
+    if (days <= 0 || from < orbit.epochMs - KNOWN_FOR_DAYS * 86400000) return [];
     const place = { lat: s.loc.lat, lon: s.loc.lon, heightKm: (s.skyline?.ground ?? 0) / 1000 };
-    return cached(`craft|${id}|${from}|${place.lat.toFixed(3)}|${place.lon.toFixed(3)}|${orbit.epochMs}`, () =>
-      nextPasses(def, orbit, place, from, { days: 3, max: 30 })
-    ).filter((p) => p.visible && p.seen.to.ms > s.ms);
+    const where = `${place.lat.toFixed(3)}|${place.lon.toFixed(3)}|${orbit.epochMs}`;
+    const now = performance.now();
+    let m = passMemo.get(id);
+    if (!m || m.where !== where || (m.from !== from && now - m.at >= TONIGHT_PATIENCE_MS)) {
+      m = { where, from, at: now, passes: nextPasses(def, orbit, place, from, { days, max: 30 }) };
+      passMemo.set(id, m);
+    }
+    return m.passes.filter((p) => p.visible && p.seen.to.ms > s.ms);
   }
 
   /** A spacecraft going round the Earth: where it is now, and when you can see it go over. */

@@ -266,18 +266,17 @@ async function main() {
   craftPoints.points.renderOrder = 5.4;
   scene.add(craftPoints.points);
   let craftOrbits = {};
+  const orbitsIn = (o) => {
+    craftOrbits = { ...craftOrbits, ...o };
+    groundSky = null; // (worked out again with them, even with the clock stopped)
+    if (sky) info?.update(true);
+  };
   loadOrbits()
-    .then((o) => {
-      craftOrbits = { ...craftOrbits, ...o };
-      if (sky) info?.update(true);
-    })
+    .then(orbitsIn)
     .catch((err) => console.warn("Couldn’t load the spacecraft’s orbits", err));
   // The Webb telescope's path, from Horizons, as it's flown and as it's planned.
   loadJSON("data/jwst.json")
-    .then((d) => {
-      craftOrbits = { ...craftOrbits, jwst: pathOrbit(d) };
-      if (sky) info?.update(true);
-    })
+    .then((d) => orbitsIn({ jwst: pathOrbit(d) }))
     .catch((err) => console.warn("Couldn’t load the Webb telescope’s path", err));
 
   moonTex.texture.colorSpace = THREE.NoColorSpace;
@@ -668,10 +667,8 @@ async function main() {
     if (groundSky?.ms !== clock.ms || groundSky.spot !== spot) {
       const above = onMoon() ? onMoonGround(clock.ms, spot) : null;
       groundSky = { ...computeSky(clock.ms, loc, above), spot };
-      const from = above
-        ? above.posAU
-        : groundPosition(loc.lat, loc.lon, (skyline?.ground ?? 0) / 1000 + 0.002, clock.ms);
-      groundSky.spacecraft = spacecraftIn(groundSky, from, above ? 0 : 1);
+      const { from, air } = craftViewpoint(above);
+      groundSky.spacecraft = spacecraftIn(groundSky, from, air);
     }
     return groundSky;
   }
@@ -2181,8 +2178,7 @@ async function main() {
     return out;
   }
   /** Where you are, for the spacecraft: on the Earth's true shape on the ground, else wherever you are. */
-  function craftViewpoint() {
-    const above = abovePoint();
+  function craftViewpoint(above = abovePoint()) {
     if (above) return { from: above.posAU, air: above.air };
     const km = (skyline?.ground ?? 0) / 1000 + 0.002;
     return { from: groundPosition(loc.lat, loc.lon, km, clock.ms), air: 1 };

@@ -66,6 +66,7 @@ export function nightWindow(ms, obs, limit = NIGHT) {
     return Math.round(b / MINUTE) * MINUTE;
   };
   let start = ms;
+  let dark = ms; // a moment known to be dark (the rounded start may be a few seconds short)
   if (below(ms)) {
     while (ms - start < DAY && below(start - STEP)) start -= STEP;
     // (Dark all the past day: the polar night. Tonight starts now.)
@@ -75,10 +76,10 @@ export function nightWindow(ms, obs, limit = NIGHT) {
     while (t - ms < DAY && !below(t)) t += STEP;
     if (t - ms >= DAY) return null;
     start = edge(t - STEP, t);
+    dark = t;
   }
   const until = Math.max(start, ms) + DAY;
-  // (From a minute in: rounded to the minute, the start itself can be a few seconds before it's dark.)
-  let end = Math.max(start + MINUTE, ms);
+  let end = dark;
   while (end < until && below(end)) end += STEP;
   return { start, end: end < until ? edge(end - STEP, end) : until };
 }
