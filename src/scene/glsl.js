@@ -36,17 +36,26 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
-// Night vision: colours wash out and shift blue when the eye is dark-adapted.
-vec3 scotopic(vec3 c) {
+// Night vision: colours wash out and shift blue when the eye is dark-adapted
+// (by \`amount\`: uScotopic, for most things).
+vec3 scotopic(vec3 c, float amount) {
   float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  return mix(c, y * vec3(0.82, 0.92, 1.18), uScotopic);
+  return mix(c, y * vec3(0.82, 0.92, 1.18), amount);
+}
+vec3 scotopic(vec3 c) {
+  return scotopic(c, uScotopic);
 }
 
-vec4 display(vec3 luminance) {
-  vec3 c = acesFilm(scotopic(luminance) * uExposure);
+// \`night\`: how much the dark-adapted eye washes out the colour here (bright lights
+// in the dark, like a city's, keep theirs).
+vec4 display(vec3 luminance, float night) {
+  vec3 c = acesFilm(scotopic(luminance, night) * uExposure);
   c = linearToSrgb(c);
   c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0; // dither away banding
   return vec4(c, 1.0);
+}
+vec4 display(vec3 luminance) {
+  return display(luminance, uScotopic);
 }
 `;
 

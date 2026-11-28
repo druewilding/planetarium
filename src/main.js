@@ -80,6 +80,7 @@ import { glide, GLIDE_SECONDS } from "./voyage.js";
 import {
   alongGreatCircle,
   latLonOf,
+  litPartInView,
   placeUnder,
   positionOn,
   surfaceDirection,
@@ -1488,7 +1489,11 @@ async function main() {
         const shown = Math.min(shownRadius(sky.earth), 1.4);
         const heightRadii = 1 / Math.sin(shown) - 1;
         aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, { sunE: sky.sun.illuminance, airGlow: 0, local, heightRadii });
-      } else aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC);
+      } else {
+        // (Close up, the sharp patch goes where the middle of the view meets it.)
+        const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, { look, pxRad: 1 / pxPerRad() });
+      }
     }
     // The Moon below you, up above it (standing on it, it's the ground).
     moonGlobe.mesh.visible = onMoon() && isAloft() && aloft.km > 0.005;
@@ -2920,12 +2925,20 @@ async function main() {
       const rho = aloft.belowRadius;
       const overlap = Math.min(1, Math.max(0, (rho + half - look.angleTo(aloft.belowDir)) / (2 * Math.min(rho, half))));
       const fills = overlap * Math.min(1, (rho / half) ** 2);
-      const sunlit = 0.5 - 0.5 * sky.sun.trueDir.dot(aloft.belowDir);
+      // (How much of the Earth you can see is sunlit: see litPartInView.)
+      const sunAway = Math.acos(Math.max(-1, Math.min(1, -sky.sun.trueDir.dot(aloft.belowDir))));
+      const sunlit = litPartInView(aloft.belowRadius, sunAway);
       // A bright Earth anywhere in view sets the eye (like the daytime sky does), more
       // so the more of the view it fills.
-      // (The Moon's darker than the Earth: its rock sends back about a tenth of the light.)
-      const albedo = onMoon() ? 0.12 : 0.25;
-      earthLight = smooth(1, 40, km) * ((albedo * sunE) / Math.PI) * (0.6 * overlap + 0.4 * fills) * sunlit;
+      // (The Moon's darker than the Earth: its rock sends back about a tenth of the light.
+      // Close by, the eye adapts to the ground in the middle of the view, as a camera
+      // would, so the Sahara isn't a glare, with a little held back so the sea stays dark.)
+      // (Further out, the whole Earth's in view: a quarter, as from the Moon.)
+      const ground = onMoon() ? null : earth.albedoInView();
+      const near = ground == null ? 0.25 : 0.03 + 1.4 * ground;
+      const albedo = onMoon() ? 0.12 : near + (0.25 - near) * smooth(2000, 20000, km);
+      earthLight =
+        smooth(1, 40, km) * ((albedo * sunE) / Math.PI) * (0.85 * Math.sqrt(overlap) + 0.15 * fills) * sunlit;
       adapt += earthLight;
     }
     // The constant stops the eye "turning up the gain" too far on dark nights; without

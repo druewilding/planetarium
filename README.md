@@ -134,7 +134,13 @@ sky with no connection (the hills and place names need one the first time you vi
   you in that city. The North and South Poles and 0° N 0° E are pale blue dots. Changing location glides smoothly.
 - **Lift off:** rise straight off the ground, still looking the way you were (zoomed back out, if you were zoomed in). You're a kilometre up in half a second: the hills, with their names, and the lakes and sea fall away below you as the far land comes into view, then the sky
   darkens to black as the air thins. The view tips down a little, as far as it can while what you were looking at stays in sight:
-  turn round (or press Face the Earth) to see the Earth below you, lit by the Sun, with city lights on its night side and your spot marked. The stars, the Moon, the planets and their
+  turn round (or press Face the Earth) to see the Earth below you, lit by the Sun, with city lights on its night side and your spot marked.
+  Close up, wherever the middle of your view meets the Earth, sharp map tiles take over from the whole-Earth map
+  (NASA's Blue Marble by day and Black Marble's city lights by night, down to about half a kilometre a pixel), so
+  from the ISS you can make out valleys, coasts and towns. Along the Earth's edge glows the thin band of the air:
+  pale near the ground, deepening to blue, orange over the sunset, and on the night side the faint green airglow,
+  about 95 km up. The eye adapts to the ground you're looking at, as a camera would, so the Sahara isn't a glare
+  and the sea stays dark. The stars, the Moon, the planets and their
   labels stay with you. Up there you float still against the stars, so the sky stops turning and the Earth turns
   beneath you instead, carrying your spot round into the night and back into the day. There's no up or down in
   space, so dragging slides the sky freely under your finger; drag on the Earth instead and it turns like a ball, with the sky turning with it, carrying you round to look down on anywhere. The Moon, being near, shifts against the stars as you
@@ -288,6 +294,7 @@ planetarium/
 │   ├── moon-states.js     # Himalia's and Elara's positions from JPL (generated)
 │   ├── satellites.js      # the planets' moons: positions, shadows, eclipses, next events (from anywhere)
 │   ├── climb.js           # how high you are, second by second, rising and landing
+│   ├── earthpatch.js      # which sharp map tiles to show close up, where you're looking
 │   ├── clock.js           # simulated time, rates, smooth jumps
 │   ├── timezone.js        # wall-clock time for any location
 │   ├── projection.js      # perspective ↔ stereographic projection (JS side)
@@ -311,7 +318,8 @@ planetarium/
 │   ├── trail.js           # the trail of what you've looked at, for the info panel's back arrow
 │   ├── scene/
 │   │   ├── atmosphere.js  # scattering model (GLSL + JS twin)
-│   │   ├── earth.js       # the Earth (and the Moon) seen from above, drawn into the sky
+│   │   ├── earth.js       # the Earth (and the Moon) seen from above, drawn into the sky, and the air along its edge
+│   │   ├── earthpatch.js  # the sharp map tiles close up, drawn into textures
 │   │   ├── bodies.js      # Sun, Moon, ground
 │   │   ├── points.js      # stars and planets as points
 │   │   ├── deepsky.js     # clusters, nebulae and galaxies as soft glows
@@ -349,8 +357,11 @@ planetarium/
 - Moonlit sky (for what's up tonight): Krisciunas & Schaefer, [A model of the brightness of moonlight](https://doi.org/10.1086/132921) (1991)
 - Moon texture: [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO, public domain)
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
-- Earth by day, its city lights and its seas: NASA's Blue Marble and Earth at Night (public domain), as prepared for
-  the [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)
+- Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
+  domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
+  and, close up, its map tiles
+- The Earth's seas (for the Sun's reflection): NASA's Blue Marble, as prepared for the
+  [three.js examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets)
 - Light pollution: NASA's [Black Marble](https://earthobservatory.nasa.gov/features/NightLights) night lights (VIIRS,
   2016, public domain), as tiles from [NASA GIBS](https://www.earthdata.nasa.gov/gibs). The model is fitted to come
   out near the [World Atlas of Artificial Night Sky Brightness](https://doi.org/10.1126/sciadv.1600377) (Falchi et al. 2016)
@@ -382,5 +393,6 @@ planetarium/
    - variable stars that really vary as the clock runs: Algol dimming every 2 days 21 hours, Mira over 11 months
    - twinkling low down, and the Earth's shadow and the Belt of Venus after sunset
 10. The International Space Station: ✅ see it cross the sky and vanish into the Earth's shadow, with its next
-    passes (and Tiangong's and Hubble's), ✅ ride on it (and the others, Webb too); still to come: the Earth close
-    below in detail, its cities' lights drawn from the same night-lights tiles as the light pollution
+    passes (and Tiangong's and Hubble's), ✅ ride on it (and the others, Webb too), ✅ the Earth close
+    below in detail, its cities' lights from the same night-lights tiles as the light pollution, and the air along its
+    edge

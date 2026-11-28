@@ -10,6 +10,8 @@
 import * as THREE from "three";
 
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
+import { patchFor } from "../earthpatch.js";
+import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
 // The Moon's is nearer: up above it, it's in front of the Earth.
@@ -51,23 +53,21 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     // The eye adapts to a bright globe in a dark sky, as to the Moon from the Earth:
     // how much to dim it by (1, when it's what the eye's adapted to anyway).
     uLocal: { value: 1 },
+    // The sharp patch close up (see earthpatch.js): its top-left tile, how many across,
+    // and how many tiles round the world at its zoom.
+    uPatchDay: { value: null },
+    uPatchNight: { value: null },
+    uPatch: { value: new THREE.Vector4(0, 0, 8, 256) },
+    uPatchOn: { value: 0 },
   };
   if (map) {
     uniforms.uDay.value = map;
     uniforms.uReady.value = 1;
     uniforms.uMapSize.value.set(map.image.width, map.image.height);
   }
-  const material = new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: /* glsl */ `
-      ${glsl.PROJECTION}
-      varying vec3 vClip;
-      void main() {
-        gl_Position = projectView(modelViewMatrix * vec4(position, 1.0));
-        vClip = gl_Position.xyw;
-      }
-    `,
-    fragmentShader: /* glsl */ `
+  // What the Earth and the glow of the air above its edge (see limb, below) share:
+  // the uniforms, and each pixel's line of sight.
+  const HEAD = /* glsl */ `
       ${glsl.DISPLAY}
       ${glsl.SKY_LOOKUP}
       uniform sampler2D uDay;
@@ -136,6 +136,20 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         return normalize(v * mat3(viewMatrix)); // (view → world: the rotation's transpose)
       }
 
+      const float PI = 3.14159265359;
+  `;
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      ${glsl.PROJECTION}
+      varying vec3 vClip;
+      void main() {
+        gl_Position = projectView(modelViewMatrix * vec4(position, 1.0));
+        vClip = gl_Position.xyw;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${HEAD}
       // Close up, one pixel of a map covers many of the screen, and plain (bilinear)
       // filtering shows them as squares, which the city lights make worse. There,
       // a smooth (cubic B-spline) filter instead, from four bilinear lookups (only
@@ -157,6 +171,24 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         return g0.y * (g0.x * textureGrad(map, vec2(h0.x, h0.y), gx, gy) + g1.x * textureGrad(map, vec2(h1.x, h0.y), gx, gy))
              + g1.y * (g0.x * textureGrad(map, vec2(h0.x, h1.y), gx, gy) + g1.x * textureGrad(map, vec2(h1.x, h1.y), gx, gy));
       }
+      // How fast a map's position changes across a pixel, at most \`most\`. Right at
+      // the Earth's edge the next pixel over isn't on it at all, and the change comes
+      // out huge: the blurriest mipmap, the whole map's average (dark, mostly sea),
+      // would show as dark specks all along the edge.
+      vec2 capped(vec2 g, float most) {
+        float l = length(g);
+        return l > most ? g * (most / l) : g;
+      }
+      // The city lights in Black Marble: the warm glow of lamps, without the faint
+      // moonlit blue of the land, ice and sea behind them (in which blue is always well
+      // above red; in the lights, red is at least as strong).
+      float lightsIn(vec3 c) {
+        return max(0.0, c.r - 0.62 * c.b) / 0.45;
+      }
+      uniform sampler2D uPatchDay;
+      uniform sampler2D uPatchNight;
+      uniform vec4 uPatch;
+      uniform float uPatchOn;
       vec4 mapAt(sampler2D map, vec2 uv, vec2 gx, vec2 gy, bool close) {
         return close ? smoothly(map, uv, gx, gy) : textureGrad(map, uv, gx, gy);
       }
@@ -164,7 +196,6 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       vec4 average(sampler2D map) {
         return textureLod(map, vec2(0.5), 20.0);
       }
-      const float PI = 3.14159265359;
       void main() {
         vec3 d = lineOfSight();
         // Where the line of sight meets a sphere of radius 1, centred 1 + h away.
@@ -174,7 +205,11 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float c = uHeight * (2.0 + uHeight);
         float disc = b * b - c;
         if (disc <= 0.0 || b <= 0.0) discard;
-        vec3 n = normalize(d * (b - sqrt(disc)) - uEarthDir * k);
+        // (Clamped: a pixel just off the edge still works this out for its neighbours'
+        // derivatives, and the square root of a negative number would spoil them,
+        // speckling the edge.)
+        float hit = b - sqrt(max(disc, 0.0));
+        vec3 n = normalize(d * hit - uEarthDir * k);
 
         // On the maps: 180° W at the left edge, the North Pole at the top. Where the
         // edges meet the longitude jumps, which smears a seam; shifting it half a turn
@@ -185,6 +220,18 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         if (fwidth(u2) < fwidth(u) - 0.001) u = u2;
         vec2 uv = vec2(u, 0.5 + asin(clamp(p.z, -1.0, 1.0)) / PI);
 
+        // Where this is on the sharp patch, if it's on it: in Web Mercator, as its
+        // tiles are, faded in from its edges.
+        float lat = asin(clamp(p.z, -1.0, 1.0));
+        float zs = uPatch.w;
+        float dx = mod((atan(p.y, p.x) / (2.0 * PI) + 0.5) * zs - uPatch.x, zs);
+        float dy = (0.5 - log(tan(PI / 4.0 + clamp(lat, -1.49, 1.49) / 2.0)) / (2.0 * PI)) * zs - uPatch.y;
+        vec2 pu = vec2(dx, uPatch.z - dy) / uPatch.z;
+        vec2 pgx = capped(dFdx(pu), 0.02);
+        vec2 pgy = capped(dFdy(pu), 0.02);
+        float edge = min(min(dx, uPatch.z - dx), min(dy, uPatch.z - dy)) / uPatch.z;
+        float inPatch = uPatchOn * step(abs(lat), 1.4835) * smoothstep(0.0, 0.06, edge);
+
         // Low down, a pixel of the map spans far more than a pixel of screen: blur it
         // (a coarser mipmap) rather than show its squares.
         float km = uHeight * ${radiusKm.toFixed(1)};
@@ -192,12 +239,14 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         // Lower still, the maps (about 20 km a pixel) just smear into blotches: the
         // land, and the city lights (later, being starker), only come in once you're
         // high enough to see them as a whole. Until then, the Earth's average colour.
-        float detail = smoothstep(200.0, 2500.0, km);
-        float cities = smoothstep(1000.0, 5000.0, km);
+        // (With the patch up close, the rest of the view is round towards the horizon,
+        // where the map's squashed and no longer looks blotchy.)
+        float detail = max(smoothstep(200.0, 2500.0, km), uPatchOn);
+        float cities = max(smoothstep(1000.0, 5000.0, km), uPatchOn);
         // (Worked out here, where every pixel does it, for the lookups below, which
         // only some pixels need.)
-        vec2 gx = dFdx(uv) * exp2(blur);
-        vec2 gy = dFdy(uv) * exp2(blur);
+        vec2 gx = capped(dFdx(uv), 0.01) * exp2(blur);
+        vec2 gy = capped(dFdy(uv), 0.01) * exp2(blur);
         bool close = max(length(gx * uMapSize), length(gy * uMapSize)) < 0.5; // a map pixel over two or more of the screen's
 
         float sun = dot(n, uSunDir);
@@ -224,37 +273,56 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float lit = smoothstep(-0.1, 0.2, sun);
         vec3 day = average(uDay).rgb;
         if (detail > 0.0 && sun > -0.1) day = mix(day, mapAt(uDay, uv, gx, gy, close).rgb, detail);
-        vec3 albedo = pow(day, vec3(2.2)) * 0.9;
+        if (inPatch > 0.0 && sun > -0.1) {
+          // (Premultiplied: where a tile hasn't come, it's see-through.)
+          vec4 t = textureGrad(uPatchDay, pu, pgx, pgy);
+          day = mix(day, t.rgb / max(t.a, 1e-3), inPatch * t.a);
+        }
+        // (Blue Marble's colours are stretched to look good on screen: close up, scaled
+        // back so the Sahara, the brightest land, sends back about two fifths of the
+        // light. From far off, brighter, for the clouds it doesn't show, which make the
+        // real Earth a bright thing in the Moon's sky.)
+        float far = smoothstep(2000.0, 20000.0, km);
+        vec3 albedo = pow(day, vec3(2.2)) * mix(0.55, 0.9, far);
+        // The sea, which Blue Marble shows almost black: deep water sends back a little
+        // dark blue.
+        float ocean = average(uOcean).r;
+        if (detail > 0.0) ocean = mix(ocean, mapAt(uOcean, uv, gx, gy, close).r, detail);
+        albedo += ocean * vec3(0.012, 0.028, 0.055);
         vec3 L = albedo * uSunE / PI * max(sun, 0.0) * lit * shown;
         // The Sun's reflection off the sea.
         vec3 r = reflect(-uSunDir, n);
         float glint = pow(max(dot(r, -d), 0.0), 80.0) * lit;
-        if (glint > 0.0) {
-          float ocean = average(uOcean).r;
-          if (detail > 0.0) ocean = mix(ocean, mapAt(uOcean, uv, gx, gy, close).r, detail);
-          L += ocean * glint * uSunE * 0.004 * shown;
-        }
+        if (glint > 0.0) L += ocean * glint * uSunE * 0.004 * shown;
         // City lights where it's dark, without the map's dim blue land behind them.
-        float dark = (1.0 - smoothstep(-0.12, 0.04, sun)) * cities;
+        float dark = 1.0 - smoothstep(-0.12, 0.04, sun);
+        float cityLight = 0.0; // how much of what's seen here is city lights
         if (dark > 0.0) {
-          vec3 lights = max(mapAt(uNight, uv, gx, gy, close).rgb - vec3(0.12, 0.12, 0.2), 0.0);
-          // (Never dimmer than shows on screen: with a sunlit crescent in view the eye
-          // adapts to that, and the lights, at their true brightness, would vanish.)
-          float glow = max(3.0, 0.5 / max(uExposure, 1e-6));
-          L += pow(lights, vec3(1.4)) * vec3(1.0, 0.8, 0.55) * glow * dark;
+          float lights = cities > 0.0 ? lightsIn(mapAt(uNight, uv, gx, gy, close).rgb) * cities : 0.0;
+          if (inPatch > 0.0) {
+            vec4 t = textureGrad(uPatchNight, pu, pgx, pgy);
+            lights = mix(lights, lightsIn(t.rgb / max(t.a, 1e-3)), inPatch * t.a);
+          }
+          // As the eye sees them: the brightest city centres well up the scale, whatever
+          // it's adapted to (with a sunlit crescent in view, the lights at their true
+          // brightness would vanish; in the dark, they'd glare as flat blobs).
+          float glow = 0.65 / max(uExposure, 1e-6);
+          vec3 city = pow(min(lights, 1.2), 2.2) * vec3(1.0, 0.72, 0.42) * glow * dark;
+          cityLight = dot(city, vec3(1.0)) / max(dot(L + city, vec3(1.0)), 1e-9);
+          L += city;
         }
         // The air: blue haze, strongest towards the edge on the day side.
         float rim = pow(1.0 - max(dot(n, -d), 0.0), 4.0);
-        L += vec3(0.25, 0.45, 1.0) * uSunE / PI * 0.04 * (0.2 + 1.5 * rim) * smoothstep(-0.2, 0.3, sun) * shown;
+        L += vec3(0.25, 0.45, 1.0) * uSunE / PI * mix(0.015, 0.04, far) * (0.2 + 1.5 * rim) * smoothstep(-0.2, 0.3, sun) * shown;
         L = mix(vec3(0.02, 0.025, 0.04) * uSunE / PI * 0.05, L, uReady);
         // Looking through the air: the land fades into the haze along the horizon,
         // the more air the line of sight crosses (all of it near the ground; from
         // space, just the layer near the surface, thicker towards the edge).
-        float dist = (b - sqrt(disc)) * ${radiusKm.toFixed(1)}; // km to the ground
+        float dist = hit * ${radiusKm.toFixed(1)}; // km to the ground
         float slant = 8.0 / max(dot(n, -d), 0.03); // km of dense air above that spot, along the line of sight
         float haze = (1.0 - exp(-min(dist, slant) / 150.0)) * uAirGlow;
         L = mix(L, skyAt(normalize(vec3(d.x, 0.003, d.z))), haze);
-        gl_FragColor = display(L * uLocal);
+        gl_FragColor = display(L * uLocal, uScotopic * (1.0 - cityLight));
       }
     `,
     side: THREE.BackSide,
@@ -266,12 +334,64 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   mesh.frustumCulled = false;
   mesh.visible = false;
 
+  // ---- The air above the Earth's edge ----
+  // From space the air shows as a thin glowing band along the edge: bright and pale
+  // right down by the ground, where the line of sight crosses the most air, deepening
+  // to blue and fading out within a few tens of kilometres (the air thins by about e
+  // every 8 km). Orange where the line of sight passes over the sunset, and on the
+  // night side only the faint green airglow, about 95 km up. It's added over
+  // whatever's behind, as light, so the stars still show through.
+  if (!airless) {
+    const limb = new THREE.Mesh(
+      mesh.geometry,
+      new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: material.vertexShader,
+        fragmentShader: /* glsl */ `
+          ${HEAD}
+          void main() {
+            vec3 d = lineOfSight();
+            float k = 1.0 + uHeight;
+            float b = dot(d, uEarthDir) * k; // how far along the line of sight it comes closest
+            if (b <= 0.0 || b * b > uHeight * (2.0 + uHeight)) discard; // (behind you, or on the Earth itself)
+            float above = (sqrt(max(k * k - b * b, 0.0)) - 1.0) * ${EARTH_RADIUS_KM.toFixed(1)}; // km, at its lowest
+            if (above > 140.0) discard;
+            vec3 under = normalize(d * b - uEarthDir * k);
+            float sunUp = dot(under, uSunDir);
+            float lit = smoothstep(-0.12, 0.1, sunUp) * sunShowing(under);
+            float air = 4.0 * exp(-above / 8.0); // how much air it crosses, about
+            vec3 colour = mix(vec3(0.12, 0.3, 1.0), vec3(0.85, 0.92, 1.0), 1.0 - exp(-0.4 * air));
+            colour = mix(colour, vec3(1.0, 0.45, 0.15), 1.0 - smoothstep(0.0, 0.25, sunUp));
+            vec3 L = colour * uSunE / PI * 0.06 * (1.0 - exp(-air)) * lit;
+            L += vec3(0.35, 1.0, 0.45) * 0.03 * exp(-pow((above - 95.0) / 6.0, 2.0)) * (1.0 - lit);
+            // (In the air yourself, the sky's own glow is all around: none of this.)
+            gl_FragColor = display(L * uLocal * (1.0 - uAirGlow));
+          }
+        `,
+        side: THREE.BackSide,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    limb.material.extensions = { derivatives: true };
+    limb.renderOrder = -4.9;
+    limb.frustumCulled = false;
+    mesh.add(limb);
+  }
+
   /**
    * Load the maps (the first time you rise). If they don't come (offline, say),
    * the Earth stays plain, and the next time you rise they're tried again.
    */
   let loading = null;
+  let patch = null; // the sharp maps close up (see earthpatch.js), once the maps are loading
   function load(loadTextures, renderer) {
+    if (!airless && !patch) {
+      patch = createEarthPatch(renderer);
+      uniforms.uPatchDay.value = patch.day;
+      uniforms.uPatchNight.value = patch.night;
+    }
     loading ??= loadTextures()
       .then((maps) => {
         for (const t of maps) {
@@ -280,7 +400,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           t.anisotropy = renderer.capabilities.getMaxAnisotropy();
         }
         [uniforms.uDay.value, uniforms.uNight.value, uniforms.uOcean.value] = maps;
+        uniforms.uMapSize.value.set(maps[0].image.width, maps[0].image.height);
         uniforms.uReady.value = 1;
+        if (!airless) albedo = albedoGrid(maps[0].image);
       })
       .catch((err) => {
         console.warn("Couldn't load the Earth's maps", err);
@@ -294,6 +416,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
    * radii; toEarth: Matrix3 from the world frame to its own axes; sunDir, sunE;
    * sunDist: to the Sun, and moonPos: the other one (the Moon, or the Earth) from
    * its centre (world frame), both in its radii. earthshine: on the Moon, lux.
+   * look: the middle of your view (a world direction) and pxRad: how much of it a
+   * pixel of the screen spans (radians), for the sharp patch close up (leave them
+   * out for none).
    */
   function update({
     earthDir,
@@ -306,6 +431,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     moonPos,
     earthshine = 0,
     local = 1,
+    look = null,
+    pxRad = 0,
   }) {
     uniforms.uEarthshine.value = earthshine;
     uniforms.uLocal.value = local;
@@ -314,10 +441,104 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uniforms.uAirGlow.value = airGlow;
     uniforms.uEarthDir.value.copy(earthDir);
     uniforms.uHeight.value = heightRadii;
+    heightKm = heightRadii * radiusKm;
     uniforms.uToEarth.value.copy(toEarth);
     uniforms.uSunDir.value.copy(sunDir);
     uniforms.uSunE.value = sunE;
+    if (patch) {
+      if (!look) lookingAt = null;
+      const on = patch.update(look ? patchWanted(earthDir, heightRadii, toEarth, look, pxRad) : null);
+      uniforms.uPatchOn.value = on ? 1 : 0;
+      const p = patch.current;
+      if (p) uniforms.uPatch.value.set(p.x0, p.y0, p.n, 2 ** p.z);
+    }
   }
 
-  return { mesh, load, update };
+  /**
+   * How much light the ground sends back (0…1), averaged over each degree of
+   * latitude and longitude, from the day map, as the shader reckons it: for the eye
+   * to adapt to what's in view. (Read through a canvas, which Brave adds a little
+   * noise to: no matter, averaged like this.)
+   */
+  let albedo = null;
+  function albedoGrid(image) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 360;
+    canvas.height = 180;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, 360, 180);
+    const px = ctx.getImageData(0, 0, 360, 180).data;
+    const grid = new Float32Array(360 * 180);
+    const lin = (v) => (v / 255) ** 2.2; // (scaled for your height in albedoInView, as in the shader)
+    for (let i = 0; i < grid.length; i++)
+      grid[i] = 0.2126 * lin(px[i * 4]) + 0.7152 * lin(px[i * 4 + 1]) + 0.0722 * lin(px[i * 4 + 2]);
+    return grid;
+  }
+  // [{ lat, lon }]: where the middle of the view meets the Earth (or its edge nearest
+  // it), and the ground straight below you.
+  let lookingAt = null;
+  let heightKm = 0;
+
+  /**
+   * The patch for where the middle of your view meets the Earth (or, looking past
+   * it, the point on its edge nearest your line of sight), on the Earth's own axes.
+   */
+  const you = new THREE.Vector3();
+  const sight = new THREE.Vector3();
+  const spot = new THREE.Vector3();
+  function patchWanted(earthDir, heightRadii, toEarth, look, pxRad) {
+    you
+      .copy(earthDir)
+      .negate()
+      .applyMatrix3(toEarth)
+      .multiplyScalar(1 + heightRadii);
+    sight.copy(look).applyMatrix3(toEarth).normalize();
+    const b = you.dot(sight);
+    const disc = b * b - (you.lengthSq() - 1);
+    const t = disc > 0 && -b - Math.sqrt(disc) > 0 ? -b - Math.sqrt(disc) : Math.max(-b, 0);
+    spot.copy(you).addScaledVector(sight, t).normalize();
+    const slantKm = spot.distanceTo(you) * radiusKm;
+    const lat = (Math.asin(Math.max(-1, Math.min(1, spot.z))) * 180) / Math.PI;
+    const lon = (Math.atan2(spot.y, spot.x) * 180) / Math.PI;
+    // (And straight below you: looking out towards the horizon, the eye takes in the
+    // ground in front of you too.)
+    you.normalize();
+    const below = {
+      lat: (Math.asin(Math.max(-1, Math.min(1, you.z))) * 180) / Math.PI,
+      lon: (Math.atan2(you.y, you.x) * 180) / Math.PI,
+    };
+    lookingAt = [{ lat, lon }, below];
+    return patchFor(lat, lon, slantKm, pxRad);
+  }
+
+  /**
+   * How much light the ground you're looking at sends back (0…1): in the middle of
+   * the view and straight below you, each averaged over a few degrees, leaning
+   * towards the brighter (as the eye does: see the sky's adaptation in main.js).
+   * Null before the maps are in (or with no view of it to go on).
+   */
+  function albedoInView() {
+    if (!albedo || !lookingAt) return null;
+    const near = lookingAt.map(({ lat, lon }) => {
+      const row = Math.min(179, Math.max(0, Math.floor(90 - lat)));
+      const col = Math.floor(lon + 180);
+      let sum = 0;
+      let n = 0;
+      for (let dr = -2; dr <= 2; dr++)
+        for (let dc = -2; dc <= 2; dc++) {
+          const r = row + dr;
+          if (r < 0 || r > 179) continue;
+          sum += albedo[r * 360 + ((((col + dc) % 360) + 360) % 360)];
+          n++;
+        }
+      return sum / n;
+    });
+    const mean = near.reduce((a, b) => a + b, 0) / near.length;
+    const t = Math.min(1, Math.max(0, (heightKm - 2000) / 18000));
+    const scale = 0.55 + (0.9 - 0.55) * t * t * (3 - 2 * t); // (the shader's smoothstep)
+    return (0.4 * mean + 0.6 * Math.max(...near)) * scale;
+  }
+
+  return { mesh, load, update, albedoInView };
 }

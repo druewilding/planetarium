@@ -72,7 +72,12 @@ first.
   `above` corrects the Moon's and planets' brightness for the viewpoint (astronomy-engine's `Illumination` is
   geocentric).
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
-  hand (`png.js`).
+  hand (`png.js`). (Averaging a picture is fine: `earth.js` reads the day map at 1° for the eye's adaptation.)
+- **The Earth close up** (`earthpatch.js`, `scene/earthpatch.js`): an 8 × 8 patch of NASA GIBS tiles (Blue Marble,
+  Black Marble) where the middle of the view meets the Earth, at the zoom where a map pixel is about a screen pixel.
+  The whole-Earth maps are the same layers (`tools/fetch-earth-maps.mjs`), so they blend. Close up, the eye adapts
+  to the ground in view (`albedoInView`); from 2,000 to 20,000 km it hands back to a fixed quarter. In shaders, a
+  pixel just off a discarded edge still computes for its neighbours' derivatives: keep its sums finite.
 - **Elevation tiles can't tell sea from land;** water comes from OpenFreeMap's map tiles instead.
 
 ## Data
