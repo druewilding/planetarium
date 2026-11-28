@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { describe, expect, test } from "vitest";
 
 import { compassPoint, computeSky, horizonFrame, refractionDeg, sunVisibleFraction } from "../src/astro.js";
-import { surfaceDirection } from "../src/space.js";
+import { surfaceDirection } from "../src/worlds.js";
 
 const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
 
@@ -118,7 +118,7 @@ describe("floating over a place", () => {
       [0, -78.5],
       [-77.8, 166.7],
     ]) {
-      const d = surfaceDirection(lat, lon, ms);
+      const d = surfaceDirection("earth", lat, lon, ms);
       const up = new THREE.Vector3(d.x, d.y, d.z).applyMatrix4(horizonFrame(ms, { lat, lon }));
       // (Within the small difference between geodetic and geocentric latitude.)
       expect(up.angleTo(new THREE.Vector3(0, 1, 0)) * (180 / Math.PI)).toBeLessThan(0.25);
@@ -129,7 +129,7 @@ describe("floating over a place", () => {
 describe("computeSky from above the Earth", () => {
   const ms = Date.parse("2026-11-24T22:00Z");
   const above = (km, air = 0) => {
-    const d = surfaceDirection(oslo.lat, oslo.lon, ms);
+    const d = surfaceDirection("earth", oslo.lat, oslo.lon, ms);
     const r = (6371 + km) / 149597870.7;
     return { posAU: { x: d.x * r, y: d.y * r, z: d.z * r }, eqjToWorld: horizonFrame(ms, oslo), air };
   };

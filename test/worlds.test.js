@@ -1,8 +1,7 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { altAz, horizonFrame } from "../src/astro.js";
-import { surfaceDirection as earthSurface } from "../src/space.js";
+import { A, altAz, horizonFrame } from "../src/astro.js";
 import {
   alongGreatCircle,
   latLonOf,
@@ -18,10 +17,28 @@ const MS = Date.parse("2026-11-28T20:00:00Z");
 const angle = (a, b) => new Vector3(a.x, a.y, a.z).angleTo(new Vector3(b.x, b.y, b.z)) * (180 / Math.PI);
 
 describe("surfaceDirection and latLonOf", () => {
-  it("agrees with space.js on the Earth", () => {
-    const a = surfaceDirection("earth", 59.91, 10.75, MS);
-    const b = earthSurface(59.91, 10.75, MS);
-    expect(angle(a, b)).toBeLessThan(1e-9);
+  const MIDSUMMER_NOON = Date.parse("2026-06-21T12:00Z");
+
+  it("puts a place on the Earth where astronomy-engine does (allowing for the Earth not being quite round)", () => {
+    for (const [lat, lon] of [
+      [59.91, 10.75],
+      [-26.2, 28.04],
+      [35.69, 139.75],
+    ]) {
+      const o = A.ObserverVector(new Date(MIDSUMMER_NOON), new A.Observer(lat, lon, 0), false);
+      expect(angle(surfaceDirection("earth", lat, lon, MIDSUMMER_NOON), o)).toBeLessThan(0.2);
+    }
+  });
+
+  it("has the Sun overhead on the Tropic of Cancer, near Greenwich, at noon on the June solstice", () => {
+    const sun = A.GeoVector(A.Body.Sun, new Date(MIDSUMMER_NOON), true);
+    expect(angle(surfaceDirection("earth", 23.44, 0.4, MIDSUMMER_NOON), sun)).toBeLessThan(0.3);
+  });
+
+  it("turns the Earth once a sidereal day, about 4 minutes short of 24 hours", () => {
+    const start = surfaceDirection("earth", 0, 0, MIDSUMMER_NOON);
+    expect(angle(start, surfaceDirection("earth", 0, 0, MIDSUMMER_NOON + 86164091))).toBeLessThan(0.01);
+    expect(angle(start, surfaceDirection("earth", 0, 0, MIDSUMMER_NOON + 86400000))).toBeCloseTo(0.99, 1);
   });
 
   it("goes there and back, on both worlds", () => {
@@ -29,6 +46,8 @@ describe("surfaceDirection and latLonOf", () => {
       for (const [lat, lon] of [
         [0, 0],
         [43.3, -11.4],
+        [-33.87, 151.21],
+        [0, -179.5],
         [-89, 120],
       ]) {
         const back = latLonOf(world, surfaceDirection(world, lat, lon, MS), MS);
