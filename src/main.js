@@ -438,7 +438,8 @@ async function main() {
     if (selection?.type === "feature") select(null);
     location.set(next);
     // On the Moon: your home back on the Earth (its clock, and where you go back to).
-    if (onMoon()) {
+    // (And on the way to another world, just where home is: the flight carries on.)
+    if (onMoon() || aloft.voyage) {
       loc = { ...next };
       locTween = null;
       showPlace();
@@ -470,10 +471,11 @@ async function main() {
    */
   let spotTween = null;
   function setMoonSpot(next, animate) {
-    if (isAloft() && !aloft.tween?.landing) {
+    // (On the way there, it's where you'll come down: the flight carries on.)
+    if (isAloft() && !aloft.tween?.landing && !aloft.voyage) {
       moonSpot = { ...next };
       moveAloftOver(next, animate);
-    } else if (!animate || !moonSpot) {
+    } else if (!animate || !moonSpot || aloft.voyage) {
       moonSpot = { ...next };
       spotTween = null;
     } else spotTween = { from: { ...moonSpot }, to: { ...next }, t: 0 };
@@ -930,11 +932,11 @@ async function main() {
     if (!isAloft()) {
       riseUp(VOYAGE_KM[world]);
       aloft.tween.speed = VOYAGE_SPEED;
-      aloft.tipped = true; // (no tipping down: you're heading off)
     } else {
       aloft.move = aloft.spin = null;
       aloft.tween = { from: aloft.km, to: VOYAGE_KM[world], t: 0, duration: 1.2 };
     }
+    aloft.tipped = true; // (no tipping down: you're heading off)
     // Turn to where you're going, as you rise.
     view.lookAt(towardsWorld(to), Math.max(40, Math.min(view.state.fov, 70)));
     showToast(to === "moon" ? "Off to the Moon…" : `Home to ${loc.name}…`, 4000);
@@ -1141,7 +1143,7 @@ async function main() {
     const next = nextUp();
     const text = next === "north" ? "North up" : "South up";
     const title = overPole
-      ? `Over the ${WORLDS[world].name}'s pole, north is every way out from the middle, so there's no way up to turn to`
+      ? `Over the ${WORLDS[world].name}’s pole, north is every way out from the middle, so there’s no way up to turn to`
       : `Turn the view so the ${WORLDS[world].name}'s ${next} is at the top`;
     if (orientBtn.disabled !== overPole) orientBtn.disabled = overPole;
     if (orientBtn.title !== title) orientBtn.title = title;
@@ -1530,7 +1532,8 @@ async function main() {
   /** Go to what a link describes. Anything it leaves out stays as it is. */
   function applyLink(l, { animate }) {
     if (!l) return;
-    const to = l.body === "moon" ? "moon" : "earth";
+    // (No body: stay on the world you're on. One that isn't here yet: the Earth.)
+    const to = !l.body ? world : l.body === "moon" ? "moon" : "earth";
     if (l.body && !WORLDS[l.body]) {
       showToast(`Standing on ${capitalise(l.body)} isn't possible yet, so here's the sky from Earth.`, 8000);
     }
@@ -1771,6 +1774,12 @@ async function main() {
       clock.realSpeed();
       select(body === "moon" ? selectSun() : selectEarth());
       lookWhenThere = true;
+      return;
+    }
+    // On the way to the Moon: just the time, and what to look at once you're there.
+    if (aloft.voyage) {
+      clock.set(ms, { animate: false });
+      select(body === "moon" ? selectMoon() : selectSun());
       return;
     }
     // A lunar eclipse happens at night: no use for the glasses.

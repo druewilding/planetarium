@@ -286,12 +286,24 @@ export function createInfo({
   const onMoon = (s) => s.standingOn === "moon";
   const an = (word) => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 
-  /** Rises, highest and sets, seen from your place on the Moon. `key` names the thing, for the cache. */
+  /**
+   * Rises, highest and sets, seen from your place on the Moon. `key` names the thing.
+   * A month's search is slow, so each answer is kept until the first of its times has
+   * gone by (or a day has), however fast the clock runs.
+   */
+  const moonTimes = new Map();
   function moonRows(s, key, towards, what) {
     const { spot, ms, loc } = s;
-    const rs = cached(`moonrs|${key}|${Math.floor(ms / 3600000)}|${spot.lat.toFixed(2)}|${spot.lon.toFixed(2)}`, () =>
-      riseSetOnMoon(spot, towards, ms)
-    );
+    const id = `${key}|${spot.lat.toFixed(2)}|${spot.lon.toFixed(2)}`;
+    let kept = moonTimes.get(id);
+    if (!kept || ms < kept.from || ms >= kept.until) {
+      const found = riseSetOnMoon(spot, towards, ms);
+      const until = Math.min(ms + DAY, ...[found.rise, found.set, found.highest.ms].filter((v) => v != null && v > ms));
+      if (moonTimes.size > 64) moonTimes.clear();
+      kept = { from: ms, until, rs: found };
+      moonTimes.set(id, kept);
+    }
+    const { rs } = kept;
     const t = (v) => (v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTime(v, loc)));
     const highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
     if (rs.always === "up") return `<dt>Rise / set</dt><dd>Never sets here</dd>${highest}`;
@@ -372,7 +384,9 @@ export function createInfo({
     const under = subEarthPoint(s.ms);
     const fromMiddle = moonDistanceKm(spot, { lat: 0, lon: 0 });
     const side =
-      moonDistanceKm(spot, under) < (Math.PI / 2) * 1737.4 ? "on the near side, facing the Earth" : "on the far side";
+      moonDistanceKm(spot, under) < (Math.PI / 2) * MOON_RADIUS_KM
+        ? "on the near side, facing the Earth"
+        : "on the far side";
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatMoonLatLon(spot.lat, spot.lon)}</dd>
@@ -422,7 +436,7 @@ export function createInfo({
     }));
     const lunar = e.lunar.peak.date.getTime();
     const solar = e.solar.peak.date.getTime();
-    const title = (t) => `Go to ${formatDateTime(t, loc)}, when it's at its greatest`;
+    const title = (t) => `Go to ${formatDateTime(t, loc)}, when it’s at its greatest`;
     return `<div class="section"><h4>Next eclipses</h4><dl>
       <dt>${eclipseButton("moon", "The Earth in front of the Sun", lunar, title(lunar))}</dt><dd>${formatYearDate(lunar, loc)} · ${an(e.lunar.kind)} lunar eclipse at home</dd>
       <dt>${eclipseButton("sun", "The Moon’s shadow on the Earth", solar, title(solar))}</dt><dd>${formatYearDate(solar, loc)} · ${an(e.solar.kind)} solar eclipse at home</dd>

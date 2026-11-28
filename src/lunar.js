@@ -415,11 +415,13 @@ export function formatMoonLatLon(lat, lon) {
  */
 export function moonSiteAt(lat, lon) {
   const here = { lat, lon };
+  // (A landing or point you're right at comes first, even inside a crater: the south pole is in Shackleton's rim.)
+  const pin = MOON_SITES.find((s) => (s.kind === "landing" || s.kind === "point") && moonDistanceKm(here, s) <= 5);
+  if (pin) return { site: pin, near: false };
   let best = null;
   for (const s of MOON_SITES) {
     const d = moonDistanceKm(here, s);
-    const reach = s.kind === "landing" || s.kind === "point" ? 5 : s.kind === "crater" ? s.km / 2 : 0;
-    if (d <= reach) return { site: s, near: false };
+    if (s.kind === "crater" && d <= s.km / 2) return { site: s, near: false };
     const near = s.kind === "landing" || s.kind === "crater" ? Math.max(40, (s.km ?? 0) * 1.2) : 0;
     if (d <= near && (!best || d < best.d)) best = { d, site: s };
   }
@@ -512,11 +514,12 @@ export function riseSetOnMoon(place, towards, start, days = 30) {
   let set = null;
   let highest = { ms: start, alt: -Infinity };
   let next = null; // the first time it's highest, after `start` (going up, then down)
-  let rising = false;
   let up = 0;
   let down = 0;
   let prevMs = start;
   let prev = altAt(start);
+  // (Climbing already at `start`, it may be highest before the first step.)
+  let rising = altAt(start + 60000) > prev;
   const crossing = (a, b) => {
     // Halve the gap until it's under a minute.
     let [ta, tb] = [a, b];

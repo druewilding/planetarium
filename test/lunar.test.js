@@ -59,6 +59,14 @@ describe("the Sun seen from the Moon", () => {
     expect(days).toBeLessThan(30.2);
   });
 
+  it("gives the noon coming up in the next few hours, not next month's", () => {
+    const from = Date.parse("1969-07-15T00:00:00Z");
+    const first = riseSetOnMoon({ lat: 0.6741, lon: 23.473 }, towardsBody(A.Body.Sun), from);
+    const before = first.highest.ms - 3600000;
+    const next = riseSetOnMoon({ lat: 0.6741, lon: 23.473 }, towardsBody(A.Body.Sun), before);
+    expect(Math.abs(next.highest.ms - first.highest.ms)).toBeLessThan(10 * 60000);
+  });
+
   it("is overhead at the middle of the near side at full Moon, and of the far side at new Moon", () => {
     const full = A.SearchMoonPhase(180, new Date("2026-11-01T00:00:00Z"), 40).date.getTime();
     expect(Math.abs(subSolarPoint(full).lon)).toBeLessThan(10);
@@ -138,6 +146,12 @@ describe("moonPlaceName", () => {
     expect(moonSiteAt(-43.3, -14.5).site.id).toBe("tycho");
     expect(moonSiteAt(30, -20).site.id).toBe("imbrium");
     expect(moonSiteAt(60, 100)).toBeNull();
+  });
+
+  it("keeps a pole's own name, though it's on a crater's rim", () => {
+    // (The map stands you a touch short of the pole, inside Shackleton.)
+    expect(moonSiteAt(-89.99, 0).site.id).toBe("south");
+    expect(moonPlaceName(-89.99, 0)).toBe("South pole");
   });
 
   it("has every place once, on the Moon", () => {
