@@ -94,7 +94,8 @@ sky with no connection (the hills and place names need one the first time you vi
   Horizons); you're placed on the Earth's true, flattened shape, which matters with something only 400 km up. Their
   cards say how high, how fast and how bright they are now, and list the passes you can see in the next three days
   (sunlit, with your sky dark): tap one to go there. The overview's **Tonight** lists them too. The orbits are kept for
-  offline use, and each is only trusted for ten days either side of when it was measured.
+  offline use, and each is only trusted for ten days either side of when it was measured. **Satellites** in the
+  layers turns them all off (the Webb telescope too).
 - **The James Webb Space Telescope:** far out beyond the Moon, a million and a half kilometres away at the Sun–Earth
   L2 point, roughly opposite the Sun, so it's up at night. At about magnitude 16 it's far too faint to see, so it shows
   as a dimmed name; its card gives its distance and how long its light takes. Its path comes from JPL's Horizons, as

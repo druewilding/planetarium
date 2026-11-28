@@ -17,6 +17,11 @@ export const LAYER_GROUPS = [
         label: "Clusters, nebulae & galaxies",
         hint: "Faint smudges that show on dark nights, and more of them zoomed in, as through binoculars or a telescope",
       },
+      {
+        key: "spacecraft",
+        label: "Satellites",
+        hint: "The International Space Station, Tiangong and the Hubble and Webb telescopes. The orbits need a connection the first time",
+      },
       // (None on the Moon: there's nothing to turn off.)
       {
         key: "atmosphere",
@@ -116,6 +121,7 @@ export const LAYER_GROUPS = [
 export const DEFAULT_LAYERS = {
   milkyWay: true,
   deepSky: true,
+  spacecraft: true,
   atmosphere: true,
   ground: true,
   terrain: true,

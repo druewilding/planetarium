@@ -702,6 +702,7 @@ async function main() {
       lightPollution: cityGlowHere(),
       deepSkyNow,
       craftOrbits,
+      showCraft: layers.spacecraft,
     }),
     onLook: () => lookAtSelection(),
     onClear: () => goBack(),
@@ -1959,6 +1960,7 @@ async function main() {
       name: d.name,
       aka: d.aka,
       kind: d.kind,
+      shown: () => layers.spacecraft,
       select: () => select(selectCraft(d), { look: true }),
     })),
     ...catalog.named.map((s) => ({
@@ -2011,7 +2013,8 @@ async function main() {
     for (const p of sky.planets) consider(p.dir, Math.max(18, shownExtent(p) * perRad + 6), 6, () => selectPlanet(p));
     // (A little nearer than its planet wins: it's the moon you tapped by it.)
     for (const m of satellitesShown) consider(m.dir, 14, 8, () => selectSatellite(m));
-    for (const c of sky.spacecraft) if (c.lit > 0) consider(c.dir, 16, 8, () => selectCraft(c.def));
+    if (layers.spacecraft)
+      for (const c of sky.spacecraft) if (c.lit > 0) consider(c.dir, 16, 8, () => selectCraft(c.def));
     for (const s of catalog.stars) {
       if (s.mag > zoomedLimit() + 0.5) break; // sorted by magnitude
       consider(s.position(sky).dir, 14, Math.max(0, 4 - s.mag) * 1.5, () => selectStar(s));
@@ -2187,7 +2190,7 @@ async function main() {
   /** Place their points: hidden in the Earth's shadow, where there's nothing to see. */
   function updateCraft() {
     const shown = SPACECRAFT.map((d) => sky.spacecraft.find((c) => c.id === d.id) ?? null);
-    craftPoints.points.visible = !glasses && shown.some((c) => c && c.lit > 0);
+    craftPoints.points.visible = layers.spacecraft && !glasses && shown.some((c) => c && c.lit > 0);
     if (craftPoints.points.visible) craftPoints.update(shown.map((c) => (c && c.lit > 0 ? c : HIDDEN)));
   }
 
@@ -2278,7 +2281,7 @@ async function main() {
       }
     }
     // The spacecraft, while they're in sunlight (in the Earth's shadow there's nothing to see).
-    if (layers.planetLabels)
+    if (layers.planetLabels && layers.spacecraft)
       for (const c of sky.spacecraft) {
         if (c.lit < 0.5 || hidden(c.dir)) continue;
         items.push({

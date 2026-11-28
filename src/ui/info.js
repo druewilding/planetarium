@@ -1425,7 +1425,7 @@ export function createInfo({
       `${moon ?? "Down all night"} · ${Math.round(plan.moon.lit * 100)}% lit`,
     ]);
     // The spacecraft going over in the next few hours (the ISS most nights, for weeks at a time).
-    for (const d of SPACECRAFT) {
+    for (const d of s.showCraft === false ? [] : SPACECRAFT) {
       const soon = visiblePasses(s, d.id).filter((p) => p.seen.from.ms < s.ms + 18 * 3600000);
       if (!soon.length) continue;
       const when = soon
