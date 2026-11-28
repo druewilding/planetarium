@@ -695,6 +695,8 @@ async function main() {
     getState: () => ({
       // (Rise and set, up or down: always as seen from where you're standing.)
       sky: skyFromGround(),
+      // (And from where you really are, up above: for distances, sizes and brightness.)
+      here: isAloft() ? sky : null,
       loc,
       standingOn: world,
       // On the Moon: where you're standing there (loc stays your place on the Earth, for its clock).
@@ -1871,8 +1873,11 @@ async function main() {
    */
   const lookTmp = new THREE.Vector3();
   function canLookAtSelection() {
-    if (selection?.type === "spacecraft" && aloft.ride?.id === selection.id && aloft.ride.stage === "aboard")
-      return false;
+    if (selection?.type === "spacecraft") {
+      if (aloft.ride?.id === selection.id && aloft.ride.stage === "aboard") return false;
+      // (Where it is isn't known at this time: there's nowhere to turn to.)
+      if (!sky.spacecraft?.some((c) => c.id === selection.id)) return false;
+    }
     if (selection?.type === "moon" && onMoon() && !isAloft()) return false; // (you're standing on it)
     if (!selection || isAloft() || selection.type === "feature") return true;
     if (selection.type === "earth" && !onMoon()) return true;

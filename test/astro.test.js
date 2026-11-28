@@ -1,7 +1,16 @@
 import * as THREE from "three";
 import { describe, expect, test } from "vitest";
 
-import { compassPoint, computeSky, horizonFrame, refractionDeg, sunVisibleFraction } from "../src/astro.js";
+import {
+  A,
+  AU_KM,
+  compassPoint,
+  computeSky,
+  horizonFrame,
+  moonMagnitude,
+  refractionDeg,
+  sunVisibleFraction,
+} from "../src/astro.js";
 import { surfaceDirection } from "../src/worlds.js";
 
 const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
@@ -159,5 +168,45 @@ describe("Pluto", () => {
     expect(pluto.mag).toBeLessThan(14.9);
     // About a tenth of a second of arc across.
     expect(pluto.angularRadius * 2 * (180 / Math.PI) * 3600).toBeCloseTo(0.1, 1);
+  });
+});
+
+describe("brightness seen from somewhere other than the ground", () => {
+  const ms = Date.parse("2026-05-31T08:56:01Z");
+  // Out by the Webb telescope: about 1.74 million km from the Earth, away from the Sun.
+  const sunDir = A.GeoVector(A.Body.Sun, A.MakeTime(new Date(ms)), true);
+  const r = Math.hypot(sunDir.x, sunDir.y, sunDir.z);
+  const webb = {
+    x: (-sunDir.x / r) * (1.74e6 / AU_KM),
+    y: (-sunDir.y / r) * (1.74e6 / AU_KM),
+    z: (-sunDir.z / r) * (1.74e6 / AU_KM),
+  };
+  const above = (posAU) => ({ posAU, eqjToWorld: new THREE.Matrix4(), air: 0, world: "earth" });
+
+  test("the Moon's formula is astronomy-engine's own, seen from the Earth's centre", () => {
+    const time = A.MakeTime(new Date(ms));
+    const ill = A.Illumination(A.Body.Moon, time);
+    expect(moonMagnitude(ill.phase_angle, ill.helio_dist, ill.geo_dist)).toBeCloseTo(ill.mag, 6);
+  });
+
+  test("at full Moon, from out by Webb you see its dark side: you're beyond it, looking back towards the Sun", () => {
+    const ground = computeSky(ms, oslo);
+    const far = computeSky(ms, oslo, above(webb));
+    expect(ground.moon.phaseFraction).toBeGreaterThan(0.99); // (full, from the Earth)
+    expect(far.moon.dist / ground.moon.dist).toBeGreaterThan(3);
+    expect(far.moon.phaseFraction).toBeLessThan(0.1); // a thin crescent
+    expect(far.moon.mag - ground.moon.mag).toBeGreaterThan(8);
+  });
+
+  test("a planet's brightness follows its distance from you", () => {
+    const centre = computeSky(ms, oslo, above({ x: 0, y: 0, z: 0 }));
+    const far = computeSky(ms, oslo, above(webb));
+    for (const id of ["Venus", "Mars", "Jupiter"]) {
+      const [a, b] = [centre, far].map((s) => s.planets.find((p) => p.id === id));
+      expect(b.mag - a.mag).toBeCloseTo(5 * Math.log10(b.dist / a.dist), 3);
+    }
+    // (From the Earth's centre it's exactly as astronomy-engine has it.)
+    const venus = centre.planets.find((p) => p.id === "Venus");
+    expect(venus.mag).toBeCloseTo(A.Illumination(A.Body.Venus, A.MakeTime(new Date(ms))).mag, 2);
   });
 });

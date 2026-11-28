@@ -54,8 +54,37 @@ const backButton = (to) => {
 // Straight back to the overview, from a long trail (when the back arrow wouldn't go there itself).
 const OVERVIEW_BUTTON = `<button class="icon-btn small info-overview" data-action="overview" aria-label="Back to the overview" title="Back to the overview">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg></button>`;
-const goButton = (text, title = "") =>
-  `<button class='chip small' data-action=go${title ? ` title='${title.replace(/'/g, "’")}'` : ""}>${text}</button>`;
+const goButton = (text, title = "", disabled = false) =>
+  `<button class='chip small' data-action=go${disabled ? " disabled" : ""}${title ? ` title='${title.replace(/'/g, "’")}'` : ""}>${text}</button>`;
+
+const firstUpper = (t) => t[0].toUpperCase() + t.slice(1);
+/**
+ * The sky seen from where you really are, for distances, sizes and brightness:
+ * up above, `here` (the panel's `sky` is from your spot on the ground, for
+ * what's up and when it rises).
+ */
+const fromYou = (s) => s.here ?? s.sky;
+
+/**
+ * Why you can't go to the spacecraft `def` at `ms` (its `orbit` may not have come
+ * in), for Go there's greyed-out button: where it is then isn't known. Dates are
+ * as at `loc`. Null if nothing's in the way.
+ */
+export function cantRideWhy(def, orbit, ms, loc) {
+  const date = (t) => formatYearDate(t, loc);
+  if (ms < def.launched) return `${firstUpper(theName(def))} wasn’t launched until ${date(def.launched)}.`;
+  if (!orbit)
+    return def.far
+      ? "Its path hasn’t loaded yet."
+      : "Its orbit hasn’t come in yet. It’s fetched from CelesTrak, so the first time it needs a connection.";
+  if (orbit.path) return ms > orbit.to ? `Its planned path only runs to ${date(orbit.to)}.` : null;
+  const days = KNOWN_FOR_DAYS * 86400000;
+  if (ms > orbit.epochMs + days)
+    return `Where ${theName(def)} is on ${date(ms)} isn’t known yet: its orbit was measured on ${date(orbit.epochMs)}.`;
+  if (ms < orbit.epochMs - days)
+    return `Where ${theName(def)} was on ${date(ms)} isn’t known here: its orbit was measured on ${date(orbit.epochMs)}, and is only trusted for ${KNOWN_FOR_DAYS} days either side.`;
+  return null;
+}
 const FEATURE_KIND = {
   peak: "Mountain",
   city: "City",
@@ -334,10 +363,10 @@ export function createInfo({
     let html = `<dl>${position(sun, null)}${eclipseRow}${moonRows(s, "sun", towardsBody(Body.Sun), SUN)}</dl>`;
     if (!full) return html;
     html += `<div class="section"><h4>Facts</h4><dl>
-      <dt>Distance</dt><dd>${((sun.dist * AU_KM) / 1e6).toFixed(2)} million km</dd>
-      <dt>Light travel time</dt><dd>${formatDuration((sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Distance</dt><dd>${((fromYou(s).sun.dist * AU_KM) / 1e6).toFixed(2)} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((fromYou(s).sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
       <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
-      <dt>Apparent size</dt><dd>${(sun.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
+      <dt>Apparent size</dt><dd>${(fromYou(s).sun.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
       <dt>A day here</dt><dd>${LUNAR_DAY_DAYS} Earth days, sunrise to sunrise</dd>
     </dl>
     <p class="note">A day on the Moon lasts a month: about two weeks of sunshine, then two weeks of night. With no air to scatter its light, the sky stays black all day, and the Sun is a hard white disc with no glow round it. The rocks reach over 100 °C at noon, and fall to −170 °C before dawn.</p></div>`;
@@ -631,10 +660,10 @@ export function createInfo({
     <p class="note">The next total eclipse anywhere: ${formatYearDate(ecl.total.peak, loc)}, ${esc(where)}.
       ${eclipseButton("sun", "Go there", ecl.total.peak, `Go to ${where}, at the peak of the eclipse`, ecl.total)}</p></div>`;
     html += `<div class="section"><h4>Facts</h4><dl>
-      <dt>Distance</dt><dd>${((sun.dist * AU_KM) / 1e6).toFixed(2)} million km</dd>
-      <dt>Light travel time</dt><dd>${formatDuration((sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Distance</dt><dd>${((fromYou(s).sun.dist * AU_KM) / 1e6).toFixed(2)} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((fromYou(s).sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
       <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
-      <dt>Apparent size</dt><dd>${(sun.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
+      <dt>Apparent size</dt><dd>${(fromYou(s).sun.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
       ${next ? `<dt>${next[0]}</dt><dd>${formatShortDate(next[1].date.getTime(), loc)}</dd>` : ""}
       ${apsisRow(s)}
     </dl>
@@ -690,11 +719,11 @@ export function createInfo({
       <p class="note">The Moon goes dark and red in the Earth’s shadow, lit only by sunlight bent through the Earth’s air.</p></div>
     <div class="section"><h4>Facts</h4><dl>
       ${phases.age !== null ? `<dt>Age</dt><dd>${phases.age.toFixed(1)} days</dd>` : ""}
-      <dt>Distance</dt><dd>${Math.round(moon.dist * AU_KM).toLocaleString()} km</dd>
-      <dt>Light travel time</dt><dd>${((moon.dist * AU_KM) / LIGHT_SPEED_KM_S).toFixed(2)} s</dd>
+      <dt>Distance</dt><dd>${Math.round(fromYou(s).moon.dist * AU_KM).toLocaleString()} km</dd>
+      <dt>Light travel time</dt><dd>${((fromYou(s).moon.dist * AU_KM) / LIGHT_SPEED_KM_S).toFixed(2)} s</dd>
       <dt>Size</dt><dd>${sig(MOON_RADIUS_KM * 2, 4)} km across</dd>
-      <dt>Apparent size</dt><dd>${(moon.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
-      <dt>Brightness</dt><dd>mag ${moon.mag.toFixed(1)}</dd>
+      <dt>Apparent size</dt><dd>${(fromYou(s).moon.angularRadius * 2 * R2D * 60).toFixed(1)}′</dd>
+      <dt>Brightness</dt><dd>mag ${fromYou(s).moon.mag.toFixed(1)}</dd>
     </dl>
     <p class="note">The phase is just geometry: you always see the half of the Moon facing the Sun, from a changing angle.</p>
     <p class="note">It always turns the same face to us: it spins once each time it goes round. And it’s slowly drifting away, about 3.8 cm a year, as the tides it raises slow the Earth’s spin.</p></div>`;
@@ -717,16 +746,18 @@ export function createInfo({
         })();
     const elong = A.AngleFromSun(body, new Date(ms));
     const con = A.Constellation(p.ra, p.dec);
-    const visible = p.mag < 6;
-    const lightMin = (p.dist * AU_KM) / LIGHT_SPEED_KM_S / 60;
+    // (Its distance, size and so on from where you really are.)
+    const f = fromYou(s).planets.find((x) => x.id === p.id) ?? p;
+    const visible = f.mag < 6;
+    const lightMin = (f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60;
     return `<dl>${position(p, s.skyline)}${riseRows}</dl>
       <div class="section"><h4>Facts</h4><dl>
-        <dt>Brightness</dt><dd>mag ${p.mag.toFixed(1)}${visible ? "" : " (needs a telescope)"}</dd>
-        <dt>Distance</dt><dd>${p.dist.toFixed(3)} AU · ${((p.dist * AU_KM) / 1e6).toFixed(0)} M km</dd>
+        <dt>Brightness</dt><dd>mag ${f.mag.toFixed(1)}${visible ? "" : " (needs a telescope)"}</dd>
+        <dt>Distance</dt><dd>${f.dist.toFixed(3)} AU · ${((f.dist * AU_KM) / 1e6).toFixed(0)} M km</dd>
         <dt>Light travel time</dt><dd>${lightMin < 60 ? `${lightMin.toFixed(1)} min` : formatDuration(lightMin)}</dd>
         <dt>Size</dt><dd>${sig(PLANETS.find((x) => x.id === p.id).radiusKm * 2, 4)} km across</dd>
-        <dt>Apparent size</dt><dd>${(p.angularRadius * 2 * R2D * 3600).toFixed(1)}″</dd>
-        <dt>Lit</dt><dd>${(p.phaseFraction * 100).toFixed(0)}%</dd>
+        <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 3600).toFixed(1)}″</dd>
+        <dt>Lit</dt><dd>${(f.phaseFraction * 100).toFixed(0)}%</dd>
         <dt>Angle from Sun</dt><dd>${elong.toFixed(0)}°</dd>
         <dt>In</dt><dd>${esc(con.name)}</dd>
         <dt>Against the stars</dt><dd>${goingBackwards(p.id, ms) ? "Going backwards (west)" : "Moving east, as usual"}</dd>
@@ -1017,7 +1048,8 @@ export function createInfo({
     const planetKm = PLANETS.find((p) => p.id === parent).radiusKm;
     const fromPlanetKm = m.offsetAU.length() * AU_KM;
     const where = moonWhere(m, planet, sky);
-    const lightMin = (m.dist * AU_KM) / LIGHT_SPEED_KM_S / 60;
+    const f = moonsOf(fromYou(s), parent).find((x) => x.id === id) ?? m; // (from where you really are)
+    const lightMin = (f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60;
     const events = moonEvents(id, s.ms);
     // Placed by its average orbit: say how far out that can be, here and in seconds of arc from you.
     let accuracy = "";
@@ -1038,11 +1070,11 @@ export function createInfo({
           .join("")}
       </dl></div>
       <div class="section"><h4>Facts</h4><dl>
-        <dt>Brightness</dt><dd>mag ${m.mag.toFixed(1)}</dd>
+        <dt>Brightness</dt><dd>mag ${f.mag.toFixed(1)}</dd>
         <dt>From ${planet.name}</dt><dd>${sig(fromPlanetKm, 3)} km · ${(fromPlanetKm / planetKm).toFixed(1)} ${planet.name} radii</dd>
         <dt>Goes round in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>Size</dt><dd>${sig(def.radiusKm * 2, 4)} km across</dd>
-        <dt>Distance</dt><dd>${m.dist.toFixed(3)} AU · ${((m.dist * AU_KM) / 1e6).toFixed(0)} M km</dd>
+        <dt>Distance</dt><dd>${f.dist.toFixed(3)} AU · ${((f.dist * AU_KM) / 1e6).toFixed(0)} M km</dd>
         <dt>Light travel time</dt><dd>${lightMin < 60 ? `${lightMin.toFixed(1)} min` : formatDuration(lightMin)}</dd>
       </dl>
       <p class="note">${MOON_ABOUT[id]}</p>${accuracy}</div>`;
@@ -1066,10 +1098,11 @@ export function createInfo({
           : `Its planned path only runs to ${formatYearDate(orbit.to, s.loc)}.`;
       return `<p class="note">${why}</p>${facts}`;
     }
-    const lightSec = c.km / LIGHT_SPEED_KM_S;
+    const you = craftFromYou(s, def.id, c);
+    const lightSec = you.c.km / LIGHT_SPEED_KM_S;
     return `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
-        <dt>Brightness</dt><dd>mag ${c.mag.toFixed(1)}</dd>
-        <dt>Distance</dt><dd>${sig(c.km / 1e6, 3)} million km from ${fromWhom(s, def.id)}</dd>
+        <dt>Brightness</dt><dd>mag ${you.c.mag.toFixed(1)}</dd>
+        <dt>Distance</dt><dd>${sig(you.c.km / 1e6, 3)} million km from ${you.from}</dd>
         <dt>Light travel time</dt><dd>${lightSec.toFixed(1)} seconds</dd></dl>
       <div class="section"><h4>Seeing it</h4><p class="note">At about magnitude 16 it’s far too faint for the eye, or for the closest zoom here: it takes a big telescope and a camera. It’s always roughly opposite the Sun, so from the Earth it’s up at night, highest around midnight.</p></div>
       ${facts}`;
@@ -1101,12 +1134,28 @@ export function createInfo({
     return m.passes.filter((p) => p.visible && p.seen.to.ms > s.ms);
   }
 
-  /** Can you fly to the spacecraft `id` and ride it? (Only while where it is is known.) */
-  function canRide(s, id) {
-    return !s.voyaging && s.riding !== id && !!s.sky.spacecraft?.some((c) => c.id === id);
+  /** Go there on a spacecraft's card: greyed out, saying why, while where it is isn't known. */
+  function rideButton(s, id) {
+    if (s.voyaging || s.riding === id) return "";
+    if (s.sky.spacecraft?.some((c) => c.id === id)) return goButton("Go there", rideTitle(id));
+    return goButton("Go there", unknownWhy(s, id), true);
   }
-  /** Riding it, the card still talks about it as seen from your place on the ground. */
-  const fromWhom = (s, id) => (s.riding === id ? esc(s.loc.name) : "you");
+  /** Why a spacecraft isn't anywhere in the sky at this time (or null, if it is). */
+  function unknownWhy(s, id) {
+    if (s.sky.spacecraft?.some((c) => c.id === id)) return null;
+    const def = SPACECRAFT.find((d) => d.id === id);
+    return cantRideWhy(def, s.craftOrbits?.[id], s.ms, s.loc) ?? "Where it is can’t be worked out at this time.";
+  }
+  /**
+   * A spacecraft for its distance and brightness: from where you really are (up
+   * above, not your spot on the ground), unless you're riding it: then from your
+   * place on the ground, named. Returns { c, from }.
+   */
+  function craftFromYou(s, id, ground) {
+    const c = s.here?.spacecraft?.find((x) => x.id === id);
+    if (c) return { c, from: "you" };
+    return { c: ground, from: s.riding === id ? esc(s.loc.name) : "you" };
+  }
   function rideTitle(id) {
     const def = SPACECRAFT.find((d) => d.id === id);
     return def.far
@@ -1145,10 +1194,11 @@ export function createInfo({
           ? "In the Earth’s shadow: dark"
           : "Slipping in or out of the Earth’s shadow";
     const speed = Math.hypot(c.vel.x, c.vel.y, c.vel.z) * 3600;
+    const you = craftFromYou(s, id, c);
     const now = `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
         <dt>Light</dt><dd>${lit}</dd>
-        ${c.lit > 0 ? `<dt>Brightness</dt><dd>mag ${c.mag.toFixed(1)}</dd>` : ""}
-        <dt>Distance</dt><dd>${sig(c.km, 3)} km from ${fromWhom(s, id)}</dd>
+        ${c.lit > 0 ? `<dt>Brightness</dt><dd>mag ${you.c.mag.toFixed(1)}</dd>` : ""}
+        <dt>Distance</dt><dd>${sig(you.c.km, 3)} km from ${you.from}</dd>
         <dt>Height</dt><dd>${sig(heightKm(c.pos), 3)} km above the Earth</dd>
         <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>`;
     if (onMoon(s)) return `${now}${facts}`;
@@ -1785,11 +1835,11 @@ export function createInfo({
       head: `${backButton(s.backTo)}<div class="info-heading"><h3>${esc(title)}</h3><p class="kind">${kindHtml}</p></div>${s.backTo ? OVERVIEW_BUTTON : ""}`,
       body: linkNotes(body, sel),
       foot: `<div class="info-actions">
-        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : OUT_OF_SIGHT}"` : ""}>Look at it</button>
+        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT}"` : ""}>Look at it</button>
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
         ${sel.type === "earth" && onMoon(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
-        ${sel.type === "spacecraft" && canRide(s, sel.id) ? goButton("Go there", rideTitle(sel.id)) : ""}
+        ${sel.type === "spacecraft" ? rideButton(s, sel.id) : ""}
       </div>`,
     };
   }

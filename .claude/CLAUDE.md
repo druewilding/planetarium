@@ -67,7 +67,10 @@ first.
   your place and frame from the craft every frame, and the ridden craft drops out of `sky.spacecraft` (under 1 km).
   Anything that takes you elsewhere calls `stepOff`.
 - **Up above the Earth or the Moon** (Lift off) the view is held still against the stars. The info panel still talks about the
-  sky from your spot on the ground (`skyFromGround`).
+  sky from your spot on the ground (`skyFromGround`) for what's up and when it rises, but distances, sizes and
+  brightness in its Facts come from where you really are (`here`, via `fromYou` in `info.js`). `computeSky` with
+  `above` corrects the Moon's and planets' brightness for the viewpoint (astronomy-engine's `Illumination` is
+  geocentric).
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
   hand (`png.js`).
 - **Elevation tiles can't tell sea from land;** water comes from OpenFreeMap's map tiles instead.
