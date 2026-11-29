@@ -37,7 +37,10 @@
       aria-label="Sky view. Drag to look around, scroll or pinch to zoom, click an object for details."
     ></canvas>
     <div id="labels" aria-hidden="true"></div>
-    <p id="toast" class="toast" role="status" hidden></p>
+    <div id="toast" class="toast" hidden>
+      <p id="toast-text" role="status"></p>
+      <button id="toast-close" class="icon-btn small toast-close" aria-label="Close" title="Close">×</button>
+    </div>
 
     <div id="loading" class="loading">
       <img class="loading-logo" src="favicon.svg" alt="" width="64" height="64" />
