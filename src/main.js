@@ -85,6 +85,7 @@ import {
   litPartInView,
   placeUnder,
   positionOn,
+  risenPart,
   risenSun,
   surfaceDirection,
   surfaceFrame,
@@ -3154,7 +3155,10 @@ async function main() {
     // (and the sky below the level shows the air's glow, not the dark of see-through ground).
     shared.uSeeThrough.value = layers.ground || isAloft() ? 0 : 1;
 
-    sun.update(sky.sun, tSun, exposure, camera, eclipse, bodyScale(), sunThrough, glasses, isAloft());
+    // (With no air, its glare is only from the part of it that's up: it fades as it sets. As
+    // drawn, so an enlarged Sun keeps its glow while it shows; the ground's lit by the real one.)
+    const sunShows = offEarth() ? risenPart(sky.sun.alt - skylineAlt(sky.sun.az), shownRadius(sky.sun) / D2R) : 1;
+    sun.update(sky.sun, tSun, exposure, camera, eclipse * sunShows, bodyScale(), sunThrough, glasses, isAloft());
     moon.update(sky.moon, sky, tMoon, exposure, camera, bodyScale(), moonThrough, isAloft());
     // On it, or over it (where it's drawn as the globe below you). From Mercury, it's a
     // point of light by the Earth (see farPoints).

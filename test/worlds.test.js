@@ -9,6 +9,7 @@ import {
   moonAxes,
   placeUnder,
   positionOn,
+  risenPart,
   risenSun,
   surfaceDirection,
   surfaceFrame,
@@ -171,5 +172,17 @@ describe("risenSun", () => {
     }
     // (And it meets sin(altitude) where the Sun's wholly up.)
     expect(risenSun(0.7999, 0.8)).toBeCloseTo(sin(0.8), 5);
+  });
+});
+
+describe("risenPart", () => {
+  it("is how much of the disc is above the horizon: all, half, none", () => {
+    expect(risenPart(1, 0.8)).toBe(1);
+    expect(risenPart(0, 0.8)).toBeCloseTo(0.5, 12);
+    expect(risenPart(-0.8, 0.8)).toBe(0);
+    expect(risenPart(-2, 0.8)).toBe(0);
+    // (Up to its middle, then, and a sliver at the top: the same either way.)
+    expect(risenPart(0.4, 0.8) + risenPart(-0.4, 0.8)).toBeCloseTo(1, 12);
+    expect(risenPart(-0.7, 0.8)).toBeLessThan(0.05);
   });
 });

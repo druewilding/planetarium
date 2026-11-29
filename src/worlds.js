@@ -191,3 +191,15 @@ export function risenSun(alt, radius) {
   const height = (2 / 3) * (1 - a * a) ** 1.5; // ∫ 2u√(1 − u²) du, a to 1
   return (radius * D2R * (c * width + height)) / Math.PI;
 }
+
+/**
+ * How much of the Sun's disc is above the horizon (0…1): `alt` its middle's
+ * height, `radius` its angular radius (both degrees). With no air, its glare
+ * comes from that part alone, and goes as its top edge does.
+ */
+export function risenPart(alt, radius) {
+  if (alt >= radius) return 1;
+  if (alt <= -radius) return 0;
+  const a = -alt / radius;
+  return (Math.PI / 2 - a * Math.sqrt(1 - a * a) - Math.asin(a)) / Math.PI;
+}
