@@ -11,6 +11,12 @@ const trip = {
   km: 20000,
   toKm: 5000,
 };
+const unitFrom = (c, p) => {
+  const v = { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z };
+  const r = Math.hypot(v.x, v.y, v.z);
+  return { x: v.x / r, y: v.y / r, z: v.z / r };
+};
+const dotOf = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const km = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) * AU_KM;
 
 describe("glide", () => {
@@ -42,6 +48,45 @@ describe("glide", () => {
         expect(km(p.pos, WORLDS.earth.centre(MS))).toBeGreaterThan(6371);
         expect(km(p.pos, WORLDS.moon.centre(MS))).toBeGreaterThan(1737.4);
       }
+    }
+  });
+
+  it("comes straight in, and turns round the world only close to it, to land on its far side", () => {
+    const earth = WORLDS.earth.centre(MS);
+    // Home to either side of the Earth, whichever faces away.
+    const farSide = { world: "earth", lat: 0, lon: 0 };
+    const trips = [
+      { from: trip.to, to: farSide, km: 5000, toKm: 20000 },
+      { from: trip.to, to: { world: "earth", lat: -20, lon: -170 }, km: 5000, toKm: 20000 },
+    ];
+    for (const t of trips) {
+      const mid = glide(t, 0.5, MS).pos;
+      const line = unitFrom(earth, mid);
+      for (let i = 50; i <= 100; i++) {
+        const p = glide(t, i / 100, MS);
+        const r = km(p.pos, earth);
+        const off = Math.acos(Math.min(1, dotOf(unitFrom(earth, p.pos), line))) * (180 / Math.PI);
+        if (r > 3 * (6371 + 20000) * 1.01) expect(off, `at ${Math.round(r)} km`).toBeLessThan(0.01);
+      }
+      expect(km(glide(t, 1, MS).pos, positionOn("earth", t.to.lat, t.to.lon, MS, 20000))).toBeLessThan(0.01);
+    }
+  });
+
+  it("comes straight in from Mercury too, turning only near the Earth", () => {
+    const home = {
+      from: { world: "mercury", lat: 0, lon: 0 },
+      to: { world: "earth", lat: -60, lon: 100 },
+      km: 5000,
+      toKm: 20000,
+    };
+    const earth = WORLDS.earth.centre(MS);
+    const line = unitFrom(earth, glide(home, 0.5, MS).pos);
+    for (let i = 50; i <= 100; i++) {
+      const p = glide(home, i / 100, MS);
+      const r = km(p.pos, earth);
+      const off = Math.acos(Math.min(1, dotOf(unitFrom(earth, p.pos), line))) * (180 / Math.PI);
+      if (r > 3 * (6371 + 20000) * 1.01) expect(off).toBeLessThan(0.01);
+      expect(r).toBeGreaterThan(6371);
     }
   });
 

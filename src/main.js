@@ -1127,6 +1127,8 @@ async function main() {
     v.t = Math.min(1, v.t + dt / GLIDE_SECONDS);
     const at = glide(v.glide, v.t, clock.ms);
     if (at.world !== world) switchWorld(at.world, v.dest);
+    // Coming in, keep the world ahead as you fly round it.
+    if (at.world === v.to) view.follow(towardsWorld(v.to), dt);
     aloft.dir.copy(at.dir);
     aloft.km = at.km;
     aloft.takeoff = clock.ms;

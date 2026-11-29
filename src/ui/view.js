@@ -54,6 +54,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
   const turn = new Quaternion();
   const AXIS_X = new Vector3(1, 0, 0);
   const AXIS_Y = new Vector3(0, 1, 0);
+  const STILL = new Quaternion();
   const euler = new Euler(0, 0, 0, "YXZ");
   /** The camera's turn to face an altitude and azimuth, upright. */
   const aimFor = (alt, az, roll = 0) =>
@@ -385,6 +386,18 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     if (to && to.left > 0.05) lookTo(to, { duration: to.left });
   }
 
+  /**
+   * While turning freely, keep turning the shortest way towards `dir` (a world
+   * you're flying round, say), unless you're turning the view yourself.
+   */
+  function follow(dir, dt) {
+    if (!free || tween || pointers.size || performance.now() - touchedAt < 2000) return;
+    forward.set(0, 0, -1).applyQuaternion(orient);
+    turn.setFromUnitVectors(forward, dir).slerp(STILL, Math.exp(-dt * 6));
+    orient.premultiply(turn).normalize();
+    apply();
+  }
+
   /** World direction under a screen point. */
   function dirAt(x, y) {
     return unproject((x / canvas.clientWidth) * 2 - 1, -(y / canvas.clientHeight) * 2 + 1);
@@ -399,6 +412,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     zoom,
     dirAt,
     shift,
+    follow,
     setFree,
     /** When you last turned or zoomed the view yourself (performance.now()). */
     touchedAt: () => touchedAt,
