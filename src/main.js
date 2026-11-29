@@ -18,7 +18,16 @@ import {
 } from "./astro.js";
 import { climb, GROUND_KM } from "./climb.js";
 import { Clock } from "./clock.js";
-import { cloudAbove, cloudLight, cloudTopsMap, inClouds, sunShare } from "./clouds.js";
+import {
+  cloudAbove,
+  cloudLight,
+  cloudTopsMap,
+  GLOW_TINT,
+  hotGlow,
+  inClouds,
+  STARLIT_TOPS,
+  sunShare,
+} from "./clouds.js";
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM } from "./constants.js";
 import { airmass, BINOCULARS, buildDeepSky, DARK_SKY, limitingMag, seeing } from "./deepsky.js";
 import { createLightPollution } from "./lightpollution.js";
@@ -518,6 +527,11 @@ async function main() {
   /** Venus's clouds (see clouds.js), on a world wrapped in them, or null. */
   const clouds = () => WORLDS[world].clouds ?? null;
   /** Above the clouds, on a world with them (or anywhere, on one without): 0…1, fading over their top. */
+  // Under Venus's clouds (0 out of them, 1 deep in): the sky's lines and names fade to
+  // a ghost, and the stars' names go, so it feels like the overcast it is (see frame).
+  let cloudVeil = 0;
+  let lastVeil = -1;
+  const SKY_LINES = ["ecliptic", "equator", "eqGrid"];
   const overClouds = (km = isAloft() ? aloft.km : 0) =>
     clouds() ? THREE.MathUtils.smoothstep(km, clouds().top, clouds().top + 2) : 1;
   /** On a planet (Mercury, Venus), out among them: the Earth's one of the lights in the sky. */
@@ -787,6 +801,7 @@ async function main() {
     onChange: (l) => {
       layers = { ...l };
       for (const [key, obj] of Object.entries(overlays.layers)) obj.visible = !!layers[key];
+      lastVeil = -1; // (and their fade under Venus's clouds: see frame)
       milkyWay.visible = !!layers.milkyWay;
       deepSky.mesh.visible = !!layers.deepSky;
     },
@@ -1770,7 +1785,18 @@ async function main() {
       const bright = WORLDS.venus.albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
       const c = WORLDS.venus.centre(clock.ms);
-      aim(venusGlobe, "venus", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
+      aim(
+        venusGlobe,
+        "venus",
+        c,
+        { x: 0, y: 0, z: 0 },
+        {
+          sunE: sky.sun.illuminance,
+          airGlow: 0,
+          local,
+          starlit: STARLIT_TOPS,
+        }
+      );
     }
   }
 
@@ -2843,7 +2869,9 @@ async function main() {
         });
       }
     const zoomBoost = Math.max(0, Math.log2(70 / view.state.fov)) * 1.2;
-    if (layers.starNames) {
+    // (Hidden by Venus's clouds: only the Sun's, the planets' and the Earth's stay, to find them by.)
+    const veiled = cloudVeil > 0.5;
+    if (layers.starNames && !veiled) {
       const limit = Math.min(zoomedLimit(), 2.2 + zoomBoost);
       for (const s of catalog.named) {
         if (s.mag > limit) break;
@@ -2853,7 +2881,7 @@ async function main() {
         items.push({ key: `s${s.hip}`, text: s.proper, dir: d, cls: "star", priority: 50 - s.mag, pick });
       }
     }
-    if (layers.deepSky && layers.deepSkyNames) {
+    if (layers.deepSky && layers.deepSkyNames && !veiled) {
       const perRad = pxPerRad();
       for (const { o, dir, q } of deepSkyShown()) {
         // Ones known only by a number ("M36") only once zoomed in, unless they stand out.
@@ -2871,7 +2899,7 @@ async function main() {
         });
       }
     }
-    if (layers.constellationNames) {
+    if (layers.constellationNames && !veiled) {
       for (const c of catalog.constellationLabels) {
         const d = refract(eqVector(c.ra, c.dec, tmp).applyMatrix4(sky.eqjToWorld).normalize()).clone();
         if (hidden(d)) continue;
@@ -3260,7 +3288,8 @@ async function main() {
       ? {
           ...ATMOSPHERES.venus,
           observerHeight: Math.min(Math.max(km - deck.top, 0.01), ATMOSPHERES.venus.height),
-          nightGlow: glow(skyFade).map((g) => g * direct),
+          // (Down low, the hot air's own faint glow, at night: see hotGlow.)
+          nightGlow: glow(skyFade).map((g, i) => g * direct + 0.7 * GLOW_TINT[i] * hotGlow(km)),
           overcast: venus.tint.map(
             (c) => (c * venus.share * sunShare(sunUpBelow()) * sky.sun.illuminance * sky.sun.visibleFraction) / Math.PI
           ),
@@ -3415,9 +3444,13 @@ async function main() {
     shared.uScotopic.value = 0.6 * (1 - smooth(0.005, 1, average + earthLight));
     // Labels and figures recede in daylight, like a printed overlay on a bright sky.
     const night = 1 - smooth(0.3, 300, average);
-    if (Math.abs(night - lastNight) > 0.01) {
+    cloudVeil = venus ? venus.fog : 0;
+    if (Math.abs(night - lastNight) > 0.01 || Math.abs(cloudVeil - lastVeil) > 0.01) {
       lastNight = night;
-      overlays.layers.constellations.material.uniforms.uOpacity.value = 0.14 + 0.24 * night;
+      lastVeil = cloudVeil;
+      const ghost = 1 - 0.8 * cloudVeil;
+      overlays.layers.constellations.material.uniforms.uOpacity.value = (0.14 + 0.24 * night) * ghost;
+      for (const key of SKY_LINES) setFade(overlays.layers[key], layers[key] ? ghost : 0);
     }
     globalLimit = limitingMag(zenith);
     // Stars, planets and moons alike (see the points' shader).
@@ -3447,6 +3480,7 @@ async function main() {
       // (Under Venus's clouds, lit by orange light, and lost in the haze a few km off.)
       tint: venus ? venus.tint : [1, 1, 1],
       hazeKm: venus ? 4 : 0,
+      emit: world === "venus" ? GLOW_TINT.map((c) => c * hotGlow(0)) : [0, 0, 0],
     });
     // Up above, nothing is hidden by the land: the Earth itself hides what's behind it
     // (and the sky below the level shows the air's glow, not the dark of see-through ground).

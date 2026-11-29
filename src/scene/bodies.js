@@ -350,6 +350,7 @@ export function createGround(shared, glsl) {
     uRock: { value: new THREE.Vector3(0.12, 0.115, 0.11) },
     uTint: { value: new THREE.Vector3(1, 1, 1) }, // the colour of the light on it
     uHazeKm: { value: 0 }, // in thick air: how far you can see before the haze is e times thicker (0: as at home)
+    uEmit: { value: new THREE.Vector3() }, // light of its own (cd/m²): Venus's hot ground, at night
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -380,6 +381,7 @@ export function createGround(shared, glsl) {
       uniform vec3 uRock;
       uniform vec3 uTint;
       uniform float uHazeKm;
+      uniform vec3 uEmit;
       varying vec3 vDir;
 
       // The Moon's dusty ground: speckled at every scale, laid flat around you, so it
@@ -488,7 +490,7 @@ export function createGround(shared, glsl) {
         // (The Moon's: grey, as the astronauts saw it, darker than it looks from the
         // Earth, where it's seen against the black.)
         vec3 albedo = mix(vec3(0.11, 0.12, 0.09), uRock * regolith(d), uRocky);
-        vec3 ground = albedo * uGroundL * uTint;
+        vec3 ground = albedo * uGroundL * uTint + uEmit;
         // The water map is for eye height on the ground. Risen up, the water below
         // has sunk with the land: look it up where it was seen from the ground.
         // (The map is only so detailed: rising, its shores soften, and a few hundred
@@ -522,20 +524,21 @@ export function createGround(shared, glsl) {
    */
   /**
    * `fall`, `floor`, `rise`: rising off the ground; `rock`: off the Earth, the colour of
-   * the bare ground (RGB albedo); `tint`, `hazeKm`: see the uniforms above.
+   * the bare ground (RGB albedo); `tint`, `hazeKm`, `emit`: see the uniforms above.
    */
   function update(
     illuminance,
     terrain,
     sun,
     moon,
-    { fall = 0, floor = 0, rise = 1, airless = false, rock = null, tint = [1, 1, 1], hazeKm = 0 } = {}
+    { fall = 0, floor = 0, rise = 1, airless = false, rock = null, tint = [1, 1, 1], hazeKm = 0, emit = [0, 0, 0] } = {}
   ) {
     uniforms.uAirless.value = airless ? 1 : 0;
     uniforms.uRocky.value = rock ? 1 : 0;
     if (rock) uniforms.uRock.value.fromArray(rock);
     uniforms.uTint.value.fromArray(tint);
     uniforms.uHazeKm.value = hazeKm;
+    uniforms.uEmit.value.fromArray(emit);
     uniforms.uGroundL.value = illuminance / Math.PI;
     uniforms.uFall.value = fall;
     uniforms.uFloor.value = floor;

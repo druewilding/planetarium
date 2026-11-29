@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SUN_ILLUMINANCE } from "../src/astro.js";
-import { cloudAbove, cloudLight, CLOUDS, cloudTopsMap, inClouds, sunShare } from "../src/clouds.js";
+import { cloudAbove, cloudLight, CLOUDS, cloudTopsMap, GLOW_TINT, hotGlow, inClouds, sunShare } from "../src/clouds.js";
 
 const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -54,6 +54,14 @@ describe("Venus's clouds", () => {
     expect(sunShare(-5)).toBeGreaterThan(0);
     expect(sunShare(-5)).toBeLessThan(0.01);
     expect(sunShare(-13)).toBe(0);
+  });
+
+  it("leave the ground glowing faintly at night, only low down, where it's hottest", () => {
+    expect(hotGlow(0)).toBeGreaterThan(0.005);
+    expect(hotGlow(0)).toBeLessThan(0.05);
+    expect(hotGlow(5)).toBeLessThan(hotGlow(0) / 3);
+    expect(hotGlow(15)).toBeLessThan(hotGlow(0) / 100);
+    expect(GLOW_TINT[2]).toBeLessThan(GLOW_TINT[0]); // (deep red)
   });
 
   it("say whether you're above, in or below them", () => {

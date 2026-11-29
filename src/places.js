@@ -71,7 +71,7 @@ export const PLACES = {
     ],
   },
   // (Its map is Magellan's radar, which sees through the clouds: bright where the ground's
-  // rough, coloured orange as the light is down there. No eye could see it like this.)
+  // rough, tinted like the light down there. No eye could see it like this.)
   venus: {
     sites: VENUS_SITES,
     siteAt: venusSiteAt,
@@ -79,7 +79,7 @@ export const PLACES = {
     map: "textures/venus.jpg",
     search: "Search Venus: Maxwell Montes, Venera 13…",
     mapName: "Radar map of Venus",
-    hint: "Click a dot to stand at that place (landings, mountains, volcanoes, highlands, craters), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Magellan’s radar map, which sees through the clouds: bright where the ground is rough, and coloured orange like the light down there. The shading shows where it is night right now: a night on Venus lasts two months.",
+    hint: "Click a dot to stand at that place (landings, mountains, volcanoes, highlands, craters), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Magellan’s radar map, which sees through the clouds: bright where the ground is rough, and tinted like the dim orange light down there. The shading shows where it is night right now: a night on Venus lasts two months.",
     describe: (s) => (s.kind === "landing" ? `Landing · ${s.year}` : KINDS[s.kind]),
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon, above the clouds", at: (ms) => sunOverhead("venus", ms) },

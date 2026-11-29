@@ -197,9 +197,11 @@ sky with no connection (the hills and place names need one the first time you vi
   **Land** goes right down to the ground. Under the clouds there's no Sun and no stars: the light is a dull
   overcast, brightest overhead, turning orange and dimming on the way down, until at the ground it's like a dark,
   overcast day at home (Venera measured a few per cent of the sunlight above the clouds), over dark basalt that
-  fades into an orange haze a few kilometres off. Night is black, after days of dusk. Everything in the sky still
-  has its label, and the info panel says what the clouds hide; turn off **Atmosphere** to see the sky as if they
-  weren't there. A day lasts 117 Earth days, and the Sun rises in the west: Venus turns backwards, more slowly
+  fades into an orange haze a few kilometres off. Night comes after days of dusk, lit only by the ground itself:
+  at 465 °C it's just hot enough to glow a dull grey to a dark-adapted eye, and the hot murk round you with it.
+  Under the clouds the sky's lines fade to a ghost and the stars' names go, though the Sun, the Earth and the
+  planets keep theirs, and the info panel says what the clouds hide; turn off **Atmosphere** to see the sky as if
+  they weren't there. From above on the night side, the clouds' top is a dim grey floor, lit by starlight. A day lasts 117 Earth days, and the Sun rises in the west: Venus turns backwards, more slowly
   than it goes round the Sun. The location button opens Magellan's radar map, which sees through the clouds,
   with its places: where the Venera landers came down (and Vega 2), Maxwell Montes, Maat Mons and other
   volcanoes, the highland continents of Ishtar and Aphrodite, the crater Mead, Baltis Vallis and the poles. The
@@ -407,8 +409,8 @@ planetarium/
 - Places on Mercury: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/); where
   MESSENGER came down, from NASA. Its orientation (0° set by Hun Kal, at 20° W) is the IAU model, via astronomy-engine.
   The Earth's brightness from there: Mallama and others (2017)
-- Venus map: Magellan's colourised radar mosaic (NASA/JPL, public domain), from the
-  [USGS planetary map server](https://planetarymaps.usgs.gov/) (`tools/fetch-venus-map.sh`)
+- Venus map: Magellan's colourised radar mosaic (NASA/JPL, public domain), toned down to about two fifths of its
+  colour, from the [USGS planetary map server](https://planetarymaps.usgs.gov/) (`tools/fetch-venus-map.sh`)
 - Places on Venus: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/); where the
   Venera and Vega landers came down, from NASA's records. Its orientation (0° through the crater Ariadne) is the IAU
   model, via astronomy-engine. Its clouds and the light below them: the Venera 9–14 light measurements and the Venus

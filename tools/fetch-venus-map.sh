@@ -20,5 +20,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 WMS="https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/venus/venus_simp_cyl.map&SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&STYLES=&SRS=EPSG:4326&BBOX=-180,-90,180,90&WIDTH=2048&HEIGHT=1024&FORMAT=image/png"
 curl -sf -o "$tmp/colour.png" "$WMS&LAYERS=MAGELLAN_color"
-magick "$tmp/colour.png" -alpha off -quality 85 "$out/venus.jpg"
+# (Toned down to about two fifths of its colour, as Mercury's map is toned down: at full
+# strength it looks like lava, not rock in a dim orange light.)
+magick "$tmp/colour.png" -alpha off -modulate 100,40,100 -quality 85 "$out/venus.jpg"
 echo "Wrote $out/venus.jpg ($(wc -c < "$out/venus.jpg") bytes)"

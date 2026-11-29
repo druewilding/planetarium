@@ -40,11 +40,12 @@ const TINT_GROUND = [1, 0.62, 0.3];
 const clamp01 = (x) => MathUtils.clamp(x, 0, 1);
 const smooth = (x) => x * x * (3 - 2 * x);
 const LUMA = [0.2126, 0.7152, 0.0722];
-const mixed = (a, b, k) => {
-  const c = a.map((v, i) => v + (b[i] - v) * k);
+/** A colour as bright as white: the colour only. */
+const asWhite = (c) => {
   const y = c[0] * LUMA[0] + c[1] * LUMA[1] + c[2] * LUMA[2];
-  return c.map((v) => v / y); // (the colour only: as bright as white)
+  return c.map((v) => v / y);
 };
+const mixed = (a, b, k) => asWhite(a.map((v, i) => v + (b[i] - v) * k));
 
 /**
  * How much there is above you to dim the Sun and the stars, `km` above the ground:
@@ -133,3 +134,34 @@ export function cloudTopsMap(width = 256, height = 128) {
   }
   return { data, width, height, mean: sum / (width * height) };
 }
+
+// At night the ground glows. At 465 °C it's just hot enough for a dark-adapted eye to
+// see it in the dark, as a dull, ghostly grey (the "grey glow" before things glow red),
+// and the thick air near the ground, as hot, glows with it, so the whole murk is faintly
+// lit, a little more towards the ground. The glow falls off fast with the temperature:
+// gone by 15 km up, where the air's 350 °C. Its true brightness is about a thousandth
+// of a cd/m², near the night sky's own; here it's ten times that, as the city lights on
+// the Earth are drawn brighter, since a screen can't take the eye as far into the dark
+// as weeks of night would.
+const GLOW_SEEN = 0.012; // cd/m², at the ground
+const GROUND_K = 738; // the ground's temperature (kelvin)…
+const LAPSE = 7.7; // …and how much cooler the air is each km up
+// Visible light from something this hot is almost all deep red, at about 650 nm:
+// it goes as e^(−hc/λkT), and hc/λk there is 22,130 K.
+const HC_LK = 22130;
+/** The colour of the glow (as bright as white): deep red, though so faint the eye sees it grey. */
+export const GLOW_TINT = asWhite([1, 0.35, 0.15]);
+
+/** How bright the hot glow is (cd/m², as seen: see GLOW_SEEN), `km` above the ground. */
+export function hotGlow(km) {
+  const t = Math.max(200, GROUND_K - LAPSE * Math.max(0, km));
+  return GLOW_SEEN * Math.exp(HC_LK / GROUND_K - HC_LK / t);
+}
+
+/**
+ * How bright the clouds' top looks on the night side, lit only by the stars and the
+ * faint glow of the sky (cd/m², as seen). Truly, about as bright as the night sky
+ * itself; here, like the hot glow, a little brighter, so a dark-adapted eye's dim grey
+ * floor shows on a screen rather than plain black.
+ */
+export const STARLIT_TOPS = 0.008;
