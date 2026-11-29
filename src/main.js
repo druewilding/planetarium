@@ -2124,12 +2124,16 @@ async function main() {
     if (fov) view.lookTo({ fov });
   }
 
+  /**
+   * Choose what the info panel's about. With `look`, turn to it too, as it is
+   * (zooming in on it is up to its Look at it).
+   */
   function select(sel, { look = false, back = false } = {}) {
     if (!back) trail.move(selection, sel);
     selection = sel;
     overlays.selectConstellation(sel?.type === "constellation" ? sel.constellation.id : null);
     if (sel) showInfo(true);
-    if (look) lookAtSelection();
+    if (look) lookAtSelection({ zoom: false });
     info.update(true);
   }
 
@@ -2137,14 +2141,19 @@ async function main() {
   const STAR_FOV = 3; // and on a star
   const FAINT_MAG = 13; // fainter than this, it only shows zoomed in all the way (see telescopeGain)
   const EARTH_FOV = 8; // degrees: the Earth from the Moon, about 2° across, with some sky round it
-  function lookAtSelection() {
+  /**
+   * Turn to the selection, zoomed in as suits it (or, without `zoom`, just turn to
+   * it, as zoomed in or out as you are).
+   */
+  function lookAtSelection({ zoom = true } = {}) {
     // The world below you, up above it.
     if (isAloft() && isWorldBelow(selection)) return faceEarth();
+    const here = view.state.fov;
     if (selection?.type === "earth" && onMoon() && !behindLand(sky.earth.dir, 0))
-      return view.lookAt(sky.earth.dir, Math.min(view.state.fov, isAloft() ? 40 : EARTH_FOV));
+      return view.lookAt(sky.earth.dir, zoom ? Math.min(here, isAloft() ? 40 : EARTH_FOV) : here);
     let d = selectionDir();
     if (!d) return;
-    let fov = view.state.fov;
+    let fov = here;
     if (selection.type === "moon" || selection.type === "sun") fov = Math.min(fov, 20);
     // From Mercury, the Earth and the Moon are points, as the planets are: look as through a
     // telescope, between the two, with both of them in view.
@@ -2174,10 +2183,11 @@ async function main() {
     if (selection.type === "spacecraft") fov = Math.min(Math.max(fov, 20), 40);
     // A cluster, nebula or galaxy: zoomed in to show all of it, with some sky round it.
     if (selection.type === "dso") fov = Math.min(60, Math.max(0.5, (selection.dso.major / 60) * 2.5));
+    if (!zoom) fov = here;
     const { az } = altAz(d);
     // Behind the ground or the hills: face its direction, just above the skyline.
     if (selection.type !== "feature" && behindLand(d, 0))
-      view.lookTo({ alt: Math.max(12, skylineAlt(az) + 8), az, fov: Math.max(fov, 60) });
+      view.lookTo({ alt: Math.max(12, skylineAlt(az) + 8), az, fov: zoom ? Math.max(fov, 60) : fov });
     else view.lookAt(d, fov);
   }
 
@@ -2238,7 +2248,8 @@ async function main() {
     }
     // Aim using the sky as it will be there and then, not as it is now.
     sky = computeSky(ms, dest);
-    select(body === "moon" ? selectMoon() : selectSun(), { look: true });
+    select(body === "moon" ? selectMoon() : selectSun());
+    lookAtSelection();
   }
 
   const selectSun = () => ({ type: "sun", name: "Sun" });
