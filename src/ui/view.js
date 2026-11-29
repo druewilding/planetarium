@@ -45,6 +45,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
   const forward = new Vector3();
   let following = false; // camera currently aimed by the sensor
   let touchedAt = -Infinity; // when you last turned or zoomed the view yourself
+  let turnedAt = -Infinity; // when you last turned it (dragged it, or with the arrow keys): not zoomed
   let grabbing = false; // a drag handed over to `grab`
   const sensorOn = () => sensor?.active;
 
@@ -139,6 +140,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
       return;
     }
     dragDist += Math.abs(dx) + Math.abs(dy);
+    if (dragDist >= 6) turnedAt = performance.now(); // (a drag, not a tap)
     const k = degPerPixel();
     if (grabbing) {
       const now = performance.now();
@@ -232,6 +234,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
       e.preventDefault();
       tween = null;
       touchedAt = performance.now();
+      if (e.key.startsWith("Arrow")) turnedAt = touchedAt;
       keys[e.key]();
     }
   });
@@ -415,6 +418,28 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     apply();
   }
 
+  /**
+   * Turn the view with something that's moved from world direction `from` to `to`, any
+   * turn under way too, as a telescope's motor drive keeps a star in the eyepiece:
+   * upright on the ground (by its change in height and bearing), freely in space.
+   */
+  function carry(from, to) {
+    if (sensorOn()) return;
+    if (!free) {
+      const altOf = (d) => MathUtils.radToDeg(Math.asin(MathUtils.clamp(d.y, -1, 1)));
+      const azOf = (d) => MathUtils.radToDeg(Math.atan2(d.x, -d.z));
+      shift(altOf(to) - altOf(from), ((azOf(to) - azOf(from) + 540) % 360) - 180);
+      return;
+    }
+    turn.setFromUnitVectors(from, to);
+    orient.premultiply(turn).normalize();
+    if (tween?.free) {
+      tween.from.premultiply(turn).normalize();
+      tween.aim.premultiply(turn).normalize();
+    }
+    apply();
+  }
+
   /** World direction under a screen point. */
   function dirAt(x, y) {
     return unproject((x / canvas.clientWidth) * 2 - 1, -(y / canvas.clientHeight) * 2 + 1);
@@ -429,9 +454,12 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     zoom,
     dirAt,
     shift,
+    carry,
     follow,
     setFree,
     /** When you last turned or zoomed the view yourself (performance.now()). */
     touchedAt: () => touchedAt,
+    /** When you last turned the view yourself (performance.now()), dragging it or with the arrow keys. */
+    turnedAt: () => turnedAt,
   };
 }

@@ -2328,7 +2328,42 @@ async function main() {
       view.lookTo({ alt: Math.max(12, skylineAlt(az) + 8), az, fov: zoom ? Math.max(fov, 60) : fov });
     else if (hiddenBy() === "clouds")
       view.lookAt(d, Math.max(fov, 60)); // (in the murk: as wide as the land's)
-    else view.lookAt(d, fov);
+    else {
+      view.lookAt(d, fov);
+      startDrive(); // (and keep it there as it moves)
+    }
+  }
+
+  // ---- The motor drive ----
+  // Once you've turned to what you've chosen (or looked at it), the view turns with it
+  // as it moves across the sky, as a telescope's motor drive keeps a star in the
+  // eyepiece: at real time it's slow, but sped up, or zoomed right in, it would be gone
+  // in moments. Zooming keeps it going; it stops when you turn the view yourself, choose
+  // something else, set off somewhere or land, or it goes out of sight.
+  let drive = null; // { sel, since (performance.now()), last (its direction last frame) }
+  function startDrive() {
+    const d = selection && selection.type !== "feature" ? selectionDir() : null;
+    drive = d ? { sel: selection, since: performance.now(), last: d.clone() } : null;
+  }
+  function updateDrive() {
+    if (!drive) return;
+    const d = selection === drive.sel ? selectionDir() : null;
+    const stop =
+      !d ||
+      view.turnedAt() > drive.since ||
+      sensor.active ||
+      aloft.voyage ||
+      aloft.tween?.landing ||
+      aloft.move ||
+      behindLand(d, 0) ||
+      hiddenBy();
+    if (stop) {
+      drive = null;
+      return;
+    }
+    // (With the eclipse glasses on, the view's already following the Sun: see followSun.)
+    if (!glasses) view.carry(drive.last, d);
+    drive.last.copy(d);
   }
 
   /** Jump to an eclipse's peak (moving to `place` first, if given) and look at the Sun or Moon. */
@@ -3298,6 +3333,7 @@ async function main() {
       lookAtSelection();
     }
     followSun();
+    updateDrive();
     // Rising, you look out through less and less air: from about 100 km up, none.
     const km = isAloft() ? aloft.km : 0;
     const air = Math.exp(-km / 8);

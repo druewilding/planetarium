@@ -234,7 +234,12 @@ sky with no connection (the hills and place names need one the first time you vi
   the 13 the Sun passes through, the dates it really does: not the horoscope's, which the sky has drifted from by
   almost a month (and which leave out Ophiuchus).
   Choosing something from the search, the night's list or a link in a card turns you to face it, zoomed in or out
-  as you were; **Look at it** on its card then zooms in to suit it.
+  as you were; **Look at it** on its card then zooms in to suit it. From then on the view turns with it as it moves,
+  like a telescope's motor drive, so it stays in view with time sped up or zoomed right in (the Earth and Moon
+  from Venus, say, or the ISS crossing the sky). Zooming keeps it going; turning the view yourself, choosing
+  something else, or it going out of sight lets it go. If something's hidden (behind the hills, the world below
+  you, or Venus's clouds), you face its way with the hills, the world's edge or the clouds in view, and **Look at
+  it** is greyed out, its tooltip saying why.
   The back arrow at the top of a card retraces your steps: go from Saturn to Tethys, and from there to Dione, and it
   takes you back to Tethys, then Saturn, turning to each one, then to the overview (its tooltip says where it goes).
   Back at the overview it zooms back out, still looking the same way: to the usual view on the ground, or as far as
