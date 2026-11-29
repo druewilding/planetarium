@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  dateSpanParts,
   dayOfYear,
   formatDateSpan,
   formatDateTimeFrom,
@@ -117,5 +118,11 @@ describe("formatDateSpan", () => {
   });
   test("puts both years when it spans New Year", () => {
     expect(formatDateSpan(Date.parse("2026-12-28T12:00Z"), b, oslo, now)).toMatch(/2026.*2027/);
+  });
+  test("splits into its two ends, for a button each", () => {
+    const [from, to] = dateSpanParts(a, b, oslo, now);
+    expect(from).not.toMatch(/2027/);
+    expect(to).toMatch(/2027/);
+    expect(`${from} – ${to}`).toBe(formatDateSpan(a, b, oslo, now));
   });
 });

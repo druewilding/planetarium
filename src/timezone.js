@@ -103,9 +103,14 @@ export function formatDateTime(ms, loc) {
  * another year from `now`'s (once at the end, if they share it).
  */
 export function formatDateSpan(from, to, loc, now) {
+  return dateSpanParts(from, to, loc, now).join(" – ");
+}
+
+/** The two ends of formatDateSpan, each with its year where it would have it there: [from, to]. */
+export function dateSpanParts(from, to, loc, now) {
   const year = (t) => shifted(t, loc).getUTCFullYear();
-  if (year(from) !== year(to)) return `${formatYearDate(from, loc)} – ${formatYearDate(to, loc)}`;
-  return `${formatShortDate(from, loc)} – ${(year(to) === year(now) ? formatShortDate : formatYearDate)(to, loc)}`;
+  if (year(from) !== year(to)) return [formatYearDate(from, loc), formatYearDate(to, loc)];
+  return [formatShortDate(from, loc), (year(to) === year(now) ? formatShortDate : formatYearDate)(to, loc)];
 }
 
 /** A date and time, with the year when it isn't the same as `now`'s (days or months away, on the Moon or Mercury). */

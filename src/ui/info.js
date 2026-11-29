@@ -41,7 +41,7 @@ import { heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT, theName } from "../sp
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
-  formatDateSpan,
+  dateSpanParts,
   formatDateTime,
   formatDateTimeFrom,
   formatDuration,
@@ -322,6 +322,15 @@ export function createInfo({
    */
   const at = (d, loc, what) =>
     d ? whenButton(what.type, what.id, (d.date ?? d.time.date).getTime(), loc, what.name) : "—";
+  /**
+   * From one date to another, each a button to go to it, looking at `what`: [from, to]
+   * (see dateSpanParts).
+   */
+  const spanButtons = (what, from, to, loc, now) =>
+    dateSpanParts(from, to, loc, now).map((text, i) => {
+      const t = i ? to : from;
+      return whenButton(what.type, what.id, t, loc, what.name, text, `Go to ${formatDateTimeFrom(t, loc, now)}`);
+    });
   const SUN = { type: "sun", name: "the Sun" };
   const MOON = { type: "moon", name: "the Moon" };
   const EARTH = { type: "earth", name: "the Earth" };
@@ -375,18 +384,10 @@ export function createInfo({
       v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTimeFrom(v, loc, ms));
     let highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
     // (On Mercury, the Sun can stop for a couple of weeks: from when it gets to the patch of
-    // sky it loops over to when it leaves it, going to the middle. In order with the highest.)
+    // sky it loops over to when it leaves it, each a button. In order with the highest.)
     const still = rs.still;
     if (still) {
-      const span = whenButton(
-        what.type,
-        what.id,
-        still.ms,
-        loc,
-        what.name,
-        formatDateSpan(still.from, still.to, loc, ms),
-        `Go to the middle of it, ${formatDateTimeFrom(still.ms, loc, ms)},`
-      );
+      const span = spanButtons(what, still.from, still.to, loc, ms).join(" – ");
       const where = still.alt > 89 ? "overhead" : `${Math.round(still.alt)}° up, ${compassPoint(still.az)}`;
       const row = `<dt>Stands still</dt><dd>${span} · ${where}</dd>`;
       highest = still.ms < rs.highest.ms ? row + highest : highest + row;
@@ -747,16 +748,16 @@ export function createInfo({
     const still = rs.still;
     if (!still) return "";
     const days = Math.round((still.to - still.from) / DAY);
-    const date = (t) => formatShortDate(t, s.loc);
+    const [from, to] = spanButtons(SUN, still.from, still.to, s.loc, s.ms);
     const why =
       "That’s when Mercury’s nearest the Sun, going round it so fast that for a while it outruns its own turning";
     // At noon (near 0° and 180° longitude), at the top of the sky; anywhere else, partway up.
     if (rs.highest.ms >= still.from && rs.highest.ms <= still.to) {
       const where = still.alt > 89 ? "straight overhead" : "at its highest";
-      return `<p class="note">Around noon here, the Sun stays ${where} for ${days} days: from ${date(still.from)} to ${date(still.to)} it stops, goes back a little and crosses again, and then moves on. ${why}.</p>`;
+      return `<p class="note">Around noon here, the Sun stays ${where} for ${days} days: from ${from} to ${to} it stops, goes back a little and crosses again, and then moves on. ${why}.</p>`;
     }
     const later = still.ms > rs.highest.ms;
-    return `<p class="note">For ${days} days, from ${date(still.from)} to ${date(still.to)}, the Sun hardly moves, ${Math.round(still.alt)}° up in the ${WAYS[Math.round(still.az / 45) % 8]}: it stops, goes back a little and then carries on. ${why}, and it’s why the ${later ? "afternoon" : "morning"} here lasts longer than the ${later ? "morning" : "afternoon"}.</p>`;
+    return `<p class="note">For ${days} days, from ${from} to ${to}, the Sun hardly moves, ${Math.round(still.alt)}° up in the ${WAYS[Math.round(still.az / 45) % 8]}: it stops, goes back a little and then carries on. ${why}, and it’s why the ${later ? "afternoon" : "morning"} here lasts longer than the ${later ? "morning" : "afternoon"}.</p>`;
   }
 
   function sunOnPlanet(s, full) {
@@ -1151,11 +1152,11 @@ export function createInfo({
   function moonEventRow(key, label, e, s) {
     if (!e) return `<dt>${label}</dt><dd>Not in the next 20 days</dd>`;
     const { loc, ms } = s;
-    const span = `${formatTime(e.start, loc)} – ${formatTime(e.end, loc)}`;
-    if (e.start <= ms) return `<dt>${label}</dt><dd>Now, until ${formatTime(e.end, loc)}</dd>`;
-    // Jump to the middle of it.
-    const mid = Math.round((e.start + e.end) / 2);
-    return `<dt>${label}</dt><dd><button class="jump" data-when="${mid}" title="Go there and look">${formatShortDate(e.start, loc)}, ${span}</button></dd>`;
+    // (Each end goes there, looking as you are.)
+    const go = (t) =>
+      `<button class="jump" data-when="${t}" title="Go to ${formatTime(t, loc)} and look">${formatTime(t, loc)}</button>`;
+    if (e.start <= ms) return `<dt>${label}</dt><dd>Now, until ${go(e.end)}</dd>`;
+    return `<dt>${label}</dt><dd>${formatShortDate(e.start, loc)}, ${go(e.start)} – ${go(e.end)}</dd>`;
   }
 
   /** Where a moon is, as you see it: "1.0′ east of Jupiter", "Hidden behind Jupiter", … */
