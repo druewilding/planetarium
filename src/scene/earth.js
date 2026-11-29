@@ -9,13 +9,15 @@
 
 import * as THREE from "three";
 
-import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
+import { hasAir, WORLDS } from "../worlds.js";
 import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
 // The Moon's is nearer: up above it, it's in front of the Earth.
-const SHELL = { earth: 920, moon: 910, mercury: 910 };
+// (Any other world's is the Moon's: only the Earth's is ever drawn with another beyond it.)
+const shellOrder = (world) => (world === "earth" ? 920 : 910);
 // The Moon's lit surface, as in bodies.js: the full Moon's average luminance, in full sunlight.
 const FULL_MOON_LUMINANCE = 2500;
 const SUNLIGHT = 127000; // lux at 1 AU
@@ -29,11 +31,14 @@ const EARTHSHINE_SEEN = 400;
  * setMap).
  */
 export function createEarth(shared, glsl, { world = "earth", map = null, mapMean = 1 } = {}) {
-  const airless = world !== "earth";
-  const radiusKm = { earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM, mercury: MERCURY_RADIUS_KM }[world];
+  const airless = !hasAir(world);
+  // (Only the Earth's air is drawn here, with its own maps: another world with air
+  // needs a look of its own.)
+  if (!airless && world !== "earth") throw new Error(`No globe for ${world} yet`);
+  const { radiusKm, companion } = WORLDS[world];
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon.
   // (Nothing from Mercury: it has no moon.)
-  const otherKm = { earth: MOON_RADIUS_KM, moon: EARTH_RADIUS_KM, mercury: 0 }[world];
+  const otherKm = companion ? WORLDS[companion.toLowerCase()].radiusKm : 0;
   const uniforms = {
     ...shared,
     uDay: { value: null },
@@ -334,7 +339,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     depthWrite: true,
   });
   material.extensions = { derivatives: true };
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(SHELL[world], 96, 48), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(shellOrder(world), 96, 48), material);
   mesh.renderOrder = -5; // after the sky, before everything it hides
   mesh.frustumCulled = false;
   mesh.visible = false;

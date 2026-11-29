@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { A, altAz, horizonFrame } from "../src/astro.js";
 import {
   alongGreatCircle,
+  hasAir,
   isPlanetWorld,
   isWorld,
   latLonOf,
@@ -250,5 +251,37 @@ describe("risenPart", () => {
     // (Up to its middle, then, and a sliver at the top: the same either way.)
     expect(risenPart(0.4, 0.8) + risenPart(-0.4, 0.8)).toBeCloseTo(1, 12);
     expect(risenPart(-0.7, 0.8)).toBeLessThan(0.05);
+  });
+});
+
+describe("each world's settings", () => {
+  it("knows which have air: only the Earth, so far", () => {
+    expect(hasAir("earth")).toBe(true);
+    expect(hasAir("moon")).toBe(false);
+    expect(hasAir("mercury")).toBe(false);
+    expect(hasAir("constructor")).toBe(false);
+  });
+
+  it("gives every world how bright it is from above and how high you go over it", () => {
+    for (const w of Object.values(WORLDS)) {
+      expect(w.albedo).toBeGreaterThan(0);
+      expect(w.albedo).toBeLessThan(1);
+      const { rise, highest, glideEnd, leave } = w.heights;
+      expect(leave).toBeLessThan(rise);
+      expect(rise).toBeLessThan(highest);
+      expect(glideEnd).toBeLessThan(highest);
+    }
+  });
+
+  it("keeps you well within each world's own pull, at the highest", () => {
+    // (Over the Moon, the Earth's pull wins beyond about 60,000 km.)
+    expect(WORLDS.moon.heights.highest).toBeLessThan(60000);
+    expect(WORLDS.earth.heights.highest).toBeLessThan(384400);
+  });
+
+  it("gives a day's length off the Earth, for the Sun's path through one", () => {
+    expect(WORLDS.earth.day).toBeUndefined();
+    expect(WORLDS.moon.day.days).toBeCloseTo(29.53, 2);
+    expect(WORLDS.mercury.day.days).toBeCloseTo(175.94, 2);
   });
 });

@@ -11,7 +11,7 @@ export const MERCURY_YEAR_DAYS = 87.969;
 /** How long it takes to turn once against the stars. */
 export const MERCURY_SPIN_DAYS = 58.646;
 /** Sunrise to sunrise: three turns take two years, and see one day. */
-export const MERCURY_DAY_DAYS = 175.94;
+export { MERCURY_DAY_DAYS } from "./constants.js";
 /** Nearest the Sun, and furthest from it (million km). */
 export const MERCURY_PERIHELION_MKM = 46.0;
 export const MERCURY_APHELION_MKM = 69.8;
