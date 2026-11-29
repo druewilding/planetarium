@@ -262,8 +262,11 @@ export function createMoon(shared, glsl, texture, textureMean) {
   glow.renderOrder = 6;
   glow.frustumCulled = false;
 
-  /** `throughEarth`: seen through see-through ground, with no glow around it. */
-  function update(moon, sky, transmit, exposure, camera, scale = 1, throughEarth = false, aloft = false) {
+  /**
+   * `throughEarth`: seen through see-through ground, with no glow around it. `air`: how much
+   * of the Earth's air is still around you (0 above it, or off the Earth).
+   */
+  function update(moon, sky, transmit, exposure, camera, scale = 1, throughEarth = false, aloft = false, air = 1) {
     const r = Math.tan(moon.angularRadius * scale) * MOON_DISTANCE;
     moonOrientation(moon.axis, sky.eqjToWorld, basis);
     mesh.matrix
@@ -288,9 +291,10 @@ export function createMoon(shared, glsl, texture, textureMean) {
     mesh.visible = throughEarth || aloft || moon.alt > -3;
 
     // Glow: grows with how bright the Moon is compared with what the eye is adapted to,
-    // so it's strong on a dark night and gone in daylight.
+    // so it's strong on a dark night and gone in daylight. (It's the air's: out of it, on
+    // the way to the Moon, there's none, however dark the sky the eye's adapted to.)
     const E = (moon.illuminance * (transmit[0] + transmit[1] + transmit[2])) / 3;
-    glowUniforms.uGlow.value = 0.45 * (1 - Math.exp(-E * exposure * 12));
+    glowUniforms.uGlow.value = 0.45 * (1 - Math.exp(-E * exposure * 12)) * air;
     const m = Math.max(transmit[0], transmit[1], transmit[2], 1e-6);
     glowUniforms.uTint.value.set((transmit[0] / m) * 0.95, (transmit[1] / m) * 0.93, (transmit[2] / m) * 0.88);
     glow.position.copy(moon.dir).multiplyScalar(MOON_DISTANCE);
