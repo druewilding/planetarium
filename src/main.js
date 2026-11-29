@@ -21,7 +21,8 @@ import { EARTH_RADIUS_KM, MOON_RADIUS_KM } from "./constants.js";
 import { airmass, BINOCULARS, buildDeepSky, DARK_SKY, limitingMag, seeing } from "./deepsky.js";
 import { createLightPollution } from "./lightpollution.js";
 import { readLink, writeLink } from "./link.js";
-import { earthFrom, earthshineLux } from "./lunar.js";
+import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
+import { MERCURY_DAY_DAYS } from "./mercury.js";
 import { PLACES } from "./places.js";
 import { createProjection, eyeScale, telescopeGain } from "./projection.js";
 import { approachPoint, arrivalView, rideFrame } from "./ride.js";
@@ -47,6 +48,7 @@ import { createOrbits } from "./scene/orbits.js";
 import { createOverlays } from "./scene/overlays.js";
 import { createPlanetDiscs, discExtent } from "./scene/planets.js";
 import { createPlanetPoints, createPointsMaterial, createStars } from "./scene/points.js";
+import { pathOn, towardsFrom } from "./sites.js";
 import {
   craftAt,
   craftSeen,
@@ -67,7 +69,7 @@ import {
   thinWater,
   WATER_ROWS,
 } from "./terrain.js";
-import { formatDateTime, formatTime, startOfLocalDay } from "./timezone.js";
+import { formatDateTime, formatShortDate, formatTime, startOfLocalDay } from "./timezone.js";
 import { createTrail } from "./trail.js";
 import { createCompass } from "./ui/compass.js";
 import { createInfo } from "./ui/info.js";
@@ -1698,6 +1700,7 @@ async function main() {
     // (The paths of the Sun and Moon through the Earth's sky don't belong on other worlds.)
     const earthOnly = (key) => offEarth() && key !== "altAzGrid" && key !== "compass";
     for (const key of GROUND_LINES) setFade(overlays.layers[key], layers[key] && !earthOnly(key) ? onGround : 0);
+    setFade(overlays.dayPath, layers.sunPath && offEarth() ? onGround : 0);
     for (const key of SPACE_LINES) setFade(orbits.layers[key], layers[key] ? inSpace : 0);
     monthMarks = [];
     if (inSpace <= 0) return; // (the orbits' names only show up there, too)
@@ -2382,6 +2385,38 @@ async function main() {
     }
   }
 
+  // Off the Earth, a day lasts weeks or months: the Sun's path is drawn over a whole one,
+  // centred on now, with dates along it (where the Earth's has hours). On Mercury it stops
+  // and goes back for a while, near Mercury's nearest the Sun, and the path doubles back.
+  const DAY = 86400000;
+  const DAY_PATH = {
+    moon: { days: 29.530589, stepHours: 1, markDays: 1, towards: towardsBody(Body.Sun) },
+    mercury: { days: MERCURY_DAY_DAYS, stepHours: 4, markDays: 4, towards: towardsFrom(Body.Sun) },
+  };
+  let dayPathKey = "";
+  let dayMarks = [];
+  function updateDayPath() {
+    const def = DAY_PATH[world];
+    if (!layers.sunPath || !def || !worldSpot) return;
+    const dayStart = startOfLocalDay(clock.ms, loc);
+    const key = `${world}|${dayStart}|${worldSpot.lat.toFixed(3)},${worldSpot.lon.toFixed(3)}`;
+    if (key === dayPathKey) return;
+    dayPathKey = key;
+    const half = (def.days / 2) * DAY;
+    const step = def.stepHours * 3600000;
+    const times = [];
+    for (let t = dayStart - half; t <= dayStart + half; t += step) times.push(t);
+    const dir = (p) => dirFromAltAz(p.alt, p.az);
+    overlays.updateDayPath(pathOn(world, worldSpot, def.towards, times).map(dir));
+    // (On every `markDays`th day, counting from 1970, so they stay put as time goes by.)
+    const marks = [];
+    for (let t = dayStart - half; t <= dayStart + half; t += DAY) {
+      const d = startOfLocalDay(t, loc);
+      if (Math.round(d / DAY) % def.markDays === 0) marks.push(d);
+    }
+    dayMarks = pathOn(world, worldSpot, def.towards, [...new Set(marks)]).map((p) => ({ ms: p.ms, dir: dir(p) }));
+  }
+
   // ---- Labels ----
   const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].map((t, i) => ({
     key: `cmp${t}`,
@@ -2743,6 +2778,13 @@ async function main() {
           priority: 30,
           offset: [-3, 0],
         });
+      }
+    }
+    if (layers.sunPath && onGround > 0.5 && offEarth()) {
+      for (const m of dayMarks) {
+        if (hidden(m.dir)) continue;
+        const text = `· ${formatShortDate(m.ms, loc)}`;
+        items.push({ key: `d${m.ms}`, text, dir: m.dir, cls: "hour", priority: 30, offset: [-3, 0] });
       }
     }
     if (layers.seasonPaths && onGround > 0.5 && !offEarth()) {
@@ -3194,6 +3236,7 @@ async function main() {
     overlays.updateFrames(sky);
     updatePlaceLayers(km);
     if (onGround > 0 && !offEarth()) updatePaths(now);
+    if (onGround > 0 && offEarth()) updateDayPath();
 
     renderer.render(scene, camera);
     labels.render(buildLabels(), projection.project);

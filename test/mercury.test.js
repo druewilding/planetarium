@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { A, computeSky, earthMagnitude, planetMagnitude, PLANETS, R2D } from "../src/astro.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "../src/mercury.js";
 import { earthOverhead, PLACES, sunOverhead } from "../src/places.js";
-import { riseSetOn, towardsFrom } from "../src/sites.js";
+import { pathOn, riseSetOn, towardsFrom } from "../src/sites.js";
 import { isPlanetWorld, positionOn, surfaceFrame, WORLDS } from "../src/worlds.js";
 
 const home = { lat: 55.68, lon: 12.57 };
@@ -237,5 +237,21 @@ describe("sunrise and sunset by the Sun's top edge", () => {
     const at = (radiusKm) => riseSetOn("mercury", { lat: 0, lon: 45 }, sun, MS, { days: 180, stepHours: 12, radiusKm });
     expect(at(SUN_KM).highest.alt).toBeCloseTo(at(0).highest.alt, 1);
     expect(at(SUN_KM).rise).toBeLessThan(at(0).rise);
+  });
+});
+
+describe("the Sun's path through a day", () => {
+  it("doubles back over a hot pole: west past overhead, back east past it, and west again", () => {
+    const times = [];
+    for (let d = -10; d <= 10; d += 0.25) times.push(PERIHELION + d * 86400000);
+    const path = pathOn("mercury", { lat: 0, lon: 0 }, towardsFrom(A.Body.Sun), times);
+    // How far east of overhead (degrees), along the line from east to west.
+    const east = path.map((p) => (90 - p.alt) * Math.sin(p.az / R2D));
+    const turns = east.filter((e, i) => i > 0 && i < east.length - 1 && (e - east[i - 1]) * (east[i + 1] - e) < 0);
+    expect(turns).toHaveLength(2);
+    // The way back's about a degree, less than the Sun's own width there.
+    expect(Math.abs(turns[1] - turns[0])).toBeGreaterThan(0.8);
+    expect(Math.abs(turns[1] - turns[0])).toBeLessThan(1.5);
+    for (const p of path) expect(p.alt).toBeGreaterThan(87);
   });
 });

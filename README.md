@@ -185,7 +185,8 @@ sky with no connection (the hills and place names need one the first time you vi
   and warm poles, Hun Kal (which sets 0° longitude) and where MESSENGER crashed. **Lift off** rises over it (to
   7,500 km, and up to 100,000 km), and the info panel has its own overview, the Sun from there, and Mercury's
   facts.
-- **Overlays:** the Sun's path today with hour marks, the solstice and equinox paths, the Moon's path, the ecliptic,
+- **Overlays:** the Sun's path today with hour marks (on the Moon and Mercury, through a whole day there, with
+  dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
   is up and how much of it is lit, each planet you can see with when it rises or sets and when it's best, the

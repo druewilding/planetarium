@@ -295,3 +295,16 @@ export const towardsFrom = (body) => (ms, pos) => {
   const e = A.HelioVector(A.Body.Earth, t);
   return seenFrom(body, t, { x: e.x + pos.x, y: e.y + pos.y, z: e.z + pos.z });
 };
+
+/**
+ * Where something is in the sky from a place on `world` at each of `times`, as
+ * { ms, alt, az } (degrees): for drawing its path, such as the Sun's over a whole
+ * day there. `towards` as for riseSetOn.
+ */
+export function pathOn(world, place, towards, times) {
+  const { lat, lon } = place;
+  return times.map((ms) => {
+    const { alt, az } = localOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
+    return { ms, alt, az };
+  });
+}

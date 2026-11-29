@@ -96,7 +96,13 @@ export const LAYER_GROUPS = [
     title: "Lines",
     items: [
       { key: "constellations", label: "Constellation figures", color: OVERLAY_COLORS.constellations },
-      { key: "sunPath", where: "ground", label: "Sun’s path today", color: OVERLAY_COLORS.sunPath },
+      {
+        key: "sunPath",
+        where: ["ground", "moon"],
+        // (Off the Earth, a day lasts weeks or months: the path covers a whole one, with dates.)
+        label: (other, place) => (place === "moon" ? "Sun’s path through a day here" : "Sun’s path today"),
+        color: OVERLAY_COLORS.sunPath,
+      },
       { key: "seasonPaths", where: "ground", label: "Solstice & equinox paths", color: OVERLAY_COLORS.juneSolstice },
       { key: "moonPath", where: "ground", label: "Moon’s path (±12 h)", color: OVERLAY_COLORS.moonPath },
       { key: "moonOrbit", where: "space", label: "Moon’s orbit round the Earth", color: ORBIT_COLORS.moon },
@@ -192,7 +198,7 @@ export function createLayersPanel({ onChange }) {
         onChange(layers);
       });
       const span = document.createElement("span");
-      span.textContent = typeof item.label === "function" ? item.label("Moon") : item.label;
+      span.textContent = typeof item.label === "function" ? item.label("Moon", "ground") : item.label;
       label.append(input, span);
       if (item.color) {
         const sw = document.createElement("i");
@@ -236,7 +242,7 @@ export function createLayersPanel({ onChange }) {
   function setPlace(place, other = "Moon") {
     for (const r of rows) {
       r.el.hidden = !!r.where && ![r.where].flat().includes(place);
-      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other);
+      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other, place);
       if (typeof r.item.hint === "function") r.el.title = r.item.hint(other);
     }
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";

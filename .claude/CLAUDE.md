@@ -58,7 +58,7 @@ first.
   (Mercury, `isPlanetWorld`) it works everything out from there (`skyFromPlanet`: light-time from where you are,
   magnitudes and phases lit as seen from there), marks that planet `underfoot` in `sky.planets`, and puts the Earth
   and the Moon in `sky.far`, drawn as planets are. `offEarth()` is for whatever only makes sense on the Earth (air,
-  terrain, light pollution, the Sun's path, Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
+  terrain, light pollution, the Sun's path today (off it, `updateDayPath` draws it through a whole day there), Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
   rest. Rise and set off the Earth come from `riseSetOn` in `sites.js`; each world's places and map are in
   `places.js` (`lunar.js`, `mercury.js`). Flights between the planets swing round the Sun (`voyage.js`).
 - **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
