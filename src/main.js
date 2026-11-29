@@ -47,7 +47,7 @@ import { createMilkyWay } from "./scene/milkyway.js";
 import { createMoonOrbits } from "./scene/moonorbits.js";
 import { createOrbits } from "./scene/orbits.js";
 import { createOverlays } from "./scene/overlays.js";
-import { createPlanetDiscs, discExtent, discFade } from "./scene/planets.js";
+import { createPlanetDiscs, discExtent } from "./scene/planets.js";
 import { createPlanetPoints, createPointsMaterial, createStars } from "./scene/points.js";
 import { pathOn, towardsFrom } from "./sites.js";
 import {
@@ -80,7 +80,7 @@ import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
 import { createView, DEFAULT_FOV, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
-import { glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "./voyage.js";
+import { enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
   isPlanetWorld,
@@ -1567,14 +1567,22 @@ async function main() {
     const you = youFromEarth();
     const km = Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM;
     const R = WORLDS[v.to].radiusKm;
-    const enlarged = 1 + (bodyScale() - 1) * THREE.MathUtils.smoothstep(km / R, GLOBE_WITHIN, 4 * GLOBE_WITHIN);
-    const shown = Math.min(1.4, Math.asin(Math.min(1, R / km)) * enlarged);
-    return { id: v.to, shown, fade: discFade(shown, pxPerRad()) };
+    const shown = Math.min(1.4, Math.asin(Math.min(1, R / km)) * enlargedOnArrival(km / R, bodyScale()));
+    // (Cross-faded from the point over a few pixels, more than a planet's disc takes: a
+    // globe a pixel or two across, lit as it will be close up, is fainter than the point.)
+    return {
+      id: v.to,
+      shown,
+      fade: THREE.MathUtils.smoothstep(shown * pxPerRad(), 1.5, 5),
+      // (Its name fades out before you change over: the world below you isn't named.)
+      label: THREE.MathUtils.smoothstep(km / R, GLOBE_WITHIN, 3 * GLOBE_WITHIN),
+    };
   }
   /**
    * Aim the globes, turned as they are right now: the Earth below you (or, from the
    * Moon, in the sky), and the Moon below you up above it.
    */
+  let arrivingNow = null; // (arriving(), worked out once a frame in updateGlobes)
   function updateGlobes(sunE, airGlow) {
     if (isAloft()) {
       aloft.belowDir.copy(aloft.dir).applyMatrix4(aloft.frame).negate().normalize();
@@ -1585,7 +1593,7 @@ async function main() {
     const frame = sky.eqjToWorld;
     const sun = A.GeoVector(Body.Sun, time, true);
     const moonC = A.GeoMoon(time);
-    const ahead = arriving();
+    const ahead = (arrivingNow = arriving());
     const fadingIn = (id) => ahead?.id === id && ahead.fade > 0;
     /** One globe: `centre` from the Earth's (AU), seen from you; `other`, what might shade it. */
     function aim(g, id, centre, other, extra) {
@@ -2475,7 +2483,9 @@ async function main() {
   function bodyScale() {
     return layers.bigBodies ? eyeScale(view.state.fov) : 1;
   }
-  const shownRadius = (body) => body.angularRadius * bodyScale();
+  /** How big a body's drawn (its angular radius): the world you're flying to as its globe is (see arriving). */
+  const shownRadius = (body) =>
+    arrivingNow && body.id?.toLowerCase() === arrivingNow.id ? arrivingNow.shown : body.angularRadius * bodyScale();
   /** How far out a body reaches on the sky, as drawn: Saturn's rings reach well beyond its globe. */
   const planetDef = Object.fromEntries(PLANETS.map((p) => [p.id, p]));
   const shownExtent = (body) => shownRadius(body) * (body.id in planetDef ? discExtent(planetDef[body.id]) : 1);
@@ -2624,6 +2634,8 @@ async function main() {
 
   function buildLabels() {
     const items = [];
+    /** How much a body's name shows (fading out on the way to it: see arriving). */
+    const named = (id) => (arrivingNow?.id === id ? arrivingNow.label : 1);
     const hidden = (d) => behindLand(d);
     if (layers.planetLabels) {
       if (!hidden(sky.sun.dir))
@@ -2646,6 +2658,7 @@ async function main() {
           cls: "body earth",
           priority: 99,
           always: true,
+          opacity: named("earth"),
           offset: edgeOffset(sky.earth),
           pick: selectEarth,
         });
@@ -2661,6 +2674,7 @@ async function main() {
           cls: "body moon",
           priority: 99,
           always: true,
+          opacity: named("moon"),
           offset: nearSun ? [dx, -dy] : [dx, dy],
           pick: selectMoon,
         });
@@ -2674,6 +2688,7 @@ async function main() {
           cls: `body${p.mag > zoomedLimit() ? " dim" : ""}`,
           priority: 90 - p.mag,
           always: true,
+          opacity: named(p.id.toLowerCase()),
           offset: edgeOffset(p, 8),
           pick: () => selectPlanet(p),
         });
@@ -3262,7 +3277,7 @@ async function main() {
     // point of light by the Earth (see farPoints).
     if (offEarth()) moon.mesh.visible = moon.glow.visible = false;
     // (The world you're flying to: its globe takes over from its point, not its disc.)
-    const ahead = arriving();
+    const ahead = arrivingNow;
     const isAhead = (p) => ahead?.id === p.id.toLowerCase();
     const discs = planetDiscs.update(sky.planets, sky, {
       scale: bodyScale(),

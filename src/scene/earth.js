@@ -453,8 +453,10 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uniforms.uEarthshine.value = earthshine;
     uniforms.uLocal.value = local;
     uniforms.uAlpha.value = alpha;
-    // (Only blended while it fades in: otherwise it hides what's behind it outright.)
+    // (Only blended while it fades in, and then it doesn't hide what's behind it either,
+    // so the point of light it takes over from shows through: otherwise it hides it outright.)
     material.transparent = alpha < 1;
+    material.depthWrite = alpha >= 1;
     if (sunDist) uniforms.uSunDist.value = sunDist;
     if (moonPos) uniforms.uMoonPos.value.copy(moonPos);
     uniforms.uAirGlow.value = airGlow;

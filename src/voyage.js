@@ -80,6 +80,21 @@ const TURN_SHARE = 0.4;
 export const GLOBE_WITHIN = 20;
 
 /**
+ * How much bigger than its true size to draw the world you're flying to, `radii`
+ * of its radius from its centre, when far-off bodies are drawn `scale` times as
+ * big (see eyeScale): all of that far off, none by the time you change over to it
+ * (GLOBE_WITHIN), so it's its true size when it's the world below you. Eased off
+ * evenly in powers of ten of the distance, over three times as many as the scale
+ * spans, so it always grows as you come in, never slower than half as fast as it
+ * truly does. (Eased off any quicker, it would shrink for a while on the way.)
+ */
+export function enlargedOnArrival(radii, scale) {
+  if (scale <= 1) return 1;
+  const x = Math.min(1, Math.max(0, Math.log(radii / GLOBE_WITHIN) / (3 * Math.log(scale))));
+  return scale ** (x * x * (3 - 2 * x));
+}
+
+/**
  * Half the way: `u` (0…1) out from `near` (high over a world, centre `c`) to
  * `far` (halfway). Evenly in powers of ten of the distance from `c`, turning
  * round `c` only in the part nearer than TURN_WITHIN, and straight on beyond.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
-import { glide, GLIDE_SECONDS, leavingRate } from "../src/voyage.js";
+import { enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "../src/voyage.js";
 import { positionOn, WORLDS } from "../src/worlds.js";
 
 const MS = Date.parse("2026-11-28T20:00:00Z");
@@ -161,5 +161,25 @@ describe("glide between the planets", () => {
   it("leaves the trip to the Moon as it was, with the Sun far off: halfway, halfway between them", () => {
     const c = WORLDS.moon.centre(MS);
     expect(km(glide(trip, 0.5, MS).pos, { x: c.x / 2, y: c.y / 2, z: c.z / 2 })).toBeLessThan(1);
+  });
+});
+
+describe("enlargedOnArrival", () => {
+  it("is as big as far-off bodies are drawn, far off, and its true size by the change-over", () => {
+    expect(enlargedOnArrival(1e6, 3.4)).toBeCloseTo(3.4, 6);
+    expect(enlargedOnArrival(GLOBE_WITHIN, 3.4)).toBe(1);
+    expect(enlargedOnArrival(GLOBE_WITHIN / 2, 3.4)).toBe(1);
+    expect(enlargedOnArrival(500, 1)).toBe(1); // (bodies drawn at their true size)
+  });
+
+  it("always grows as you come in, whatever the zoom, never slower than half as fast as it truly does", () => {
+    for (const scale of [1.1, 1.5, 2.3, 3.4, 4]) {
+      let last = 0;
+      for (let radii = 5000; radii >= GLOBE_WITHIN / 2; radii *= 0.99) {
+        const shown = Math.asin(1 / radii) * enlargedOnArrival(radii, scale);
+        if (last) expect(Math.log(shown / last) / -Math.log(0.99), `${scale}× at ${radii}`).toBeGreaterThan(0.49);
+        last = shown;
+      }
+    }
   });
 });
