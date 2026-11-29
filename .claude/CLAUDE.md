@@ -70,7 +70,8 @@ first.
   `cloudAbove` dims everything straight through (`throughClouds`, `uExtK`). A flight there hovers at
   `heights.arrive`, and the height buttons step through `heights.stops` (`nextHeight`).
 - **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
-  Their orbits are CelesTrak's two-line elements, run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file
+  Their orbits are CelesTrak's two-line elements (from the sister project `planetarium-orbits`, which gathers
+  them every few hours, `ORBITS_URL`; CelesTrak itself only for any it hasn't), run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file
   `+esm`). SGP4's frame goes through the Earth's axes to J2000, and from the ground you stand on the Earth's flattened
   shape (`groundPosition`), not the sphere `worlds.js` uses: at 400 km the difference is degrees. An orbit is only
   trusted for `KNOWN_FOR_DAYS` either side of its date. The Webb telescope (`far`) is out at L2, where SGP4 doesn't

@@ -14,6 +14,7 @@ import {
   loadOrbits,
   lookFrom,
   nextPasses,
+  ORBITS_URL,
   orbitsFrom,
   parseTle,
   pathOrbit,
@@ -259,20 +260,36 @@ describe("loadOrbits", () => {
     return lines.slice(i - 1, i + 2).join("\n");
   };
 
-  it("fetches each spacecraft's orbit, and keeps them", async () => {
+  it("fetches all their orbits at once from planetarium-orbits, and keeps them", async () => {
     const storage = memory();
     const asked = [];
-    const fetchText = async (url) => {
-      asked.push(url);
-      return one(url.match(/CATNR=(\d+)/)[1]);
-    };
+    const fetchText = async (url) => (asked.push(url), TLES);
     const got = await loadOrbits({ fetchText, storage });
     expect(Object.keys(got)).toEqual(["iss", "tiangong", "hubble"]);
-    expect(asked).toHaveLength(3);
+    expect(asked).toEqual([ORBITS_URL]);
     // Fetched again only once they're a few hours old.
     asked.length = 0;
     await loadOrbits({ fetchText, storage });
     expect(asked).toHaveLength(0);
+  });
+
+  it("asks CelesTrak for each one when planetarium-orbits can't be reached, or hasn't one", async () => {
+    const asked = [];
+    let siteHas = null; // (null: not answering)
+    const fetchText = async (url) => {
+      asked.push(url === ORBITS_URL ? "site" : url.match(/CATNR=(\d+)/)[1]);
+      if (url === ORBITS_URL) {
+        if (!siteHas) throw new Error("not answering");
+        return siteHas.map(one).join("\n");
+      }
+      return one(url.match(/CATNR=(\d+)/)[1]);
+    };
+    expect(Object.keys(await loadOrbits({ fetchText, storage: memory() }))).toEqual(["iss", "tiangong", "hubble"]);
+    expect(asked).toEqual(["site", "25544", "48274", "20580"]);
+    asked.length = 0;
+    siteHas = ["25544", "20580"];
+    expect(Object.keys(await loadOrbits({ fetchText, storage: memory() }))).toEqual(["iss", "tiangong", "hubble"]);
+    expect(asked).toEqual(["site", "48274"]); // (just the one it hadn't)
   });
 
   it("asks again next time for one that didn't come, not hours later", async () => {
@@ -280,6 +297,7 @@ describe("loadOrbits", () => {
     const asked = [];
     let tiangongUp = false;
     const fetchText = async (url) => {
+      if (url === ORBITS_URL) throw new Error("not answering");
       const norad = url.match(/CATNR=(\d+)/)[1];
       asked.push(norad);
       if (norad === "48274" && !tiangongUp) throw new Error("failed");
@@ -292,6 +310,21 @@ describe("loadOrbits", () => {
     const got = await loadOrbits({ fetchText, storage, now: now + 60000 });
     expect(asked).toEqual(["48274"]); // (just the one that didn't come)
     expect(Object.keys(got)).toEqual(["iss", "tiangong", "hubble"]);
+  });
+
+  it("keeps the newer orbit, if what comes is older than what's kept", async () => {
+    const storage = memory();
+    const now = Date.parse("2026-11-28T12:00:00Z");
+    const iss = one("25544");
+    // (The same orbit, said to be measured a day earlier.)
+    const day = Number(iss.split("\n")[1].slice(20, 32));
+    const older = iss.replace(
+      iss.split("\n")[1].slice(18, 32),
+      `${iss.split("\n")[1].slice(18, 20)}${(day - 1).toFixed(8).padStart(12, "0")}`
+    );
+    storage.setItem("planetarium-orbits", JSON.stringify({ fetchedBy: { 25544: 0 }, text: iss }));
+    const got = await loadOrbits({ fetchText: async () => older, storage, now });
+    expect(got.iss.tle.line1).toBe(iss.split("\n")[1]);
   });
 
   it("reads what older versions kept (one time for them all)", async () => {
