@@ -98,6 +98,12 @@ export function formatDateTime(ms, loc) {
   return `${formatShortDate(ms, loc)} ${formatTime(ms, loc)}`;
 }
 
+/** A date and time, with the year when it isn't the same as `now`'s (days or months away, on the Moon or Mercury). */
+export function formatDateTimeFrom(ms, loc, now) {
+  const year = (t) => shifted(t, loc).getUTCFullYear();
+  return `${(year(ms) === year(now) ? formatShortDate : formatYearDate)(ms, loc)} ${formatTime(ms, loc)}`;
+}
+
 export function zoneLabel(ms, loc) {
   const off = offsetMinutes(ms, loc);
   const sign = off < 0 ? "−" : "+";

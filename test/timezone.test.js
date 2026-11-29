@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   dayOfYear,
+  formatDateTimeFrom,
   formatDuration,
   fromInputValue,
   isValidZone,
@@ -88,5 +89,17 @@ describe("labels and formatting", () => {
     expect(fromInputValue("", oslo, SUMMER)).toBeNull();
     expect(fromInputValue("not a date", oslo, SUMMER)).toBeNull();
     expect(fromInputValue("2026-13-45T99:99", oslo, SUMMER)).toBeNull();
+  });
+});
+
+describe("formatDateTimeFrom", () => {
+  const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
+  const now = Date.parse("2026-11-29T12:00Z");
+  test("leaves the year out when it's this year, and puts it in when it isn't", () => {
+    expect(formatDateTimeFrom(Date.parse("2026-12-24T09:00Z"), oslo, now)).not.toMatch(/2026/);
+    expect(formatDateTimeFrom(Date.parse("2027-03-22T09:00Z"), oslo, now)).toMatch(/2027/);
+  });
+  test("goes by the year where the clock is: New Year's Eve in UTC is already next year in Oslo", () => {
+    expect(formatDateTimeFrom(Date.parse("2026-12-31T23:30Z"), oslo, now)).toMatch(/2027/);
   });
 });

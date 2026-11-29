@@ -42,6 +42,7 @@ import { poleNearness, starFacts, starLuminosity, starTemperature } from "../sta
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
   formatDateTime,
+  formatDateTimeFrom,
   formatDuration,
   formatShortDate,
   formatTime,
@@ -360,7 +361,8 @@ export function createInfo({
       moonTimes.set(id, kept);
     }
     const { rs } = kept;
-    const t = (v) => (v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTime(v, loc)));
+    const t = (v) =>
+      v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTimeFrom(v, loc, ms));
     const highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
     if (rs.always === "up") return `<dt>Rise / set</dt><dd>Never sets here</dd>${highest}`;
     if (rs.always === "down") return "<dt>Rise / set</dt><dd>Never rises here</dd>";
