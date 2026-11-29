@@ -6,12 +6,17 @@ import {
   AU_KM,
   compassPoint,
   computeSky,
+  earthMagnitude,
   horizonFrame,
   moonMagnitude,
+  planetMagnitude,
+  PLANETS,
+  R2D,
   refractionDeg,
   sunVisibleFraction,
 } from "../src/astro.js";
 import { surfaceDirection } from "../src/worlds.js";
+import { MS, PERIHELION, skyOn } from "./fixtures/mercury.js";
 
 const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
 
@@ -226,5 +231,85 @@ describe("brightness seen from somewhere other than the ground", () => {
     // (From the Earth's centre it's exactly as astronomy-engine has it.)
     const venus = centre.planets.find((p) => p.id === "Venus");
     expect(venus.mag).toBeCloseTo(A.Illumination(A.Body.Venus, A.MakeTime(new Date(ms))).mag, 2);
+  });
+});
+
+describe("the sky from Mercury", () => {
+  // JPL Horizons, seen from Mercury's centre (500@199), 2027-02-18 16:33 UT: astrometric
+  // RA and Dec, magnitude and angular diameter.
+  const HORIZONS = {
+    earth: { ra: 150.210054472, dec: 8.196117544, mag: -4.973, diam: 27.32081 },
+    moon: { ra: 150.110165611, dec: 8.253180597, mag: -0.644, diam: 7.418599 },
+    venus: { ra: 246.44510426, dec: -23.039416723, mag: -5.681, diam: 24.14407 },
+    sun: { ra: 334.05285385, dec: -18.103970274, diam: 5506.708 },
+  };
+  const sky = skyOn(0, 0, MS, { centre: true });
+  const bodies = { earth: sky.earth, moon: sky.moon, venus: sky.planets.find((p) => p.id === "Venus"), sun: sky.sun };
+
+  test("puts the Earth, the Moon, Venus and the Sun where Horizons does", () => {
+    for (const [key, h] of Object.entries(HORIZONS)) {
+      const b = bodies[key];
+      const dRa = (b.ra * 15 - h.ra) * Math.cos(h.dec / R2D);
+      // (Within 15″: astronomy-engine has Mercury itself a few thousand km out, so all of
+      // them shift together by a few arcseconds, far too little to see.)
+      expect(Math.hypot(dRa, b.dec - h.dec) * 3600, key).toBeLessThan(15);
+      expect(b.angularRadius * 2 * R2D * 3600, key).toBeCloseTo(h.diam, 0);
+    }
+  });
+
+  test("makes them as bright as Horizons does, as they're lit seen from there", () => {
+    for (const key of ["earth", "moon", "venus"]) expect(bodies[key].mag, key).toBeCloseTo(HORIZONS[key].mag, 1);
+    // (Venus is far brighter than its distance alone would make it: from Mercury it's nearly full.)
+    expect(bodies.venus.phaseFraction).toBeGreaterThan(0.8);
+  });
+
+  test("has Mercury under your feet, not in the sky", () => {
+    const mercury = sky.planets.find((p) => p.id === "Mercury");
+    expect(mercury.underfoot).toBe(true);
+    expect(mercury.mag).toBeGreaterThan(50);
+    expect(sky.planets.filter((p) => p.underfoot)).toHaveLength(1);
+  });
+
+  test("draws the Earth and the Moon as lights, as the planets are", () => {
+    expect(sky.far.map((b) => b.id)).toEqual(["Earth", "Moon"]);
+    expect(sky.far[0]).toBe(sky.earth);
+    // The Moon never strays more than a quarter of a degree or so from the Earth.
+    expect(sky.earth.trueDir.angleTo(sky.moon.trueDir) * R2D).toBeLessThan(0.3);
+  });
+
+  test("shows the Sun three times as wide as from the Earth at perihelion, and 10 times as bright", () => {
+    const peri = skyOn(0, 0, PERIHELION);
+    expect(peri.sun.angularRadius * 2 * R2D).toBeCloseTo(1.73, 2);
+    expect(peri.sun.illuminance / 127000).toBeGreaterThan(10);
+    expect(peri.sun.visibleFraction).toBe(1);
+  });
+
+  test("stops the Sun and sends it back for a while at perihelion: its middle sets, rises and sets again at 90° E", () => {
+    const events = [];
+    let prev = null;
+    for (let h = -20 * 24; h <= 20 * 24; h += 2) {
+      const alt = skyOn(0, 90, PERIHELION + h * 3600000).sun.alt;
+      if (prev !== null && Math.sign(alt) !== Math.sign(prev)) events.push(alt > 0 ? "rise" : "set");
+      prev = alt;
+    }
+    expect(events).toEqual(["set", "rise", "set"]);
+  });
+});
+
+describe("planetMagnitude and earthMagnitude", () => {
+  test("are astronomy-engine's own, seen from the Earth", () => {
+    const t = A.MakeTime(new Date(MS));
+    for (const p of PLANETS) {
+      const ill = A.Illumination(A.Body[p.id], t);
+      expect(planetMagnitude(p.id, ill.phase_angle, ill.helio_dist, ill.geo_dist, ill.gc, t), p.id).toBeCloseTo(
+        ill.mag,
+        6
+      );
+    }
+  });
+
+  test("make the full Earth −3.99 at 1 AU from the Sun and from you, and fainter as it thins", () => {
+    expect(earthMagnitude(0, 1, 1)).toBeCloseTo(-3.99, 6);
+    expect(earthMagnitude(90, 1, 1)).toBeGreaterThan(-3);
   });
 });

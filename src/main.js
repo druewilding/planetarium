@@ -69,7 +69,7 @@ import {
   thinWater,
   WATER_ROWS,
 } from "./terrain.js";
-import { formatDateTime, formatShortDate, formatTime, startOfLocalDay } from "./timezone.js";
+import { formatDateFrom, formatDateTime, formatTime, startOfLocalDay } from "./timezone.js";
 import { createTrail } from "./trail.js";
 import { createCompass } from "./ui/compass.js";
 import { createInfo } from "./ui/info.js";
@@ -947,8 +947,8 @@ async function main() {
     riseBtn.querySelector("span").textContent = up ? "Land" : "Lift off";
     riseIcon.setAttribute("d", (up ? LAND_ICON : RISE_ICON) + GROUND_ICON);
     riseBtn.title = up
-      ? "Come back down to where you're standing"
-      : `Rise straight up from where you're standing, high above ${name}`;
+      ? "Come back down to where you’re standing"
+      : `Rise straight up from where you’re standing, high above ${name}`;
     layersPanel.setPlace(up ? "space" : offEarth() ? "moon" : "ground", WORLDS[world].companion);
     resetBtn.querySelector("span").textContent = up ? `Face ${name}` : "Reset view";
     resetBtn.title = up
@@ -959,7 +959,7 @@ async function main() {
           ? "Back to the starting view, facing the Sun or the Earth (0)"
           : "Back to the starting view, facing the Sun or Moon (0)";
     // (Back on the Earth's ground there's no Earth to look at.)
-    if (!up && !onMoon() && selection?.type === "earth") select(null);
+    if (!up && world === "earth" && selection?.type === "earth") select(null);
   }
   function riseUp(km = RISE_TO_KM[world]) {
     if (isAloft()) return;
@@ -1430,7 +1430,7 @@ async function main() {
     const text = next === "north" ? "North up" : "South up";
     const title = overPole
       ? `Over ${theWorld(world)}’s pole, north is every way out from the middle, so there’s no way up to turn to`
-      : `Turn the view so ${theWorld(world)}'s ${next} is at the top`;
+      : `Turn the view so ${theWorld(world)}’s ${next} is at the top`;
     if (orientBtn.disabled !== overPole) orientBtn.disabled = overPole;
     if (orientBtn.title !== title) orientBtn.title = title;
     if (orientBtn.querySelector("span").textContent !== text) {
@@ -2397,9 +2397,11 @@ async function main() {
   let dayMarks = [];
   function updateDayPath() {
     const def = DAY_PATH[world];
-    if (!layers.sunPath || !def || !worldSpot) return;
+    // (Gliding to another spot, drawn once for where you're going, not every frame on the way.)
+    const spot = spotTween?.to ?? worldSpot;
+    if (!layers.sunPath || !def || !spot) return;
     const dayStart = startOfLocalDay(clock.ms, loc);
-    const key = `${world}|${dayStart}|${worldSpot.lat.toFixed(3)},${worldSpot.lon.toFixed(3)}`;
+    const key = `${world}|${dayStart}|${spot.lat.toFixed(3)},${spot.lon.toFixed(3)}`;
     if (key === dayPathKey) return;
     dayPathKey = key;
     const half = (def.days / 2) * DAY;
@@ -2407,14 +2409,14 @@ async function main() {
     const times = [];
     for (let t = dayStart - half; t <= dayStart + half; t += step) times.push(t);
     const dir = (p) => dirFromAltAz(p.alt, p.az);
-    overlays.updateDayPath(pathOn(world, worldSpot, def.towards, times).map(dir));
+    overlays.updateDayPath(pathOn(world, spot, def.towards, times).map(dir));
     // (On every `markDays`th day, counting from 1970, so they stay put as time goes by.)
     const marks = [];
     for (let t = dayStart - half; t <= dayStart + half; t += DAY) {
       const d = startOfLocalDay(t, loc);
       if (Math.round(d / DAY) % def.markDays === 0) marks.push(d);
     }
-    dayMarks = pathOn(world, worldSpot, def.towards, [...new Set(marks)]).map((p) => ({ ms: p.ms, dir: dir(p) }));
+    dayMarks = pathOn(world, spot, def.towards, [...new Set(marks)]).map((p) => ({ ms: p.ms, dir: dir(p) }));
   }
 
   // ---- Labels ----
@@ -2783,7 +2785,7 @@ async function main() {
     if (layers.sunPath && onGround > 0.5 && offEarth()) {
       for (const m of dayMarks) {
         if (hidden(m.dir)) continue;
-        const text = `· ${formatShortDate(m.ms, loc)}`;
+        const text = `· ${formatDateFrom(m.ms, loc, clock.ms)}`;
         items.push({ key: `d${m.ms}`, text, dir: m.dir, cls: "hour", priority: 30, offset: [-3, 0] });
       }
     }

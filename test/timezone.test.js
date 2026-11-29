@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   dateSpanParts,
   dayOfYear,
+  formatDateFrom,
   formatDateSpan,
   formatDateTimeFrom,
   formatDuration,
@@ -91,6 +92,20 @@ describe("labels and formatting", () => {
     expect(fromInputValue("", oslo, SUMMER)).toBeNull();
     expect(fromInputValue("not a date", oslo, SUMMER)).toBeNull();
     expect(fromInputValue("2026-13-45T99:99", oslo, SUMMER)).toBeNull();
+  });
+});
+
+describe("formatDateFrom", () => {
+  const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
+  const now = Date.parse("2026-11-29T12:00Z");
+  test("marks a day on the Sun's path months away with its year, and one this year without", () => {
+    expect(formatDateFrom(Date.parse("2026-12-24T09:00Z"), oslo, now)).not.toMatch(/2026/);
+    expect(formatDateFrom(Date.parse("2027-02-20T09:00Z"), oslo, now)).toMatch(/2027/);
+    expect(formatDateFrom(Date.parse("2026-02-20T09:00Z"), oslo, Date.parse("2027-01-10T12:00Z"))).toMatch(/2026/);
+  });
+  test("is formatDateTimeFrom without the time", () => {
+    const ms = Date.parse("2027-03-22T09:00Z");
+    expect(formatDateTimeFrom(ms, oslo, now).startsWith(formatDateFrom(ms, oslo, now))).toBe(true);
   });
 });
 

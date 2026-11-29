@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { A, altAz, horizonFrame } from "../src/astro.js";
 import {
   alongGreatCircle,
+  isPlanetWorld,
   latLonOf,
   litPartInView,
   moonAxes,
@@ -104,6 +105,14 @@ describe("surfaceFrame", () => {
     expect(Math.cos((az * Math.PI) / 180)).toBeCloseTo(1, 9);
     const up = new Vector3().copy(surfaceDirection("moon", 0, 0, MS)).applyMatrix4(surfaceFrame("moon", 0, 0, MS));
     expect(up.y).toBeCloseTo(1, 9);
+  });
+});
+
+describe("isPlanetWorld", () => {
+  it("is true for a planet you can stand on, not the Earth or the Moon", () => {
+    expect(isPlanetWorld("mercury")).toBe(true);
+    expect(isPlanetWorld("moon")).toBe(false);
+    expect(isPlanetWorld("earth")).toBe(false);
   });
 });
 

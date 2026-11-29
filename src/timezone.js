@@ -113,11 +113,14 @@ export function dateSpanParts(from, to, loc, now) {
   return [formatShortDate(from, loc), (year(to) === year(now) ? formatShortDate : formatYearDate)(to, loc)];
 }
 
-/** A date and time, with the year when it isn't the same as `now`'s (days or months away, on the Moon or Mercury). */
-export function formatDateTimeFrom(ms, loc, now) {
+/** A date, with the year when it isn't the same as `now`'s (days or months away, on the Moon or Mercury). */
+export function formatDateFrom(ms, loc, now) {
   const year = (t) => shifted(t, loc).getUTCFullYear();
-  return `${(year(ms) === year(now) ? formatShortDate : formatYearDate)(ms, loc)} ${formatTime(ms, loc)}`;
+  return (year(ms) === year(now) ? formatShortDate : formatYearDate)(ms, loc);
 }
+
+/** A date and time, with the year when it isn't the same as `now`'s. */
+export const formatDateTimeFrom = (ms, loc, now) => `${formatDateFrom(ms, loc, now)} ${formatTime(ms, loc)}`;
 
 export function zoneLabel(ms, loc) {
   const off = offsetMinutes(ms, loc);
