@@ -6,3 +6,7 @@ export const SUN_RADIUS_KM = 695700;
 export const MOON_RADIUS_KM = 1737.4;
 export const EARTH_RADIUS_KM = 6371; // mean
 export const MERCURY_RADIUS_KM = 2439.7; // mean
+
+// How long a day lasts, sunrise to sunrise, in Earth days.
+export const MOON_DAY_DAYS = 29.530589; // (a month: new Moon to new Moon)
+export const MERCURY_DAY_DAYS = 175.94; // (two of its years)

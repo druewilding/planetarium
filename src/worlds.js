@@ -11,7 +11,7 @@
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
-import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM } from "./constants.js";
+import { EARTH_RADIUS_KM, MERCURY_DAY_DAYS, MERCURY_RADIUS_KM, MOON_DAY_DAYS } from "./constants.js";
 import { earthAxes } from "./space.js";
 
 /**
@@ -44,6 +44,16 @@ const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 
+// Each world: its `name`, `radiusKm`, what hangs big in its sky (`companion`), where its
+// centre is and how it's turned (`centre`, `axes`), and:
+// - `airless`: no air (the sky's black by day, no twilight, a sharp horizon).
+// - `albedo`: how much of the sunlight it sends back, as the eye sees it from up above
+//   (the Earth's is a quarter, from far off: close by, it's from its map).
+// - `heights` (km): Lift off rises to `rise`, and you can go up to `highest` (well
+//   short of where something else's pull outdoes its own); a flight to it ends its
+//   glide `glideEnd` over it, and one from it first rises `leave`.
+// - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
+//   over a whole one (`days` long), a point every `stepHours`, a date every `markDays`.
 export const WORLDS = {
   earth: {
     id: "earth",
@@ -54,6 +64,9 @@ export const WORLDS = {
     companion: "Moon",
     centre: () => ({ x: 0, y: 0, z: 0 }),
     axes: earthAxes,
+    albedo: 0.25,
+    // (Well short of the Moon, 384,000 km away, which stays beyond the Earth.)
+    heights: { rise: 20000, highest: 250000, glideEnd: 20000, leave: 300 }, // (it leaves from just above the air)
   },
   moon: {
     id: "moon",
@@ -66,6 +79,10 @@ export const WORLDS = {
     },
     axes: moonAxes,
     airless: true,
+    albedo: 0.12,
+    // (Well short of where the Earth's pull outdoes the Moon's.)
+    heights: { rise: 5000, highest: 50000, glideEnd: 3000, leave: 100 },
+    day: { days: MOON_DAY_DAYS, stepHours: 1, markDays: 1 },
   },
   // A planet: its centre is where the planets are worked out from (the Sun's), less
   // the Earth's, at the same instant. Its longitudes run east, as MESSENGER's maps
@@ -83,12 +100,22 @@ export const WORLDS = {
     },
     axes: mercuryAxes,
     airless: true,
+    albedo: 0.12,
+    // (Well short of where the Sun's pull outdoes Mercury's: about 175,000 km, at its
+    // nearest the Sun.)
+    heights: { rise: 7500, highest: 100000, glideEnd: 5000, leave: 100 },
+    // (On Mercury the Sun stops and goes back for a while, near its nearest the Sun, and
+    // the path doubles back.)
+    day: { days: MERCURY_DAY_DAYS, stepHours: 4, markDays: 4 },
     planet: "Mercury", // (its id in PLANETS)
   },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
+
+/** Whether a world has air (the Earth does; the Moon and Mercury don't). */
+export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */
 export const isPlanetWorld = (world) => isWorld(world) && !!WORLDS[world].planet;
