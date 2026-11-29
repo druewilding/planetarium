@@ -59,6 +59,28 @@ export function placeNameFrom(sites, radiusKm, lat, lon) {
   return at.site.kind === "basin" ? `In the ${at.site.name}` : at.site.name;
 }
 
+/**
+ * Where a J2000 direction (any length) is from a place on `world`: its hour angle
+ * (degrees west of the line from north to south overhead, round the world's
+ * axis: it grows as the sky turns), and its azimuth (degrees from north, through
+ * east) and altitude.
+ */
+function localOf(world, dir, lat, lon, ms) {
+  const u = surfaceDirection(world, lat, lon, ms);
+  const p = WORLDS[world].axes(ms).z;
+  const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const e = cross(p, u); // east (along the ground, and across the meridian)
+  const n = cross(u, e); // north along the ground
+  const m = cross(e, p); // out from the axis, through the meridian above you
+  const r = Math.hypot(dir.x, dir.y, dir.z);
+  return {
+    hourAngle: Math.atan2(-dot(dir, e), dot(dir, m)) / D2R,
+    az: (Math.atan2(dot(dir, e), dot(dir, n)) / D2R + 360) % 360,
+    alt: Math.asin(Math.max(-1, Math.min(1, dot(dir, u) / r))) / D2R,
+  };
+}
+
 /** How far east (+) or west (−) of the line from north to south overhead a J2000 direction is (any length). */
 function eastOf(world, dir, lat, lon, ms) {
   const up = surfaceDirection(world, lat, lon, ms);
@@ -87,10 +109,14 @@ function altitudeOf(world, dir, lat, lon, ms) {
  * Each is the next one after `start` (null if none in the window).
  *
  * `highest` is the top of the next stretch it's up (the one it's in, if it's
- * still to climb). On Mercury, near the Sun, the Sun can stop and go back for a
- * while: where that happens at the top, it crosses the meridian (where it's
- * highest) three times, days apart, and `from` and `to` say when it first and
- * last does (with `ms` halfway). Something that never sets: its next highest.
+ * still to climb). Something that never sets: its next highest.
+ *
+ * On Mercury, near the Sun, the Sun stops in the sky and goes back for a while.
+ * If it does that while it's up, in that stretch, `still` says when: { from, to,
+ * ms, alt, az }, from when it first gets to the patch of sky it loops over to
+ * when it leaves it, with `ms` in the middle, and where that is. Where the loop
+ * comes at noon (near 0° and 180° longitude), it crosses the meridian three times,
+ * and `highest` is the middle of them.
  */
 export function riseSetOn(world, place, towards, start, { days = 30, stepHours = 3 } = {}) {
   const { lat, lon } = place;
@@ -175,9 +201,72 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
     }
     crossings.push((ta + tb) / 2);
   }
-  if (crossings.length < 2) return { rise, set, highest: top, always };
-  const [from, to] = [crossings[0], crossings[crossings.length - 1]];
-  return { rise, set, highest: { ms: (from + to) / 2, alt: top.alt, from, to }, always };
+  const highest =
+    crossings.length < 2 ? top : { ms: (crossings[0] + crossings[crossings.length - 1]) / 2, alt: top.alt };
+  const local = (ms) => localOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
+  return { rise, set, highest, always, still: stillIn(samples.slice(a, b + 1), (ms) => local(ms).hourAngle, local) };
+}
+
+/**
+ * The stretch, in `samples` (all of them while it's up, a step apart), when it
+ * stops and goes back for a while: its hour angle, which grows as the sky turns,
+ * shrinks. From when it first reaches the hour angle it'll go back to, to when
+ * it passes the one it turned back at; null if it doesn't, or the loop isn't all
+ * while it's up.
+ */
+function stillIn(samples, hourAngle, local) {
+  if (samples.length < 3) return null;
+  // (Unwrapped, so it only ever grows by a little or shrinks by a little.)
+  const ha = [];
+  for (const { ms } of samples) {
+    let h = hourAngle(ms);
+    if (ha.length) h += 360 * Math.round((ha[ha.length - 1] - h) / 360);
+    ha.push(h);
+  }
+  const unwrap = (h, near) => h + 360 * Math.round((near - h) / 360);
+  const haAt = (ms, near) => unwrap(hourAngle(ms), near);
+  const back = ha.findIndex((h, i) => i > 0 && i < ha.length - 1 && h > ha[i - 1] && h >= ha[i + 1]);
+  if (back < 0) return null;
+  const on = ha.findIndex((h, i) => i > back && i < ha.length - 1 && h <= ha[i - 1] && h < ha[i + 1]);
+  if (on < 0) return null;
+  /** Where it turns, to within a few minutes (`sign` 1 for the furthest it gets, −1 for where it turns back from). */
+  const turn = (i, sign) => {
+    let [a, b] = [samples[i - 1].ms, samples[i + 1].ms];
+    while (b - a > 120000) {
+      const m1 = a + (b - a) / 3;
+      const m2 = b - (b - a) / 3;
+      if (sign * haAt(m1, ha[i]) < sign * haAt(m2, ha[i])) a = m1;
+      else b = m2;
+    }
+    const ms = (a + b) / 2;
+    return { ms, h: haAt(ms, ha[i]) };
+  };
+  const furthest = turn(back, 1);
+  const turnsBack = turn(on, -1);
+  /** When, between samples i and j, it's at hour angle `h` (going forward). */
+  const when = (i, j, h) => {
+    if (i < 0 || j >= samples.length) return null;
+    let [a, b] = [samples[i].ms, samples[j].ms];
+    if (!(haAt(a, h) <= h && haAt(b, h) >= h)) return null;
+    while (b - a > 60000) {
+      const mid = (a + b) / 2;
+      if (haAt(mid, h) < h) a = mid;
+      else b = mid;
+    }
+    return (a + b) / 2;
+  };
+  // Reaching, before it goes back, the hour angle it'll go back to; and passing, after,
+  // the one it went back from.
+  let i = back;
+  while (i > 0 && ha[i - 1] > turnsBack.h) i--;
+  const from = when(i - 1, i, turnsBack.h);
+  let j = on;
+  while (j < ha.length - 1 && ha[j + 1] < furthest.h) j++;
+  const to = when(j, j + 1, furthest.h);
+  if (from == null || to == null) return null;
+  const ms = (from + to) / 2;
+  const { alt, az } = local(ms);
+  return { from, to, ms, alt, az };
 }
 
 const maxOf = (x, y) => (y.alt > x.alt ? y : x);

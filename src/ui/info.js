@@ -113,6 +113,7 @@ const FEATURE_KIND = {
   mast: "Mast",
 };
 const OUT_OF_SIGHT = "Out of sight from here: below the horizon, or behind the hills";
+const WAYS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const NO_PLANETS = "<p class=note>None above the horizon right now.</p>";
 const STARS_TIP =
   "<p class=note>Turn off the <strong>Atmosphere</strong> layer to see the stars and planets that are up there right now.</p>";
@@ -369,22 +370,24 @@ export function createInfo({
     const rs = timesOn(s, key, towards);
     const t = (v) =>
       v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTimeFrom(v, loc, ms));
-    // (On Mercury, the Sun can stay at its highest for a couple of weeks: from when it first
-    // gets there to when it last does, going to the middle.)
-    const { from, to } = rs.highest;
-    const top =
-      from != null
-        ? whenButton(
-            what.type,
-            what.id,
-            rs.highest.ms,
-            loc,
-            what.name,
-            formatDateSpan(from, to, loc, ms),
-            `Go to the middle of it, ${formatDateTimeFrom(rs.highest.ms, loc, ms)},`
-          )
-        : t(rs.highest.ms);
-    const highest = `<dt>Highest</dt><dd>${top} · ${Math.round(rs.highest.alt)}°</dd>`;
+    let highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
+    // (On Mercury, the Sun can stop for a couple of weeks: from when it gets to the patch of
+    // sky it loops over to when it leaves it, going to the middle. In order with the highest.)
+    const still = rs.still;
+    if (still) {
+      const span = whenButton(
+        what.type,
+        what.id,
+        still.ms,
+        loc,
+        what.name,
+        formatDateSpan(still.from, still.to, loc, ms),
+        `Go to the middle of it, ${formatDateTimeFrom(still.ms, loc, ms)},`
+      );
+      const where = still.alt > 89 ? "overhead" : `${Math.round(still.alt)}° up, ${compassPoint(still.az)}`;
+      const row = `<dt>Stands still</dt><dd>${span} · ${where}</dd>`;
+      highest = still.ms < rs.highest.ms ? row + highest : highest + row;
+    }
     if (rs.always === "up") return `<dt>Rise / set</dt><dd>Never sets here</dd>${highest}`;
     if (rs.always === "down") return "<dt>Rise / set</dt><dd>Never rises here</dd>";
     return `<dt>Rises</dt><dd>${t(rs.rise)}</dd>${highest}<dt>Sets</dt><dd>${t(rs.set)}</dd>`;
@@ -731,13 +734,21 @@ export function createInfo({
    * On Mercury: when the Sun next stays at its highest for days, stopping and going
    * back a little near noon (only near 0° and 180° longitude). Or "".
    */
-  function sunLingers(s) {
-    const { from, to, alt } = timesOn(s, "sun", towardsOf(s, Body.Sun)).highest;
-    if (from == null) return "";
-    const days = Math.round((to - from) / DAY);
+  function sunStill(s) {
+    const rs = timesOn(s, "sun", towardsOf(s, Body.Sun));
+    const still = rs.still;
+    if (!still) return "";
+    const days = Math.round((still.to - still.from) / DAY);
     const date = (t) => formatShortDate(t, s.loc);
-    const where = alt > 89 ? "straight overhead" : "at its highest";
-    return `<p class="note">Around noon here, the Sun stays ${where} for ${days} days: it gets there on ${date(from)} and only moves on from ${date(to)}, stopping, going back a little and crossing again in between. That’s when Mercury’s nearest the Sun, going round it so fast that for a while it outruns its own turning.</p>`;
+    const why =
+      "That’s when Mercury’s nearest the Sun, going round it so fast that for a while it outruns its own turning";
+    // At noon (near 0° and 180° longitude), at the top of the sky; anywhere else, partway up.
+    if (rs.highest.ms >= still.from && rs.highest.ms <= still.to) {
+      const where = still.alt > 89 ? "straight overhead" : "at its highest";
+      return `<p class="note">Around noon here, the Sun stays ${where} for ${days} days: from ${date(still.from)} to ${date(still.to)} it stops, goes back a little and crosses again, and then moves on. ${why}.</p>`;
+    }
+    const later = still.ms > rs.highest.ms;
+    return `<p class="note">For ${days} days, from ${date(still.from)} to ${date(still.to)}, the Sun hardly moves, ${Math.round(still.alt)}° up in the ${WAYS[Math.round(still.az / 45) % 8]}: it stops, goes back a little and then carries on. ${why}, and it’s why the ${later ? "afternoon" : "morning"} here lasts longer than the ${later ? "morning" : "afternoon"}.</p>`;
   }
 
   function sunOnPlanet(s, full) {
@@ -753,7 +764,7 @@ export function createInfo({
       <dt>Sunshine</dt><dd>${(k * k).toFixed(1)} times as bright as on the Earth</dd>
       <dt>A day here</dt><dd>${Math.round(MERCURY_DAY_DAYS)} Earth days, sunrise to sunrise</dd>
     </dl>
-    ${sunLingers(s)}
+    ${sunStill(s)}
     <p class="note">How a day works here: Mercury turns round once every 59 Earth days, but it’s also going round the Sun, once every 88 days, and that carries the Sun slowly back the other way across its sky. Put together, the Sun takes 176 Earth days to come round from one sunrise to the next: about three months of daylight, then three months of night. So a day here lasts two of Mercury’s years.</p>
     <p class="note">Mercury’s path round the Sun is stretched: at its nearest it’s 46 million km away, at its furthest 70 million, and the Sun looks half as wide again at its nearest. Near the Sun, Mercury speeds up so much that for about a week it goes round faster than it turns. Then the Sun stops in the sky, goes back a little way, and carries on. Where that happens around noon (near 0° and 180° longitude), the Sun hangs at its highest for a couple of weeks; around sunrise or sunset (near 90° E and W), it rises, sets and rises again, or sets, rises and sets again.</p>
     <p class="note">With no air, the sky stays black all day, and the Sun is a hard white disc with no glow round it. The ground reaches 430 °C at noon, and falls to −180 °C in the long night.</p></div>`;
@@ -842,7 +853,7 @@ export function createInfo({
     return {
       head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Mercury · ${sky.sun.alt > 0 ? "day" : "night"}</p></div>`,
       body: `<div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}
-        <p class="note">${sunCloser(s).toFixed(1)} times as wide as it looks from the Earth right now, and ${(sunCloser(s) ** 2).toFixed(1)} times as bright.</p>${sunLingers(s)}</div>
+        <p class="note">${sunCloser(s).toFixed(1)} times as wide as it looks from the Earth right now, and ${(sunCloser(s) ** 2).toFixed(1)} times as bright.</p>${sunStill(s)}</div>
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       ${siteNote(s)}

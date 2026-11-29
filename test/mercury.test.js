@@ -156,28 +156,42 @@ describe("places on Mercury", () => {
   });
 });
 
-describe("the Sun lingering at its highest", () => {
-  const start = Date.parse("2026-11-29T10:55:00Z");
+describe("the Sun standing still", () => {
+  const start = Date.parse("2026-12-15T08:04:00Z");
   const sun = towardsFrom(A.Body.Sun);
   const at = (lat, lon) => riseSetOn("mercury", { lat, lon }, sun, start, { days: 180, stepHours: 12 });
 
-  it("stays overhead at a hot pole for about two weeks round perihelion, crossing three times", () => {
-    const { highest, rise, set } = at(0, 0);
-    expect(highest.from).toBeDefined();
-    expect((highest.to - highest.from) / 86400000).toBeGreaterThan(12);
-    expect((highest.to - highest.from) / 86400000).toBeLessThan(16);
-    expect(Math.abs(highest.ms - PERIHELION) / 86400000).toBeLessThan(1);
-    expect(highest.alt).toBeGreaterThan(89.9);
+  it("stays overhead at a hot pole for a couple of weeks round perihelion, highest in the middle", () => {
+    const { highest, still, rise, set } = at(0, 0);
+    expect((still.to - still.from) / 86400000).toBeGreaterThan(12);
+    expect((still.to - still.from) / 86400000).toBeLessThan(18);
+    expect(Math.abs(still.ms - PERIHELION) / 86400000).toBeLessThan(1);
+    expect(still.alt).toBeGreaterThan(89.5);
+    expect(highest.ms).toBeGreaterThan(still.from);
+    expect(highest.ms).toBeLessThan(still.to);
     // The day is the same length either side of the middle of it.
     expect(Math.abs(highest.ms - rise - (set - highest.ms)) / 86400000).toBeLessThan(1);
   });
 
-  it("lingers at its highest well away from the equator too, as long as it's at noon", () => {
-    expect(at(40, 0).highest.from).toBeDefined();
-    expect(at(40, 0).highest.alt).toBeCloseTo(50, 0);
+  it("stops partway down the afternoon sky where noon comes weeks before perihelion", () => {
+    // Where MESSENGER came down: 30° up in the south-west, from late April to mid-May 2027.
+    const { still, highest, rise, set } = at(54.4398, -149.8795);
+    expect(still.alt).toBeCloseTo(30, 0);
+    expect(still.az).toBeGreaterThan(200);
+    expect(still.az).toBeLessThan(230);
+    expect(still.from).toBeGreaterThan(Date.parse("2027-04-24"));
+    expect(still.to).toBeLessThan(Date.parse("2027-05-16"));
+    // So the afternoon lasts twice as long as the morning.
+    expect((set - highest.ms) / (highest.ms - rise)).toBeGreaterThan(1.8);
   });
 
-  it("just has a highest moment where the Sun stops in the morning or the evening", () => {
-    for (const lon of [10, 45, 90]) expect(at(0, lon).highest.from, `${lon}`).toBeUndefined();
+  it("stops at the same time all over Mercury: it's Mercury's motion, not where you are", () => {
+    const [a, b] = [at(40, 0).still, at(0, 10).still];
+    expect(Math.abs(a.from - b.from)).toBeLessThan(3600000);
+    expect(Math.abs(a.to - b.to)).toBeLessThan(3600000);
+  });
+
+  it("doesn't count a stop that's partly below the horizon (the warm poles: it rises or sets again instead)", () => {
+    for (const lon of [90, -90]) expect(at(0, lon).still, `${lon}`).toBeNull();
   });
 });
