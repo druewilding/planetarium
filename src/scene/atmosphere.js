@@ -10,7 +10,8 @@
 
 import * as THREE from "three";
 
-import { EARTH_RADIUS_KM } from "../constants.js";
+import { CLOUDS } from "../clouds.js";
+import { EARTH_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
 import { BELOW_HORIZON_FADE, GLOW_AZ, GLOW_ROWS, glowAt } from "../lightpollution.js";
 
 export const ATMOSPHERES = {
@@ -33,7 +34,32 @@ export const ATMOSPHERES = {
     // Natural night-sky glow (airglow + zodiacal + starlight) ≈ 21.6 mag/arcsec².
     nightGlow: [2.1e-4, 2.5e-4, 3.2e-4],
     extinctionK: 0.2, // magnitudes per airmass, V band
+    // Under (or in) cloud: the overcast's luminance overhead (cd/m², RGB), and its
+    // `overcastShape` (0: as bright every way, as in fog; 1: three times as bright
+    // overhead as at the horizon). None on the Earth: see clouds.js.
+    overcast: [0, 0, 0],
+    overcastShape: 1,
   },
+};
+
+// The thin air above Venus's clouds, drawn as the Earth's is, from their top: its
+// "ground" is the top of the clouds (the globe below you, drawn in earth.js). By
+// then it's as thin as the Earth's 25 km up, but it's carbon dioxide, which scatters
+// more, and it's cold, so it thins quickly (by e every 5 km). Over it, a high haze of
+// tiny droplets whitens the sky round the Sun. Below the top, see clouds.js.
+const venusThinning = 0.106; // its scattering at the cloud tops, as a share of the Earth's at sea level
+ATMOSPHERES.venus = {
+  ...ATMOSPHERES.earth,
+  planetRadius: VENUS_RADIUS_KM + CLOUDS.top,
+  height: 40,
+  observerHeight: 5,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * venusThinning),
+  rayleighScale: 4.9,
+  mie: [0.05, 0.05, 0.05],
+  mieScale: 4,
+  mieG: 0.7,
+  ozone: [0, 0, 0],
+  extinctionK: 0.25,
 };
 
 export const NONE = {
@@ -67,6 +93,8 @@ uniform float uOzoneC;
 uniform float uOzoneW;
 uniform vec3 uGlow;
 uniform float uAmbient; // lux of skylight, re-scattered isotropically (cheap multiple scattering)
+uniform vec3 uOvercast; // in or under cloud (see ATMOSPHERES.earth.overcast)
+uniform float uOvercastShape;
 uniform sampler2D uCity; // light pollution: the glow of towns (see lightpollution.js), in mcd/m²
 uniform float uCityScale;
 
@@ -153,7 +181,8 @@ void main() {
     ? uCityScale * texture2D(uCity, vec2(vUv.x + 0.5 / ${GLOW_AZ}.0, sqrt(max(alt, 0.0) / (0.5 * PI)))).rgb
       * exp(min(alt, 0.0) / ${((BELOW_HORIZON_FADE * Math.PI) / 180).toFixed(5)})
     : vec3(0.0);
-  gl_FragColor = vec4(total + uGlow + city, 1.0);
+  float over = mix(1.0, (1.0 + 2.0 * max(sin(alt), 0.0)) / 3.0, uOvercastShape);
+  gl_FragColor = vec4(total + uGlow + city + uOvercast * over, 1.0);
 }
 `;
 
@@ -199,6 +228,8 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     uOzoneW: { value: 15 },
     uGlow: { value: new THREE.Vector3() },
     uAmbient: { value: 0 },
+    uOvercast: { value: new THREE.Vector3() },
+    uOvercastShape: { value: 1 },
     uCity: { value: null },
     uCityScale: { value: 0 },
   };
@@ -242,6 +273,8 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     genUniforms.uOzoneC.value = p.ozoneCenter;
     genUniforms.uOzoneW.value = p.ozoneWidth;
     genUniforms.uGlow.value.fromArray(p.nightGlow);
+    genUniforms.uOvercast.value.fromArray(p.overcast ?? [0, 0, 0]);
+    genUniforms.uOvercastShape.value = p.overcastShape ?? 1;
     genUniforms.uCityScale.value = p.cityGlow && p.cityGlow.table === cityTable ? 1e-3 * p.cityGlow.strength : 0;
   }
 
@@ -356,6 +389,10 @@ export function skyRadiance(p, dir, lights, n = 12, m = 6, ambient = 0) {
     if (disc >= 0) tMax = Math.min(tMax, -r0 * dir.y - Math.sqrt(disc));
   }
   const total = [...p.nightGlow];
+  if (p.overcast) {
+    const over = 1 + ((1 + 2 * Math.max(dir.y, 0)) / 3 - 1) * (p.overcastShape ?? 1);
+    for (let c = 0; c < 3; c++) total[c] += p.overcast[c] * over;
+  }
   if (p.cityGlow?.strength > 0) {
     const city = glowAt(p.cityGlow.table, dir);
     for (let c = 0; c < 3; c++) total[c] += p.cityGlow.strength * city[c];

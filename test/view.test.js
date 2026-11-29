@@ -1,6 +1,16 @@
+import { Quaternion, Vector3 } from "three";
 import { describe, expect, test } from "vitest";
 
-import { DEFAULT_FOV, MIN_FOV, orbitFov, overviewZoom } from "../src/ui/view.js";
+import {
+  DEFAULT_FOV,
+  driveGoesOn,
+  freeCarry,
+  MIN_FOV,
+  orbitFov,
+  outOfSightView,
+  overviewZoom,
+  uprightCarry,
+} from "../src/ui/view.js";
 
 describe("zooming back out at the overview", () => {
   test("on the ground: back out to the usual 80°, from a planet, a star or a galaxy", () => {
@@ -22,5 +32,69 @@ describe("zooming back out at the overview", () => {
     expect(orbitFov(0.1)).toBe(50);
     expect(orbitFov(70)).toBe(70);
     expect(orbitFov(140)).toBe(100);
+  });
+});
+
+// The motor drive: Look at it, with time sped up, keeps turning the view to follow.
+describe("the motor drive", () => {
+  // (Up y, north −z, east x: as the world frame is.)
+  const towards = (alt, az) => {
+    const a = (alt * Math.PI) / 180;
+    const z = (az * Math.PI) / 180;
+    return new Vector3(Math.cos(a) * Math.sin(z), Math.sin(a), -Math.cos(a) * Math.cos(z));
+  };
+
+  test("on the ground, turns the view by the change in height and bearing", () => {
+    const { alt, az } = uprightCarry(towards(20, 100), towards(22.5, 103));
+    expect(alt).toBeCloseTo(2.5, 6);
+    expect(az).toBeCloseTo(3, 6);
+  });
+
+  test("on the ground, takes the short way round past north", () => {
+    expect(uprightCarry(towards(10, 359), towards(10, 1)).az).toBeCloseTo(2, 6);
+    expect(uprightCarry(towards(10, 1), towards(10, 359)).az).toBeCloseTo(-2, 6);
+  });
+
+  test("in space, turns the view so what was ahead is still ahead", () => {
+    const from = new Vector3(0, 0, -1);
+    const to = new Vector3(0.3, 0.2, -1).normalize();
+    const orient = new Quaternion(); // looking along −z, at `from`
+    freeCarry(orient, from, to);
+    const ahead = new Vector3(0, 0, -1).applyQuaternion(orient);
+    expect(ahead.distanceTo(to)).toBeLessThan(1e-9);
+  });
+
+  const going = { same: true, dir: new Vector3(0, 0, -1), turnedAt: 100, since: 200, busy: false, hidden: false };
+
+  test("keeps going while what it follows is selected and in sight", () => {
+    expect(driveGoesOn(going)).toBe(true);
+    // (Turning the view before it started doesn't count.)
+    expect(driveGoesOn({ ...going, turnedAt: 200 })).toBe(true);
+  });
+
+  test("stops when you turn the view, choose something else, or lose sight of it", () => {
+    expect(driveGoesOn({ ...going, turnedAt: 250 })).toBe(false);
+    expect(driveGoesOn({ ...going, same: false })).toBe(false);
+    expect(driveGoesOn({ ...going, dir: null })).toBe(false);
+    expect(driveGoesOn({ ...going, hidden: true })).toBe(false);
+  });
+
+  test("stops when something else is moving the view or you (the sensor, a flight)", () => {
+    expect(driveGoesOn({ ...going, busy: true })).toBe(false);
+  });
+});
+
+describe("when what the motor drive's following goes out of sight", () => {
+  test("on the ground, zooms back out to the usual view, facing where it set", () => {
+    expect(outOfSightView({ az: 243, aloft: false, fov: 0.1, horizonAlt: 22 })).toEqual({
+      az: 243,
+      alt: 22,
+      fov: DEFAULT_FOV,
+    });
+  });
+
+  test("up above, zooms out as Reset zoom does, still looking the same way", () => {
+    expect(outOfSightView({ az: 243, aloft: true, fov: 0.1, horizonAlt: 22 })).toEqual({ fov: 50 });
+    expect(outOfSightView({ az: 243, aloft: true, fov: 70, horizonAlt: 22 })).toEqual({ fov: 70 });
   });
 });

@@ -2,14 +2,18 @@ import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { A, altAz, horizonFrame } from "../src/astro.js";
+import { sunOverhead } from "../src/places.js";
 import {
   alongGreatCircle,
+  globeRadiusKm,
   hasAir,
   isPlanetWorld,
   isWorld,
+  landFall,
   latLonOf,
   litPartInView,
   moonAxes,
+  nextHeight,
   placeUnder,
   positionOn,
   risenPart,
@@ -255,8 +259,9 @@ describe("risenPart", () => {
 });
 
 describe("each world's settings", () => {
-  it("knows which have air: only the Earth, so far", () => {
+  it("knows which have air: the Earth and Venus", () => {
     expect(hasAir("earth")).toBe(true);
+    expect(hasAir("venus")).toBe(true);
     expect(hasAir("moon")).toBe(false);
     expect(hasAir("mercury")).toBe(false);
     expect(hasAir("constructor")).toBe(false);
@@ -266,11 +271,23 @@ describe("each world's settings", () => {
     for (const w of Object.values(WORLDS)) {
       expect(w.albedo).toBeGreaterThan(0);
       expect(w.albedo).toBeLessThan(1);
-      const { rise, highest, glideEnd, leave } = w.heights;
-      expect(leave).toBeLessThan(rise);
+      const { rise, highest, glideEnd, leave, arrive } = w.heights;
+      expect(leave).toBeLessThan(highest);
       expect(rise).toBeLessThan(highest);
       expect(glideEnd).toBeLessThan(highest);
+      // (Off a world wrapped in cloud, from above them, and to it, down to just above them.)
+      if (w.clouds) {
+        expect(leave).toBeGreaterThan(w.clouds.top);
+        expect(rise).toBeGreaterThan(w.clouds.top);
+        expect(arrive).toBeGreaterThan(w.clouds.top);
+        expect(arrive).toBeLessThan(glideEnd);
+      } else expect(leave).toBeLessThan(rise);
     }
+  });
+
+  it("draws Venus from above as the top of its clouds", () => {
+    expect(globeRadiusKm("venus")).toBeCloseTo(6051.8 + 70, 1);
+    expect(globeRadiusKm("mercury")).toBe(WORLDS.mercury.radiusKm);
   });
 
   it("keeps you well within each world's own pull, at the highest", () => {
@@ -283,5 +300,73 @@ describe("each world's settings", () => {
     expect(WORLDS.earth.day).toBeUndefined();
     expect(WORLDS.moon.day.days).toBeCloseTo(29.53, 2);
     expect(WORLDS.mercury.day.days).toBeCloseTo(175.94, 2);
+    expect(WORLDS.venus.day.days).toBeCloseTo(116.75, 2);
+  });
+});
+
+describe("Venus", () => {
+  it("turns backwards, once in 243 days", () => {
+    const { x, y } = WORLDS.venus.axes(MS);
+    const later = WORLDS.venus.axes(MS + 86400000).x;
+    // (0° longitude moves west: towards −y, the way to 90° W.)
+    const moved = { x: later.x - x.x, y: later.y - x.y, z: later.z - x.z };
+    expect(moved.x * y.x + moved.y * y.y + moved.z * y.z).toBeLessThan(0);
+    expect(angle(WORLDS.venus.axes(MS + 243.0185 * 86400000).x, x)).toBeLessThan(0.1);
+  });
+
+  it("has its north pole on the same side as the Earth's", () => {
+    expect(WORLDS.venus.axes(MS).z.z).toBeGreaterThan(0.8);
+  });
+
+  it("brings the Sun back overhead after a day of 117 Earth days", () => {
+    const at = (ms) => sunOverhead("venus", ms).lon;
+    const turned = ((((at(MS + WORLDS.venus.day.days * 86400000) - at(MS)) % 360) + 540) % 360) - 180;
+    expect(Math.abs(turned)).toBeLessThan(2);
+    // (And it moves west to east across the ground, the opposite of the Earth: it rises in the west.)
+    const step = ((((at(MS + 86400000) - at(MS)) % 360) + 540) % 360) - 180;
+    expect(step).toBeGreaterThan(2);
+  });
+});
+
+describe("nextHeight", () => {
+  it("goes three times as high or low, between the lowest and the highest", () => {
+    expect(nextHeight("earth", 20000, true)).toBe(60000);
+    expect(nextHeight("earth", 300, false)).toBe(100);
+    expect(nextHeight("earth", 2, false)).toBe(1);
+    expect(nextHeight("moon", 40000, true)).toBe(WORLDS.moon.heights.highest);
+  });
+
+  it("stops at each of Venus's heights through its clouds, and goes on by threes above them", () => {
+    const down = [];
+    for (let km = 675; km > 1;) down.push((km = nextHeight("venus", km, false)));
+    expect(down).toEqual([225, 75, 66, 60, 52, 40, 20, 5, 1]);
+    const up = [];
+    for (let km = 1; km < 600;) up.push((km = nextHeight("venus", km, true)));
+    expect(up).toEqual([5, 20, 40, 52, 60, 66, 75, 225, 675]);
+    // (From a height between them, a link's say, on to the next.)
+    expect(nextHeight("venus", 100, false)).toBe(75);
+    expect(nextHeight("venus", 30, true)).toBe(40);
+    expect(nextHeight("venus", 30, false)).toBe(20);
+  });
+});
+
+describe("the land below, rising", () => {
+  it("fades into the globe between 3 and 15 km up, over a world with no clouds", () => {
+    for (const w of ["earth", "moon", "mercury"]) {
+      expect(landFall(w, 0)).toBe(0);
+      expect(landFall(w, 3)).toBe(0);
+      expect(landFall(w, 9)).toBeCloseTo(0.5, 5);
+      expect(landFall(w, 15)).toBe(1);
+    }
+  });
+
+  it("stays, solid, all the way up through Venus's clouds, and goes once you're out over them", () => {
+    const top = WORLDS.venus.clouds.top;
+    // (At every stop below their top, it's there to hide what's below the horizon.)
+    for (const km of WORLDS.venus.heights.stops.filter((s) => s <= top))
+      expect(landFall("venus", km), `${km} km`).toBe(0);
+    expect(landFall("venus", top + 1)).toBeCloseTo(0.5, 5);
+    expect(landFall("venus", top + 2)).toBe(1);
+    expect(landFall("venus", WORLDS.venus.heights.arrive)).toBe(1);
   });
 });

@@ -5,6 +5,7 @@
 import { A } from "./astro.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "./mercury.js";
+import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
 
 /** Where the Sun is overhead on a world at an instant (from its centre), for day and night on its map. */
@@ -29,6 +30,13 @@ const KINDS = {
   basin: "Basin",
   plain: "Plain",
   scarp: "Cliff",
+  mountain: "Mountains",
+  volcano: "Volcano",
+  highland: "Highland",
+  channel: "Channel",
+  chasma: "Rift valley",
+  corona: "Corona",
+  patera: "Caldera",
   point: "",
 };
 
@@ -46,6 +54,8 @@ export const PLACES = {
     placeName: moonPlaceName,
     map: "textures/moon.jpg",
     search: "Search the Moon: Apollo 11, Tycho…",
+    mapName: "Map of the Moon",
+    hint: "Click a dot to stand at that place (landings, craters, seas, the poles), or anywhere else for that exact spot. The near side, always facing the Earth, is in the middle. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now.",
     describe: (s) => (s.kind === "landing" ? `Landing · ${s.year}` : KINDS[s.kind]),
     overhead: [{ name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => subEarthPoint(ms) }],
   },
@@ -55,10 +65,28 @@ export const PLACES = {
     placeName: mercuryPlaceName,
     map: "textures/mercury.jpg",
     search: "Search Mercury: Caloris, Kuiper…",
+    mapName: "Map of Mercury",
+    hint: "Click a dot to stand at that place (craters, basins, cliffs, the hot poles), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now: a night on Mercury lasts almost three months.",
     describe: (s) => (s.kind === "landing" ? `Crashed · ${s.year}` : KINDS[s.kind]),
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("mercury", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("mercury", ms) },
+    ],
+  },
+  // (Its map is Magellan's radar, which sees through the clouds: bright where the ground's
+  // rough, tinted like the light down there. No eye could see it like this.)
+  venus: {
+    sites: VENUS_SITES,
+    siteAt: venusSiteAt,
+    placeName: venusPlaceName,
+    map: "textures/venus.jpg",
+    search: "Search Venus: Maxwell Montes, Venera 13…",
+    mapName: "Radar map of Venus",
+    hint: "Click a dot to stand at that place (landings, mountains, volcanoes, highlands, craters), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Magellan’s radar map, which sees through the clouds: bright where the ground is rough, and tinted like the dim orange light down there. The shading shows where it is night right now: a night on Venus lasts two months.",
+    describe: (s) => (s.kind === "landing" ? `Landing · ${s.year}` : KINDS[s.kind]),
+    overhead: [
+      { name: "Sun overhead", note: "Where it’s noon, above the clouds", at: (ms) => sunOverhead("venus", ms) },
+      { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("venus", ms) },
     ],
   },
 };

@@ -12,7 +12,7 @@ const POINTS = 128;
 const OPACITY = 0.45;
 const RADIUS = 990; // (on the sky, just inside the moons' points)
 
-/** `defs`: SATELLITES. */
+/** `defs`: SATELLITES (and our Moon, `orbitColor` "moon", round the Earth seen from another planet). */
 export function createMoonOrbits(sharedUniforms, glsl, defs) {
   const group = new THREE.Group();
   const lines = defs.map((def) => {
@@ -21,7 +21,9 @@ export function createMoonOrbits(sharedUniforms, glsl, defs) {
     geom.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(POINTS), 1));
     const material = new THREE.ShaderMaterial({
       uniforms: {
-        uColor: { value: new THREE.Color().setStyle(ORBIT_COLORS[def.parent], THREE.LinearSRGBColorSpace) },
+        uColor: {
+          value: new THREE.Color().setStyle(ORBIT_COLORS[def.orbitColor ?? def.parent], THREE.LinearSRGBColorSpace),
+        },
         uOpacity: { value: OPACITY },
         uRefract: sharedUniforms.uRefract,
         uStereo: sharedUniforms.uStereo,

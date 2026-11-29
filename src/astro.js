@@ -6,7 +6,14 @@
 import * as A from "astronomy-engine";
 import { Matrix4, Vector3 } from "three";
 
-import { AU_KM, EARTH_RADIUS_KM, MERCURY_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "./constants.js";
+import {
+  AU_KM,
+  EARTH_RADIUS_KM,
+  MERCURY_RADIUS_KM,
+  MOON_RADIUS_KM,
+  SUN_RADIUS_KM,
+  VENUS_RADIUS_KM,
+} from "./constants.js";
 import { earthShadow, moonInShadow } from "./eclipses.js";
 
 export { AU_KM, MOON_RADIUS_KM, SUN_RADIUS_KM };
@@ -30,7 +37,14 @@ export const PLANETS = [
     albedo: 0.14,
     rocky: true,
   },
-  { id: "Venus", name: "Venus", radiusKm: 6051.8, color: [1.0, 0.97, 0.88], surface: [1.0, 0.95, 0.8], albedo: 0.69 },
+  {
+    id: "Venus",
+    name: "Venus",
+    radiusKm: VENUS_RADIUS_KM,
+    color: [1.0, 0.97, 0.88],
+    surface: [1.0, 0.95, 0.8],
+    albedo: 0.69,
+  },
   {
     id: "Mars",
     name: "Mars",

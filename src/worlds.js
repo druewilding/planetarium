@@ -5,13 +5,21 @@
 //
 // On the Moon, latitude and longitude are its own (selenographic): 0° N 0° E is
 // the middle of the side that faces the Earth, and east is towards the Sea of
-// Crises, as on maps of the Moon since 1961. On Mercury, east longitudes too,
-// as MESSENGER's maps have them.
+// Crises, as on maps of the Moon since 1961. On Mercury and Venus, east longitudes
+// too, as MESSENGER's and Magellan's maps have them.
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
-import { EARTH_RADIUS_KM, MERCURY_DAY_DAYS, MERCURY_RADIUS_KM, MOON_DAY_DAYS } from "./constants.js";
+import { CLOUDS } from "./clouds.js";
+import {
+  EARTH_RADIUS_KM,
+  MERCURY_DAY_DAYS,
+  MERCURY_RADIUS_KM,
+  MOON_DAY_DAYS,
+  VENUS_DAY_DAYS,
+  VENUS_RADIUS_KM,
+} from "./constants.js";
 import { earthAxes } from "./space.js";
 
 /**
@@ -37,6 +45,9 @@ function bodyAxes(body, ms) {
 }
 export const moonAxes = (ms) => bodyAxes(A.Body.Moon, ms);
 export const mercuryAxes = (ms) => bodyAxes(A.Body.Mercury, ms);
+// (Venus turns backwards: its north pole is on the same side as the Earth's, but it
+// turns clockwise round it, so the Sun rises in the west.)
+export const venusAxes = (ms) => bodyAxes(A.Body.Venus, ms);
 
 const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -49,9 +60,14 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 // - `airless`: no air (the sky's black by day, no twilight, a sharp horizon).
 // - `albedo`: how much of the sunlight it sends back, as the eye sees it from up above
 //   (the Earth's is a quarter, from far off: close by, it's from its map).
+// - `rock`: off the Earth, the colour of the bare ground you stand on (RGB albedo).
 // - `heights` (km): Lift off rises to `rise`, and you can go up to `highest` (well
 //   short of where something else's pull outdoes its own); a flight to it ends its
-//   glide `glideEnd` over it, and one from it first rises `leave`.
+//   glide `glideEnd` over it, and one from it first rises `leave`. A flight to a world
+//   with `arrive` comes down only that far, and stays up; and through thick air, the
+//   height buttons stop at each of its `stops` (see nextHeight).
+// - `clouds`: where its clouds are (see clouds.js); the globe drawn from above is
+//   their top.
 // - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
 //   over a whole one (`days` long), a point every `stepHours`, a date every `markDays`.
 export const WORLDS = {
@@ -80,6 +96,7 @@ export const WORLDS = {
     axes: moonAxes,
     airless: true,
     albedo: 0.12,
+    rock: [0.12, 0.115, 0.11], // (grey, as the astronauts saw it)
     // (Well short of where the Earth's pull outdoes the Moon's.)
     heights: { rise: 5000, highest: 50000, glideEnd: 3000, leave: 100 },
     day: { days: MOON_DAY_DAYS, stepHours: 1, markDays: 1 },
@@ -101,6 +118,7 @@ export const WORLDS = {
     axes: mercuryAxes,
     airless: true,
     albedo: 0.12,
+    rock: [0.12, 0.115, 0.11],
     // (Well short of where the Sun's pull outdoes Mercury's: about 175,000 km, at its
     // nearest the Sun.)
     heights: { rise: 7500, highest: 100000, glideEnd: 5000, leave: 100 },
@@ -109,16 +127,79 @@ export const WORLDS = {
     day: { days: MERCURY_DAY_DAYS, stepHours: 4, markDays: 4 },
     planet: "Mercury", // (its id in PLANETS)
   },
+  // Venus: its longitudes run east, as Magellan's maps have them, from 0° set by the
+  // middle of the small crater Ariadne. It's wrapped in cloud, so a flight there comes in
+  // just above the clouds and stays up; from there, the − button goes down into them.
+  venus: {
+    id: "venus",
+    name: "Venus",
+    radiusKm: VENUS_RADIUS_KM,
+    companion: null,
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const v = A.HelioVector(A.Body.Venus, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: v.x - e.x, y: v.y - e.y, z: v.z - e.z };
+    },
+    axes: venusAxes,
+    albedo: 0.75, // (the clouds' top: the brightest of the planets)
+    rock: [0.1, 0.095, 0.09], // (dark basalt slabs, as Venera 13 saw them, in orange light)
+    clouds: CLOUDS,
+    // (Well short of where the Sun's pull outdoes Venus's: about a million km.) Down
+    // through the clouds: into their top, their middle (where the air's as thick as at
+    // home, and nearly as warm), near their base, and on below them.
+    heights: {
+      rise: 75,
+      highest: 250000,
+      glideEnd: 5000,
+      leave: 150,
+      arrive: 75,
+      stops: [1, 5, 20, 40, 52, 60, 66, 75],
+    },
+    day: { days: VENUS_DAY_DAYS, stepHours: 4, markDays: 4 },
+    planet: "Venus",
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth does; the Moon and Mercury don't). */
+/** Whether a world has air (the Earth and Venus do; the Moon and Mercury don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */
 export const isPlanetWorld = (world) => isWorld(world) && !!WORLDS[world].planet;
+
+/** How far out from a world's centre its globe is drawn, seen from above (km): its clouds' top, if it has them. */
+export const globeRadiusKm = (world) => WORLDS[world].radiusKm + (WORLDS[world].clouds?.top ?? 0);
+
+/**
+ * Rising off a world, how far the land below has faded into its globe: 0 standing
+ * on it, 1 gone. Over most worlds it goes between 3 and 15 km up. Under clouds, the
+ * globe drawn is their top, so the land (lost in the haze, but solid, hiding what's
+ * below the horizon) stays until you're out over them.
+ */
+export function landFall(world, km) {
+  const c = WORLDS[world].clouds;
+  const [from, to] = c ? [c.top, c.top + 2] : [3, 15];
+  const t = Math.min(1, Math.max(0, (km - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Where the height buttons take you next over a world, from `km` up: three times as
+ * high (`up`) or a third as high, or, among its `stops`, the next one. Kept between
+ * `min` and its `highest`.
+ */
+export function nextHeight(world, km, up, min = 1) {
+  const { highest, stops = [] } = WORLDS[world].heights;
+  const top = stops.length ? stops[stops.length - 1] : 0;
+  let to;
+  if (up) to = km < top * 0.999 ? stops.find((s) => s > km * 1.001) : km * 3;
+  else if (km <= top * 1.001) to = [...stops].reverse().find((s) => s < km * 0.999) ?? km / 3;
+  else to = Math.max(km / 3, top);
+  return Math.min(highest, Math.max(min, to));
+}
 
 /** The direction from a world's centre out through a place on it (J2000, a unit vector). */
 export function surfaceDirection(world, lat, lon, ms) {

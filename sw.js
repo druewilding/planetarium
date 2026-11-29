@@ -35,6 +35,7 @@ const APP_SHELL = [
   "./src/cachedfetch.js",
   "./src/climb.js",
   "./src/clock.js",
+  "./src/clouds.js",
   "./src/constants.js",
   "./src/constellations.js",
   "./src/deepsky.js",
@@ -60,6 +61,7 @@ const APP_SHELL = [
   "./src/trail.js",
   "./src/tiles.js",
   "./src/timezone.js",
+  "./src/venus.js",
   "./src/version.js",
   "./src/voyage.js",
   "./src/water.js",
@@ -97,6 +99,7 @@ const APP_SHELL = [
   "./textures/milkyway.jpg",
   "./textures/mercury.jpg",
   "./textures/moon.jpg",
+  "./textures/venus.jpg",
 ];
 
 // The import map's libraries, and the files they import in turn. `npm run

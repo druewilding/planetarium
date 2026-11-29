@@ -1,7 +1,8 @@
+import { Vector3 } from "three";
 import { describe, expect, test } from "vitest";
 
-import { A, AU_KM } from "../src/astro.js";
-import { createOrbits, orbitFade } from "../src/scene/orbits.js";
+import { A, AU_KM, OUT_AU } from "../src/astro.js";
+import { createOrbits, earthSeenDelayMs, orbitFade } from "../src/scene/orbits.js";
 import { surfaceDirection } from "../src/worlds.js";
 
 // The shaders aren't compiled here: only the lines' geometry is checked.
@@ -121,5 +122,41 @@ describe("fading with distance, on one scale for every orbit", () => {
     expect(venus).toBeGreaterThan(jupiter);
     expect(jupiter).toBeGreaterThan(neptune);
     expect(beyond).toBe(0.15);
+  });
+});
+
+describe("the Moon's orbit, seen from far off", () => {
+  test("is where the Earth was when its light left it, from another planet", () => {
+    // (From Venus at its nearest, about 0.28 AU: some 2⅓ minutes.)
+    expect(earthSeenDelayMs(0.28) / 1000).toBeCloseTo((0.28 * AU_KM) / 299792.458, 3);
+    expect(earthSeenDelayMs(0.28) / 60000).toBeCloseTo(2.33, 1);
+  });
+
+  test("isn't shifted at all close by, as by the Moon, where it would miss the Moon", () => {
+    const moonAU = 384400 / AU_KM;
+    expect(earthSeenDelayMs(moonAU)).toBe(0);
+    expect(earthSeenDelayMs(0)).toBe(0);
+    expect(earthSeenDelayMs(OUT_AU)).toBe(0);
+    expect(earthSeenDelayMs(OUT_AU * 1.01)).toBeGreaterThan(0);
+  });
+
+  test("from just above the Moon, runs right through it", () => {
+    const orbits = createOrbits(shared, glsl);
+    const m = A.GeoMoon(A.MakeTime(new Date(MS)));
+    // (About 1,760 km above its surface, on the side away from the Earth.)
+    const k = 1 + 3500 / (Math.hypot(m.x, m.y, m.z) * AU_KM);
+    const you = { x: m.x * k, y: m.y * k, z: m.z * k };
+    orbits.update(MS, you, { moonOrbit: true });
+    const toMoon = new Vector3(m.x - you.x, m.y - you.y, m.z - you.z).normalize();
+    const { geometry } = orbits.layers.moonOrbit;
+    const pos = geometry.attributes.position.array;
+    let closest = Math.PI;
+    for (let i = 0; i + 1 < geometry.drawRange.count; i++) {
+      const a = new Vector3().fromArray(pos, i * 3);
+      const b = new Vector3().fromArray(pos, i * 3 + 3);
+      for (let t = 0; t <= 1; t += 0.02) closest = Math.min(closest, a.clone().lerp(b, t).angleTo(toMoon));
+    }
+    // (Shifted as from another planet, by the light-time to the Earth's centre, it missed by 0.005°.)
+    expect((closest * 180) / Math.PI).toBeLessThan(0.002);
   });
 });

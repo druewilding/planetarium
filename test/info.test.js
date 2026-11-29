@@ -4,7 +4,15 @@ import { describe, expect, test } from "vitest";
 
 import { orbitsFrom, pathOrbit, SPACECRAFT } from "../src/spacecraft.js";
 import { formatYearDate } from "../src/timezone.js";
-import { cantRideWhy, daySpans, lightLeftNote, linkMentions, phaseName, starDistance } from "../src/ui/info.js";
+import {
+  cantRideWhy,
+  cloudsHide,
+  daySpans,
+  lightLeftNote,
+  linkMentions,
+  phaseName,
+  starDistance,
+} from "../src/ui/info.js";
 
 const { stars } = JSON.parse(readFileSync(new URL("../data/stars.json", import.meta.url), "utf8"));
 const star = (hip) => {
@@ -128,6 +136,14 @@ describe("linkMentions", () => {
     expect(link("Vega shines", { type: "star", id: 91262 })).toBe("Vega shines");
   });
 
+  test("leaves a place on a world alone, when its name starts with something in the sky, or is it", () => {
+    const withPlaces = [{ name: "Vega 2", type: null }, { name: "Copernicus", type: null }, ...targets];
+    const out = linkMentions("Like Vega 2, it dropped a balloon, long after Copernicus. Vega shines.", withPlaces);
+    expect(out).toMatch(/^Like Vega 2, it dropped a balloon, long after Copernicus\. /);
+    // (The star itself, said on its own, still links.)
+    expect(out).toMatch(/data-select="star" data-id="91262"/);
+  });
+
   test("leaves years and other numbers alone", () => {
     for (const text of [
       "Found in 1610",
@@ -241,5 +257,19 @@ describe("cantRideWhy", () => {
       /isn’t known until .*just after its launch/
     );
     expect(cantRideWhy(def("jwst"), webb, at("2021-12-25T12:00Z"), copenhagen)).toMatch(/wasn’t launched until/);
+  });
+});
+
+describe("Venus's clouds, on the cards", () => {
+  test("hide the sky in and under them, not above them or off Venus", () => {
+    expect(cloudsHide("in")).toBe(true);
+    expect(cloudsHide("below")).toBe(true);
+    expect(cloudsHide("above")).toBe(false);
+    expect(cloudsHide(null)).toBe(false);
+  });
+
+  test("hide nothing with Atmosphere turned off, which clears them away", () => {
+    expect(cloudsHide("in", false)).toBe(false);
+    expect(cloudsHide("below", false)).toBe(false);
   });
 });

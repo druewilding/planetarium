@@ -345,7 +345,12 @@ export function createGround(shared, glsl) {
     uSunLight: { value: new THREE.Vector3() },
     uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
     uMoonLight: { value: new THREE.Vector3() },
-    uAirless: { value: 0 }, // standing on the Moon: grey rock, and a sharp horizon with no haze
+    uAirless: { value: 0 }, // standing on the Moon: a sharp horizon with no haze
+    uRocky: { value: 0 }, // off the Earth: bare rock, speckled with dust (see regolith), of colour uRock
+    uRock: { value: new THREE.Vector3(0.12, 0.115, 0.11) },
+    uTint: { value: new THREE.Vector3(1, 1, 1) }, // the colour of the light on it
+    uHazeKm: { value: 0 }, // in thick air: how far you can see before the haze is e times thicker (0: as at home)
+    uEmit: { value: new THREE.Vector3() }, // light of its own (cd/m²): Venus's hot ground, at night
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -372,6 +377,11 @@ export function createGround(shared, glsl) {
       uniform vec3 uMoonDir;
       uniform vec3 uMoonLight;
       uniform float uAirless;
+      uniform float uRocky;
+      uniform vec3 uRock;
+      uniform vec3 uTint;
+      uniform float uHazeKm;
+      uniform vec3 uEmit;
       varying vec3 vDir;
 
       // The Moon's dusty ground: speckled at every scale, laid flat around you, so it
@@ -474,10 +484,13 @@ export function createGround(shared, glsl) {
         // A flat horizon fades into haze; hills and mountains stay solid.
         float hazeAmount = (1.0 - uTerrain) * (1.0 - smoothstep(0.0, 0.025, -d.y));
         hazeAmount = max(hazeAmount, distance) * (1.0 - uAirless);
+        // In air as thick as Venus's, the ground itself fades into the haze a few
+        // kilometres off (it's 2 m down from your eye, so this far away along it).
+        if (uHazeKm > 0.0) hazeAmount = max(hazeAmount, 1.0 - exp(-0.002 / max(-d.y, 1e-5) / uHazeKm));
         // (The Moon's: grey, as the astronauts saw it, darker than it looks from the
         // Earth, where it's seen against the black.)
-        vec3 albedo = mix(vec3(0.11, 0.12, 0.09), vec3(0.12, 0.115, 0.11) * regolith(d), uAirless);
-        vec3 ground = albedo * uGroundL;
+        vec3 albedo = mix(vec3(0.11, 0.12, 0.09), uRock * regolith(d), uRocky);
+        vec3 ground = albedo * uGroundL * uTint + uEmit;
         // The water map is for eye height on the ground. Risen up, the water below
         // has sunk with the land: look it up where it was seen from the ground.
         // (The map is only so detailed: rising, its shores soften, and a few hundred
@@ -509,9 +522,23 @@ export function createGround(shared, glsl) {
    * `illuminance`: horizontal illuminance in lux → ground luminance. `sun` and
    * `moon`: { dir, light: [r, g, b] lux reaching the water } for the glitter.
    */
-  /** `fall`, `floor`, `rise`: rising off the ground (see the uniforms above). */
-  function update(illuminance, terrain, sun, moon, { fall = 0, floor = 0, rise = 1, airless = false } = {}) {
+  /**
+   * `fall`, `floor`, `rise`: rising off the ground; `rock`: off the Earth, the colour of
+   * the bare ground (RGB albedo); `tint`, `hazeKm`, `emit`: see the uniforms above.
+   */
+  function update(
+    illuminance,
+    terrain,
+    sun,
+    moon,
+    { fall = 0, floor = 0, rise = 1, airless = false, rock = null, tint = [1, 1, 1], hazeKm = 0, emit = [0, 0, 0] } = {}
+  ) {
     uniforms.uAirless.value = airless ? 1 : 0;
+    uniforms.uRocky.value = rock ? 1 : 0;
+    if (rock) uniforms.uRock.value.fromArray(rock);
+    uniforms.uTint.value.fromArray(tint);
+    uniforms.uHazeKm.value = hazeKm;
+    uniforms.uEmit.value.fromArray(emit);
     uniforms.uGroundL.value = illuminance / Math.PI;
     uniforms.uFall.value = fall;
     uniforms.uFloor.value = floor;

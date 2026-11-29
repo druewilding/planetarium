@@ -29,6 +29,41 @@ export function overviewZoom(fov, aloft) {
 }
 
 /**
+ * Where the view goes when what the motor drive's following goes out of sight (sets,
+ * say), so you're not left zoomed right in on nothing: on the ground, back out to the
+ * usual view, the horizon near the bottom (`horizonAlt`), still facing `az`, the way
+ * it went; up above, out as far as Reset zoom goes there, still looking the same way.
+ */
+export function outOfSightView({ az, aloft, fov, horizonAlt }) {
+  return aloft ? { fov: orbitFov(fov) } : { az, alt: horizonAlt, fov: DEFAULT_FOV };
+}
+
+/**
+ * The motor drive's turn on the ground (see carry): how far something's moved in
+ * height and bearing (degrees), from world direction `from` to `to`.
+ */
+export function uprightCarry(from, to) {
+  const altOf = (d) => MathUtils.radToDeg(Math.asin(MathUtils.clamp(d.y, -1, 1)));
+  const azOf = (d) => MathUtils.radToDeg(Math.atan2(d.x, -d.z));
+  return { alt: altOf(to) - altOf(from), az: ((azOf(to) - azOf(from) + 540) % 360) - 180 };
+}
+
+/** And in space: turn `orient` (a quaternion, changed in place) as `from` turns to `to`. */
+export function freeCarry(orient, from, to) {
+  return orient.premultiply(new Quaternion().setFromUnitVectors(from, to)).normalize();
+}
+
+/**
+ * Whether the motor drive keeps going: while what it started on is still selected
+ * (`same`) and has a direction (`dir`), you haven't turned the view yourself since it
+ * started (`turnedAt`, `since`), nothing else is moving it or you (`busy`: the phone's
+ * sensor, a flight, landing), and it's still in sight (`hidden`: behind the land, the
+ * world below, or the clouds).
+ */
+export const driveGoesOn = ({ same, dir, turnedAt, since, busy, hidden }) =>
+  !!(same && dir) && turnedAt <= since && !busy && !hidden;
+
+/**
  * grab: optional { start(x, y), move(x, y, dt), end(gliding) }: while free (up in
  * space), a drag that `start` accepts (it returns true, e.g. one that begins on
  * the Earth) is handed over to it instead of turning the view.
@@ -39,12 +74,16 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
   let tween = null;
   const pointers = new Map();
   let dragDist = 0;
+  // (And how far one finger's moved since the fingers last changed: a turn, not a pinch,
+  // nor the last finger's twitch as it lifts after one.)
+  let turnDist = 0;
   let pinchStart = null;
   let lastMove = 0;
   const target = new Quaternion();
   const forward = new Vector3();
   let following = false; // camera currently aimed by the sensor
   let touchedAt = -Infinity; // when you last turned or zoomed the view yourself
+  let turnedAt = -Infinity; // when it was last turned (dragged, the arrow keys, or turned to look somewhere): not zoomed
   let grabbing = false; // a drag handed over to `grab`
   const sensorOn = () => sensor?.active;
 
@@ -106,6 +145,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragDist = 0;
+    turnDist = 0;
     tween = null;
     touchedAt = performance.now();
     vel.az = vel.alt = 0;
@@ -139,6 +179,8 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
       return;
     }
     dragDist += Math.abs(dx) + Math.abs(dy);
+    turnDist += Math.abs(dx) + Math.abs(dy);
+    if (turnDist >= 6) turnedAt = performance.now(); // (a drag, not a tap)
     const k = degPerPixel();
     if (grabbing) {
       const now = performance.now();
@@ -179,6 +221,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinchStart = null;
+    turnDist = 0;
     if (pointers.size === 0) {
       canvas.classList.remove("dragging");
       const recent = performance.now() - lastMove <= 80;
@@ -232,6 +275,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
       e.preventDefault();
       tween = null;
       touchedAt = performance.now();
+      if (e.key.startsWith("Arrow")) turnedAt = touchedAt;
       keys[e.key]();
     }
   });
@@ -248,6 +292,9 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
 
   /** Smoothly turn (and zoom) to a view. `duration` in seconds: a slow drift, or a quick turn. */
   function lookTo({ alt, az, fov = state.fov, roll = 0 }, { duration = 0.9 } = {}) {
+    // (Turned to look somewhere else, by a button or Look at it: as if you'd turned it
+    // yourself, so the motor drive lets go. Only zooming, it carries on.)
+    if (alt !== undefined || az !== undefined) turnedAt = performance.now();
     fov = MathUtils.clamp(fov, MIN_FOV, MAX_FOV);
     // Turning a long way and zooming a long way in (to a planet, say): zoom as you
     // turn and what you're turning to is off the edge of the narrowing view, as if
@@ -415,6 +462,27 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     apply();
   }
 
+  /**
+   * Turn the view with something that's moved from world direction `from` to `to`, any
+   * turn under way too, as a telescope's motor drive keeps a star in the eyepiece:
+   * upright on the ground (by its change in height and bearing), freely in space.
+   */
+  function carry(from, to) {
+    if (sensorOn()) return;
+    if (!free) {
+      const { alt, az } = uprightCarry(from, to);
+      shift(alt, az);
+      return;
+    }
+    turn.setFromUnitVectors(from, to);
+    freeCarry(orient, from, to);
+    if (tween?.free) {
+      tween.from.premultiply(turn).normalize();
+      tween.aim.premultiply(turn).normalize();
+    }
+    apply();
+  }
+
   /** World direction under a screen point. */
   function dirAt(x, y) {
     return unproject((x / canvas.clientWidth) * 2 - 1, -(y / canvas.clientHeight) * 2 + 1);
@@ -429,9 +497,12 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     zoom,
     dirAt,
     shift,
+    carry,
     follow,
     setFree,
     /** When you last turned or zoomed the view yourself (performance.now()). */
     touchedAt: () => touchedAt,
+    /** When the view was last turned (performance.now()): dragged, with the arrow keys, or to look somewhere else (lookTo). Not zoomed. */
+    turnedAt: () => turnedAt,
   };
 }

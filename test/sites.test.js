@@ -29,6 +29,16 @@ describe("siteAt and placeNameFrom", () => {
     expect(placeNameFrom(SITES, R, 0, 5)).toBe("Near Big crater");
   });
 
+  it("in a crater high on a mountain, names the crater, the smaller, whichever's listed first", () => {
+    const sites = [
+      { id: "mountain", name: "Big Mountains", kind: "mountain", lat: 0, lon: 0, km: 800 },
+      { id: "crater", name: "Small crater", kind: "crater", lat: 1, lon: 2, km: 50 },
+    ];
+    expect(placeNameFrom(sites, R, 1, 2)).toBe("Small crater");
+    expect(placeNameFrom([...sites].reverse(), R, 1, 2)).toBe("Small crater");
+    expect(placeNameFrom(sites, R, -2, -2)).toBe("Big Mountains");
+  });
+
   it("says you're near a cliff anywhere along it, roughly", () => {
     expect(siteAt(SITES, R, -50, -30)).toEqual({ site: SITES[4], near: true });
     expect(placeNameFrom(SITES, R, -50, -30)).toBe("Near Long Cliff");
