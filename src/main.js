@@ -85,6 +85,7 @@ import {
   litPartInView,
   placeUnder,
   positionOn,
+  risenSun,
   surfaceDirection,
   surfaceFrame,
   WORLDS,
@@ -3042,9 +3043,13 @@ async function main() {
     const mean = (t) => (t[0] + t[1] + t[2]) / 3;
     // Direct light only reaches the ground once the Sun or Moon is over the hills.
     const overHills = (b) => smooth(-0.3, 0.3, b.alt - skylineAlt(b.az));
+    // (With no air, only the part of the Sun that's risen lights the ground: from Mercury
+    // its disc is so big, and rises so slowly, that it hangs half-up for days.)
+    const sunUp = (b) =>
+      offEarth() ? risenSun(b.alt - skylineAlt(b.az), b.angularRadius / D2R) : Math.max(0, b.trueDir.y) * overHills(b);
     const groundLight = (e) =>
       Math.PI * average +
-      e * Math.max(0, sky.sun.trueDir.y) * mean(tSun) * overHills(sky.sun) +
+      e * sunUp(sky.sun) * mean(tSun) +
       moonE * Math.max(0, sky.moon.trueDir.y) * mean(tMoon) * overHills(sky.moon) +
       (onMoon() ? earthshine * Math.max(0, sky.earth.trueDir.y) : 0);
     const groundE = groundLight(sunE);

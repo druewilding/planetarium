@@ -170,3 +170,24 @@ export function litPartInView(belowRadius, sunAway) {
   const seen = Math.PI / 2 - belowRadius; // the ground in view reaches this far round
   return Math.max(0, Math.min(1, (seen + Math.PI / 2 - sunAway) / (2 * seen)));
 }
+
+/**
+ * How much of the Sun's light falls on level ground with the Sun this low, as a
+ * share of what it would give straight overhead (so sin(altitude) once it's
+ * wholly up). Rising, only the part of its disc above the horizon shines, and
+ * that part is lower than its middle. On a world with no air it matters: from
+ * Mercury the Sun's well over a degree and a half across, and near the warm poles
+ * it can hang half-risen for days. `alt`: its middle's height above the horizon,
+ * `radius`: its angular radius (both degrees).
+ */
+export function risenSun(alt, radius) {
+  if (alt >= radius) return Math.sin(alt * D2R);
+  if (alt <= -radius) return 0;
+  // Across the disc, in its radii: a strip u up from its middle is 2√(1 − u²) wide
+  // and (alt/radius + u) radii up. Add up the strips above the horizon.
+  const c = alt / radius;
+  const a = -c;
+  const width = Math.PI / 2 - a * Math.sqrt(1 - a * a) - Math.asin(a); // ∫ 2√(1 − u²) du, a to 1
+  const height = (2 / 3) * (1 - a * a) ** 1.5; // ∫ 2u√(1 − u²) du, a to 1
+  return (radius * D2R * (c * width + height)) / Math.PI;
+}
