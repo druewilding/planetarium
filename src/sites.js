@@ -3,7 +3,7 @@
 // things rise and set there, where a day lasts a month or more.
 
 import { A, D2R, seenFrom } from "./astro.js";
-import { positionOn, surfaceDirection } from "./worlds.js";
+import { positionOn, surfaceDirection, WORLDS } from "./worlds.js";
 
 /** Great-circle distance between two places on a world `radiusKm` in size, in km. */
 export function distanceOn(radiusKm, a, b) {
@@ -59,6 +59,18 @@ export function placeNameFrom(sites, radiusKm, lat, lon) {
   return at.site.kind === "basin" ? `In the ${at.site.name}` : at.site.name;
 }
 
+/** How far east (+) or west (−) of the line from north to south overhead a J2000 direction is (any length). */
+function eastOf(world, dir, lat, lon, ms) {
+  const up = surfaceDirection(world, lat, lon, ms);
+  const pole = WORLDS[world].axes(ms).z;
+  const east = {
+    x: pole.y * up.z - pole.z * up.y,
+    y: pole.z * up.x - pole.x * up.z,
+    z: pole.x * up.y - pole.y * up.x,
+  };
+  return dir.x * east.x + dir.y * east.y + dir.z * east.z;
+}
+
 /** How high (degrees) something at a J2000 direction from your place is, for a place on `world`. */
 function altitudeOf(world, dir, lat, lon, ms) {
   const up = surfaceDirection(world, lat, lon, ms);
@@ -69,12 +81,16 @@ function altitudeOf(world, dir, lat, lon, ms) {
 /**
  * When something rises, is highest and sets, seen from a place on `world`, in
  * the `days` from `start`, looking every `stepHours`: { rise, set, highest: {
- * ms, alt }, always: "up" | "down" | null }. `highest` is the next time it's
- * highest above the horizon (or, if it never is, or only climbs or only sinks
- * in the window, its highest in it). `towards(ms, pos)` is its J2000 direction from your position `pos` (from
- * the Earth's centre, AU; any length). On a world that turns once a month, or
- * slower, these are days apart. Each is the next one after `start` (null if
- * none in the window).
+ * ms, alt, from?, to? }, always: "up" | "down" | null }. `towards(ms, pos)` is
+ * its J2000 direction from your position `pos` (from the Earth's centre, AU; any
+ * length). On a world that turns once a month, or slower, these are days apart.
+ * Each is the next one after `start` (null if none in the window).
+ *
+ * `highest` is the top of the next stretch it's up (the one it's in, if it's
+ * still to climb). On Mercury, near the Sun, the Sun can stop and go back for a
+ * while: where that happens at the top, it crosses the meridian (where it's
+ * highest) three times, days apart, and `from` and `to` say when it first and
+ * last does (with `ms` halfway). Something that never sets: its next highest.
  */
 export function riseSetOn(world, place, towards, start, { days = 30, stepHours = 3 } = {}) {
   const { lat, lon } = place;
@@ -83,14 +99,8 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
   const end = start + days * 86400000;
   let rise = null;
   let set = null;
-  let highest = { ms: start, alt: -Infinity };
-  let next = null; // the first time it's highest, after `start` (going up, then down)
   let up = 0;
   let down = 0;
-  let prevMs = start;
-  let prev = altAt(start);
-  // (Climbing already at `start`, it may be highest before the first step.)
-  let rising = altAt(start + 60000) > prev;
   const crossing = (a, b) => {
     // Halve the gap until it's under a minute.
     let [ta, tb] = [a, b];
@@ -102,35 +112,75 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
     }
     return (ta + tb) / 2;
   };
-  for (let ms = start; ms <= end; ms += step) {
-    const alt = ms === start ? prev : altAt(ms);
+  // (A first look just after `start`: climbing already, it may be highest before the first step.)
+  const samples = [{ ms: start, alt: altAt(start) }];
+  for (let ms = start + step; ms <= end; ms += step) samples.push({ ms, alt: altAt(ms) });
+  const rising0 = altAt(start + 60000) > samples[0].alt;
+  samples.forEach(({ ms, alt }, i) => {
     if (alt > 0) up++;
     else down++;
-    if (alt > highest.alt) highest = { ms, alt };
-    if (ms > start) {
-      // (Only one above the horizon: on Mercury, the Sun loops back for a while, below it too.)
-      if (rising && alt < prev && !next && prev > 0) next = { ms: prevMs, alt: prev };
-      rising = alt > prev;
-      if (prev <= 0 && alt > 0 && rise == null) rise = crossing(prevMs, ms);
-      if (prev > 0 && alt <= 0 && set == null) set = crossing(prevMs, ms);
-    }
-    prev = alt;
-    prevMs = ms;
-  }
-  // The highest, to within a few minutes: walk in from either side of the best sample.
-  if (next) highest = next;
-  let [a, b] = [Math.max(start, highest.ms - step), Math.min(end, highest.ms + step)];
-  while (b - a > 120000) {
-    const m1 = a + (b - a) / 3;
-    const m2 = b - (b - a) / 3;
-    if (altAt(m1) < altAt(m2)) a = m1;
-    else b = m2;
-  }
-  const peak = (a + b) / 2;
-  highest = { ms: peak, alt: altAt(peak) };
+    const prev = samples[i - 1];
+    if (!prev) return;
+    if (prev.alt <= 0 && alt > 0 && rise == null) rise = crossing(prev.ms, ms);
+    if (prev.alt > 0 && alt <= 0 && set == null) set = crossing(prev.ms, ms);
+  });
   const always = !rise && !set ? (up > down ? "up" : "down") : null;
-  return { rise, set, highest, always };
+
+  /** Is sample i a peak (higher than either side; at `start`, if it's still climbing, but not for long)? */
+  const peakAt = (i) => {
+    const here = samples[i].alt;
+    const before = i > 0 ? samples[i - 1].alt > here : !rising0;
+    const after = i < samples.length - 1 && samples[i + 1].alt > here;
+    return !before && !after && i < samples.length - 1;
+  };
+  /** The top near sample i, to within a few minutes: walk in from either side. */
+  const refine = (i) => {
+    let [a, b] = [Math.max(start, samples[i].ms - step), Math.min(end, samples[i].ms + step)];
+    while (b - a > 120000) {
+      const m1 = a + (b - a) / 3;
+      const m2 = b - (b - a) / 3;
+      if (altAt(m1) < altAt(m2)) a = m1;
+      else b = m2;
+    }
+    const ms = (a + b) / 2;
+    return { ms, alt: altAt(ms) };
+  };
+
+  // The first peak above the horizon (only one above it: on Mercury, the Sun loops
+  // back for a while, below it too), or else the highest it gets in the window.
+  let first = samples.findIndex((x, i) => x.alt > 0 && peakAt(i));
+  if (first < 0) {
+    first = samples.reduce((best, x, i) => (x.alt > samples[best].alt ? i : best), 0);
+    return { rise, set, highest: refine(first), always };
+  }
+  if (always) return { rise, set, highest: refine(first), always };
+  // The whole stretch it's up for, round that peak: its top, and every time in it that
+  // it crosses the line from north to south overhead (the meridian), where it's highest.
+  // Once, usually; three times if it stops and goes back for a while up there.
+  let [a, b] = [first, first];
+  while (a > 0 && samples[a - 1].alt > 0) a--;
+  while (b < samples.length - 1 && samples[b + 1].alt > 0) b++;
+  let top = refine(first);
+  for (let i = a; i <= b; i++) if (peakAt(i) && samples[i].alt > top.alt - 5) top = maxOf(top, refine(i));
+  const eastAt = (ms) => eastOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
+  const crossings = [];
+  for (let i = a; i < b; i++) {
+    let [ta, tb] = [samples[i].ms, samples[i + 1].ms];
+    const ea = eastAt(ta);
+    if (Math.sign(ea) === Math.sign(eastAt(tb))) continue;
+    while (tb - ta > 60000) {
+      const mid = (ta + tb) / 2;
+      if (Math.sign(eastAt(mid)) === Math.sign(ea)) ta = mid;
+      else tb = mid;
+    }
+    crossings.push((ta + tb) / 2);
+  }
+  if (crossings.length < 2) return { rise, set, highest: top, always };
+  const [from, to] = [crossings[0], crossings[crossings.length - 1]];
+  return { rise, set, highest: { ms: (from + to) / 2, alt: top.alt, from, to }, always };
 }
+
+const maxOf = (x, y) => (y.alt > x.alt ? y : x);
 
 /**
  * A J2000 direction to a body in the solar system from `pos` (from the Earth's

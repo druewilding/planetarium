@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   dayOfYear,
+  formatDateSpan,
   formatDateTimeFrom,
   formatDuration,
   fromInputValue,
@@ -101,5 +102,20 @@ describe("formatDateTimeFrom", () => {
   });
   test("goes by the year where the clock is: New Year's Eve in UTC is already next year in Oslo", () => {
     expect(formatDateTimeFrom(Date.parse("2026-12-31T23:30Z"), oslo, now)).toMatch(/2027/);
+  });
+});
+
+describe("formatDateSpan", () => {
+  const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
+  const now = Date.parse("2026-11-29T12:00Z");
+  const [a, b] = [Date.parse("2027-01-30T12:00Z"), Date.parse("2027-02-13T12:00Z")];
+  test("puts the year once, at the end, when both dates share one that isn't this year", () => {
+    const text = formatDateSpan(a, b, oslo, now);
+    expect(text.match(/2027/g)).toHaveLength(1);
+    expect(text.endsWith("2027")).toBe(true);
+    expect(formatDateSpan(a, b, oslo, a)).not.toMatch(/2027/);
+  });
+  test("puts both years when it spans New Year", () => {
+    expect(formatDateSpan(Date.parse("2026-12-28T12:00Z"), b, oslo, now)).toMatch(/2026.*2027/);
   });
 });

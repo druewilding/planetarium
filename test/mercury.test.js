@@ -155,3 +155,29 @@ describe("places on Mercury", () => {
     }
   });
 });
+
+describe("the Sun lingering at its highest", () => {
+  const start = Date.parse("2026-11-29T10:55:00Z");
+  const sun = towardsFrom(A.Body.Sun);
+  const at = (lat, lon) => riseSetOn("mercury", { lat, lon }, sun, start, { days: 180, stepHours: 12 });
+
+  it("stays overhead at a hot pole for about two weeks round perihelion, crossing three times", () => {
+    const { highest, rise, set } = at(0, 0);
+    expect(highest.from).toBeDefined();
+    expect((highest.to - highest.from) / 86400000).toBeGreaterThan(12);
+    expect((highest.to - highest.from) / 86400000).toBeLessThan(16);
+    expect(Math.abs(highest.ms - PERIHELION) / 86400000).toBeLessThan(1);
+    expect(highest.alt).toBeGreaterThan(89.9);
+    // The day is the same length either side of the middle of it.
+    expect(Math.abs(highest.ms - rise - (set - highest.ms)) / 86400000).toBeLessThan(1);
+  });
+
+  it("lingers at its highest well away from the equator too, as long as it's at noon", () => {
+    expect(at(40, 0).highest.from).toBeDefined();
+    expect(at(40, 0).highest.alt).toBeCloseTo(50, 0);
+  });
+
+  it("just has a highest moment where the Sun stops in the morning or the evening", () => {
+    for (const lon of [10, 45, 90]) expect(at(0, lon).highest.from, `${lon}`).toBeUndefined();
+  });
+});
