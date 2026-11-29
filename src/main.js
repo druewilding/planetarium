@@ -80,7 +80,7 @@ import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
 import { createView, DEFAULT_FOV, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
-import { enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "./voyage.js";
+import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
   isPlanetWorld,
@@ -1116,6 +1116,37 @@ async function main() {
     showPlace();
     setAloftUi(true);
   }
+  // Rising before you set off, the view slowly tips down from where you're going, far
+  // enough to bring the horizon into the bottom of the view, so you can see the ground
+  // fall away: at least a little, but never so far that where you're going leaves the
+  // top of the view (`inView` short of its edge). Back up as you glide away.
+  const VOYAGE_TIP = { least: 10 * D2R, inView: 8 * D2R, ground: 10 * D2R };
+  const voyageTipAxis = new THREE.Vector3();
+  /** Where to look on the way: where you're going, tipped down a little while you rise. */
+  function voyageLook(v) {
+    const dir = towardsWorld(v.to);
+    const { smoothstep } = THREE.MathUtils;
+    const tw = aloft.tween;
+    const tip =
+      v.stage === "rise"
+        ? smoothstep(tw?.duration ? tw.t / tw.duration : 1, 0, 0.6)
+        : v.stage === "glide"
+          ? 1 - smoothstep(v.t, 0, 0.3)
+          : 0;
+    if (tip <= 0) return dir;
+    // (How high it is above the level, and how far down that takes the middle of the view
+    // to see the ground at the bottom of it.)
+    const up = Math.PI / 2 - dir.angleTo(aloft.belowDir.clone().negate());
+    const half = (view.state.fov / 2) * D2R;
+    const most = Math.max(VOYAGE_TIP.least, half - VOYAGE_TIP.inView);
+    const angle = THREE.MathUtils.clamp(up - half + VOYAGE_TIP.ground, VOYAGE_TIP.least, most);
+    // (Towards the ground below you: about any way across, if that's straight behind you.)
+    voyageTipAxis.crossVectors(dir, aloft.belowDir);
+    if (voyageTipAxis.lengthSq() < 1e-8) voyageTipAxis.crossVectors(dir, Math.abs(dir.y) < 0.9 ? Y_AXIS : X_AXIS);
+    return dir.applyAxisAngle(voyageTipAxis.normalize(), Math.min(angle * tip, dir.angleTo(aloft.belowDir)));
+  }
+  const X_AXIS = new THREE.Vector3(1, 0, 0);
+  const Y_AXIS = new THREE.Vector3(0, 1, 0);
   function updateVoyage(dt) {
     const v = aloft.voyage;
     if (!v || !isAloft()) return view.follow(null);
@@ -1124,12 +1155,22 @@ async function main() {
       const from = { world, ...latLonOf(world, aloft.dir, clock.ms) };
       const trip = { from, to: { world: v.to, lat: v.dest.lat, lon: v.dest.lon }, km: aloft.km, toKm: VOYAGE_KM[v.to] };
       v.glide = { ...trip, lead: ((v.rate ?? 0) * GLIDE_SECONDS) / leavingRate(trip, clock.ms) };
+      // How far from the world you're going to (in its radii) the glide starts and ends,
+      // and you change over to it, for drawing it on the way (see arriving).
+      const R = WORLDS[v.to].radiusKm;
+      const c = WORLDS[v.to].centre(clock.ms);
+      const you = youFromEarth();
+      v.arrive = {
+        start: (Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM) / R,
+        end: (R + VOYAGE_KM[v.to]) / R,
+        change: changeOverRadii(trip, clock.ms),
+      };
       v.t = 0;
       v.stage = "glide";
     }
     if (v.stage === "land") return view.follow(null);
     // All the way there, keep where you're going in view.
-    if (v.stage !== "glide") return view.follow(towardsWorld(v.to), dt);
+    if (v.stage !== "glide") return view.follow(voyageLook(v), dt);
     v.t = Math.min(1, v.t + dt / GLIDE_SECONDS);
     const at = glide(v.glide, v.t, clock.ms);
     if (at.world !== world) switchWorld(at.world, v.dest);
@@ -1137,7 +1178,7 @@ async function main() {
     aloft.km = at.km;
     aloft.takeoff = clock.ms;
     aloft.turned = false;
-    view.follow(towardsWorld(v.to), dt);
+    view.follow(voyageLook(v), dt);
     if (v.t < 1) return;
     if (v.ride) {
       // High over it: on to the spacecraft itself (see updateRide).
@@ -1549,33 +1590,38 @@ async function main() {
   const globes = { earth, moon: moonGlobe, mercury: mercuryGlobe };
   const globe = () => globes[world];
   /**
-   * On the way to a world, before you change over to it (see glide): between the
-   * planets, it's drawn as its own globe already, at its true size, taking over
-   * from its point of light as it grows to a few pixels across, as a planet's disc
-   * does, and as big as its disc would be (see bodyScale), shrinking to its true
-   * size by the time you change over. Then there's nothing to swap when you get
-   * there: { id, shown (its angular radius as drawn), fade (how far it's turned
-   * from point to globe) }, or null.
-   * (Between the Earth and the Moon you change over halfway, with both big already.)
+   * The world you're flying to, all the way there (see glide), so it grows smoothly
+   * and there's nothing to swap when you change over to it: drawn as big as far-off
+   * bodies are (see bodyScale) where the glide starts, easing to its true size by
+   * where it ends, never shrinking on screen (see enlargedOnArrival). Between the
+   * planets it's drawn as its own globe long before you change over, taking over
+   * from its point of light as it grows to a few pixels across. { id, shown (its
+   * angular radius as drawn), early (its globe's drawn before the change-over), fade
+   * (how far it's turned from point to globe), label (how much its name shows),
+   * toChangeOver (0 where the glide starts, 1 at the change-over) }, or null.
    */
   function arriving() {
     const v = aloft.voyage;
-    if (!v || v.stage !== "glide" || world === v.to || !(isPlanetWorld(v.to) || isPlanetWorld(world))) return null;
-    // (Not till its map's in: till then, it's a planet's disc as ever.)
-    if (!globes[v.to].ready()) return null;
+    if (!v || v.stage !== "glide" || !v.arrive) return null;
+    const early = isPlanetWorld(v.to) || isPlanetWorld(v.glide.from.world);
+    // (Between the planets, not till its map's in: till then, it's a planet's disc as ever.)
+    if (early && world !== v.to && !globes[v.to].ready()) return null;
     const c = WORLDS[v.to].centre(clock.ms);
     const you = youFromEarth();
-    const km = Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM;
-    const R = WORLDS[v.to].radiusKm;
-    const shown = Math.min(1.4, Math.asin(Math.min(1, R / km)) * enlargedOnArrival(km / R, bodyScale()));
-    // (Cross-faded from the point over a few pixels, more than a planet's disc takes: a
-    // globe a pixel or two across, lit as it will be close up, is fainter than the point.)
+    const radii = (Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM) / WORLDS[v.to].radiusKm;
+    const { start, end, change } = v.arrive;
+    const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, bodyScale(), end, start));
+    const { smoothstep } = THREE.MathUtils;
     return {
       id: v.to,
       shown,
-      fade: THREE.MathUtils.smoothstep(shown * pxPerRad(), 1.5, 5),
+      early,
+      // (Cross-faded from the point over a few pixels, more than a planet's disc takes: a
+      // globe a pixel or two across, lit as it will be close up, is fainter than the point.)
+      fade: early ? smoothstep(shown * pxPerRad(), 1.5, 5) : 1,
       // (Its name fades out before you change over: the world below you isn't named.)
-      label: THREE.MathUtils.smoothstep(km / R, GLOBE_WITHIN, 3 * GLOBE_WITHIN),
+      label: smoothstep(radii, change, Math.min(3 * change, start)),
+      toChangeOver: smoothstep(Math.log(start / radii) / Math.log(start / change), 0, 1),
     };
   }
   /**
@@ -1583,6 +1629,8 @@ async function main() {
    * Moon, in the sky), and the Moon below you up above it.
    */
   let arrivingNow = null; // (arriving(), worked out once a frame in updateGlobes)
+  /** The eye's adaptation to a sunlit Earth filling the view (see earthLight), with sunlight `sunE`. */
+  const earthFilling = (sunE) => 0.7 / ((0.85 * 0.25 * sunE) / Math.PI + 0.5);
   function updateGlobes(sunE, airGlow) {
     if (isAloft()) {
       aloft.belowDir.copy(aloft.dir).applyMatrix4(aloft.frame).negate().normalize();
@@ -1594,7 +1642,7 @@ async function main() {
     const sun = A.GeoVector(Body.Sun, time, true);
     const moonC = A.GeoMoon(time);
     const ahead = (arrivingNow = arriving());
-    const fadingIn = (id) => ahead?.id === id && ahead.fade > 0;
+    const fadingIn = (id) => ahead?.id === id && ahead.early && ahead.fade > 0;
     /** One globe: `centre` from the Earth's (AU), seen from you; `other`, what might shade it. */
     function aim(g, id, centre, other, extra) {
       const R = WORLDS[id].radiusKm;
@@ -1628,7 +1676,9 @@ async function main() {
         // From the Moon it's a small bright disc, and the eye adapts to it, as to the
         // Moon from the Earth (see bodies.js): no brighter on screen than that.
         const peak = (0.3 * sky.sun.illuminance) / Math.PI;
-        const local = Math.min(1, 1.2 / (peak * exposure));
+        let local = Math.min(1, 1.2 / (peak * exposure));
+        // (On the way to it, turning to how it's shown once you're over it, by the time you are.)
+        if (ahead?.id === "earth") local += (Math.min(1, earthFilling(sunE) / exposure) - local) * ahead.toChangeOver;
         // Enlarged to look the size it feels (see bodyScale), as the Moon is from the Earth:
         // drawn as if nearer, the same height above it as a globe that size would be.
         const shown = Math.min(shownRadius(sky.earth), 1.4);
@@ -1641,9 +1691,8 @@ async function main() {
         // shown just as bright as when it fills the view and does, so it stays the same as
         // you come in and the eye adapts to it. (Close up, that's what the eye's adapted to
         // anyway.)
-        const filling = 0.7 / ((0.85 * 0.25 * sunE) / Math.PI + 0.5);
         aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, {
-          local: Math.min(1, filling / exposure),
+          local: Math.min(1, earthFilling(sunE) / exposure),
           look,
           pxRad: 1 / pxPerRad(),
           halfFov: (view.state.fov / 2) * D2R,
@@ -2485,7 +2534,9 @@ async function main() {
   }
   /** How big a body's drawn (its angular radius): the world you're flying to as its globe is (see arriving). */
   const shownRadius = (body) =>
-    arrivingNow && body.id?.toLowerCase() === arrivingNow.id ? arrivingNow.shown : body.angularRadius * bodyScale();
+    arrivingNow && (body === sky.earth ? "earth" : body.id?.toLowerCase()) === arrivingNow.id
+      ? arrivingNow.shown
+      : body.angularRadius * bodyScale();
   /** How far out a body reaches on the sky, as drawn: Saturn's rings reach well beyond its globe. */
   const planetDef = Object.fromEntries(PLANETS.map((p) => [p.id, p]));
   const shownExtent = (body) => shownRadius(body) * (body.id in planetDef ? discExtent(planetDef[body.id]) : 1);
@@ -3272,7 +3323,9 @@ async function main() {
     // drawn, so an enlarged Sun keeps its glow while it shows; the ground's lit by the real one.)
     const sunShows = offEarth() ? risenPart(sky.sun.alt - skylineAlt(sky.sun.az), shownRadius(sky.sun) / D2R) : 1;
     sun.update(sky.sun, tSun, exposure, camera, eclipse * sunShows, bodyScale(), sunThrough, glasses, isAloft());
-    moon.update(sky.moon, sky, tMoon, exposure, camera, bodyScale(), moonThrough, isAloft());
+    // (On the way to it, as big as it's shown: see arriving.)
+    const moonScale = arrivingNow?.id === "moon" ? arrivingNow.shown / sky.moon.angularRadius : bodyScale();
+    moon.update(sky.moon, sky, tMoon, exposure, camera, moonScale, moonThrough, isAloft());
     // On it, or over it (where it's drawn as the globe below you). From Mercury, it's a
     // point of light by the Earth (see farPoints).
     if (offEarth()) moon.mesh.visible = moon.glow.visible = false;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
-import { enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "../src/voyage.js";
+import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "../src/voyage.js";
 import { positionOn, WORLDS } from "../src/worlds.js";
 
 const MS = Date.parse("2026-11-28T20:00:00Z");
@@ -165,21 +165,50 @@ describe("glide between the planets", () => {
 });
 
 describe("enlargedOnArrival", () => {
-  it("is as big as far-off bodies are drawn, far off, and its true size by the change-over", () => {
-    expect(enlargedOnArrival(1e6, 3.4)).toBeCloseTo(3.4, 6);
-    expect(enlargedOnArrival(GLOBE_WITHIN, 3.4)).toBe(1);
-    expect(enlargedOnArrival(GLOBE_WITHIN / 2, 3.4)).toBe(1);
-    expect(enlargedOnArrival(500, 1)).toBe(1); // (bodies drawn at their true size)
+  it("is as big as far-off bodies are drawn where the glide starts, and its true size where it ends", () => {
+    expect(enlargedOnArrival(1e6, 3.4, 4)).toBeCloseTo(3.4, 6);
+    expect(enlargedOnArrival(4, 3.4, 4)).toBe(1);
+    expect(enlargedOnArrival(60, 3.4, 4, 60)).toBeCloseTo(3.4, 6); // (from the Moon to the Earth)
+    expect(enlargedOnArrival(500, 1, 4)).toBe(1); // (bodies drawn at their true size)
   });
 
-  it("always grows as you come in, whatever the zoom, never slower than half as fast as it truly does", () => {
+  it("always grows as you come in, whatever the zoom: between the planets, at least half as fast as it truly does", () => {
     for (const scale of [1.1, 1.5, 2.3, 3.4, 4]) {
       let last = 0;
-      for (let radii = 5000; radii >= GLOBE_WITHIN / 2; radii *= 0.99) {
-        const shown = Math.asin(1 / radii) * enlargedOnArrival(radii, scale);
+      for (let radii = 1e5; radii >= 3; radii *= 0.99) {
+        const shown = Math.asin(1 / radii) * enlargedOnArrival(radii, scale, 3);
         if (last) expect(Math.log(shown / last) / -Math.log(0.99), `${scale}× at ${radii}`).toBeGreaterThan(0.49);
         last = shown;
       }
     }
+  });
+
+  it("always grows on the short way from the Moon to the Earth too, if more slowly", () => {
+    // (From 56 Earth radii, the Moon at its nearest, to 20,000 km up.)
+    const start = 56;
+    const end = (6371 + 20000) / 6371;
+    for (const scale of [1.5, 3.4, 4]) {
+      let last = 0;
+      for (let radii = start; radii >= end; radii *= 0.99) {
+        const shown = Math.asin(1 / radii) * enlargedOnArrival(radii, scale, end, start);
+        if (last) expect(shown, `${scale}× at ${radii}`).toBeGreaterThan(last);
+        last = shown;
+      }
+    }
+  });
+});
+
+describe("changeOverRadii", () => {
+  it("is GLOBE_WITHIN between the planets", () => {
+    const toMercury = { from: { world: "earth", lat: 0, lon: 0 }, to: { world: "mercury", lat: 0, lon: 0 } };
+    expect(changeOverRadii(toMercury, MS)).toBe(GLOBE_WITHIN);
+  });
+
+  it("is where the glide changes over, between the Earth and the Moon", () => {
+    const change = changeOverRadii(trip, MS);
+    let t = 0;
+    while (glide(trip, t, MS).world === "earth") t += 1e-4;
+    const moonCentre = WORLDS.moon.centre(MS);
+    expect(km(glide(trip, t, MS).pos, moonCentre) / 1737.4).toBeCloseTo(change, 0);
   });
 });

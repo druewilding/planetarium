@@ -82,16 +82,32 @@ export const GLOBE_WITHIN = 20;
 /**
  * How much bigger than its true size to draw the world you're flying to, `radii`
  * of its radius from its centre, when far-off bodies are drawn `scale` times as
- * big (see eyeScale): all of that far off, none by the time you change over to it
- * (GLOBE_WITHIN), so it's its true size when it's the world below you. Eased off
+ * big (see eyeScale): all of that where the glide starts (`startRadii`), none
+ * where it ends (`endRadii`), so it's its true size as you come down. Eased off
  * evenly in powers of ten of the distance, over three times as many as the scale
- * spans, so it always grows as you come in, never slower than half as fast as it
- * truly does. (Eased off any quicker, it would shrink for a while on the way.)
+ * spans (or the whole way, if that's shorter), so it always grows as you come in:
+ * never slower than half as fast as it truly does, or, on the short way between
+ * the Earth and the Moon, a fifth. (Eased off any quicker, it would shrink for a
+ * while on the way.)
  */
-export function enlargedOnArrival(radii, scale) {
-  if (scale <= 1) return 1;
-  const x = Math.min(1, Math.max(0, Math.log(radii / GLOBE_WITHIN) / (3 * Math.log(scale))));
+export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity) {
+  const span = Math.min(scale ** 3, startRadii / endRadii);
+  if (scale <= 1 || span <= 1) return 1;
+  const x = Math.min(1, Math.max(0, Math.log(radii / endRadii) / Math.log(span)));
   return scale ** (x * x * (3 - 2 * x));
+}
+
+/**
+ * How far from the centre of the world you're going to, in its radii, you change
+ * over to it (see at): halfway between the Earth and the Moon, and GLOBE_WITHIN
+ * between the planets.
+ */
+export function changeOverRadii({ from, to }, ms) {
+  if (WORLDS[from.world].planet || WORLDS[to.world].planet) return GLOBE_WITHIN;
+  const ca = WORLDS[from.world].centre(ms);
+  const cb = WORLDS[to.world].centre(ms);
+  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  return (len(sub(mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
 }
 
 /**
