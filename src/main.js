@@ -3304,7 +3304,7 @@ async function main() {
     sun.update(sky.sun, tSun, exposure, camera, eclipse * sunShows, bodyScale(), sunThrough, glasses, isAloft());
     // (On the way to it, as big as it's shown: see arriving.)
     const moonScale = arrivingNow?.id === "moon" ? arrivingNow.shown / sky.moon.angularRadius : bodyScale();
-    moon.update(sky.moon, sky, tMoon, exposure, camera, moonScale, moonThrough, isAloft());
+    moon.update(sky.moon, sky, tMoon, exposure, camera, moonScale, moonThrough, isAloft(), offEarth() ? 0 : skyFade);
     // On it, or over it (where it's drawn as the globe below you). From Mercury, it's a
     // point of light by the Earth (see farPoints).
     if (offEarth()) moon.mesh.visible = moon.glow.visible = false;
