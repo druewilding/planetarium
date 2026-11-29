@@ -65,7 +65,7 @@ export function createSensor() {
       const answer = await DOE.requestPermission();
       if (answer !== "granted") {
         throw new Error(
-          "Motion sensors are blocked for this site. Allow them in the browser's site settings (tap the icon left of the address), then reload."
+          "Motion sensors are blocked for this site. Allow them in the browser’s site settings (tap the icon left of the address), then reload."
         );
       }
     }

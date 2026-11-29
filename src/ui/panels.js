@@ -49,11 +49,14 @@ export const LAYER_GROUPS = [
       },
       { key: "refraction", where: "ground", label: "Refraction near horizon" },
       // (Named for what hangs big in your sky, besides the Sun: the Moon on the Earth,
-      // the Earth on the Moon. See `companion` in worlds.js.)
+      // the Earth on the Moon, nothing on Mercury. See `companion` in worlds.js.)
       {
         key: "bigBodies",
-        label: (other) => `Enlarge Sun & ${other}`,
-        hint: (other) => `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`,
+        label: (other) => (other ? `Enlarge Sun & ${other}` : "Enlarge the Sun"),
+        hint: (other) =>
+          other
+            ? `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`
+            : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
       },
     ],
   },
@@ -93,7 +96,13 @@ export const LAYER_GROUPS = [
     title: "Lines",
     items: [
       { key: "constellations", label: "Constellation figures", color: OVERLAY_COLORS.constellations },
-      { key: "sunPath", where: "ground", label: "Sun’s path today", color: OVERLAY_COLORS.sunPath },
+      {
+        key: "sunPath",
+        where: ["ground", "moon"],
+        // (Off the Earth, a day lasts weeks or months: the path covers a whole one, with dates.)
+        label: (other, place) => (place === "moon" ? "Sun’s path through a day here" : "Sun’s path today"),
+        color: OVERLAY_COLORS.sunPath,
+      },
       { key: "seasonPaths", where: "ground", label: "Solstice & equinox paths", color: OVERLAY_COLORS.juneSolstice },
       { key: "moonPath", where: "ground", label: "Moon’s path (±12 h)", color: OVERLAY_COLORS.moonPath },
       { key: "moonOrbit", where: "space", label: "Moon’s orbit round the Earth", color: ORBIT_COLORS.moon },
@@ -189,7 +198,7 @@ export function createLayersPanel({ onChange }) {
         onChange(layers);
       });
       const span = document.createElement("span");
-      span.textContent = typeof item.label === "function" ? item.label("Moon") : item.label;
+      span.textContent = typeof item.label === "function" ? item.label("Moon", "ground") : item.label;
       label.append(input, span);
       if (item.color) {
         const sw = document.createElement("i");
@@ -208,7 +217,7 @@ export function createLayersPanel({ onChange }) {
   notes.href = `https://github.com/druewilding/planetarium/releases/tag/v${VERSION}`;
   notes.target = "_blank";
   notes.rel = "noopener";
-  notes.title = "What's new in this version";
+  notes.title = "What’s new in this version";
   notes.textContent = `Planetarium ${VERSION}`;
   version.appendChild(notes);
   document.getElementById("layers-foot").appendChild(version);
@@ -226,13 +235,14 @@ export function createLayersPanel({ onChange }) {
 
   /** Show the layers for standing on the ground ("ground") or being up in space ("space"). */
   /**
-   * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on it)
-   * or "space". `other` is what hangs big in your sky besides the Sun (the Moon, or the Earth).
+   * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on the
+   * Moon, or another world with no air) or "space". `other` is what hangs big in your sky
+   * besides the Sun (the Moon, or the Earth; none on Mercury).
    */
   function setPlace(place, other = "Moon") {
     for (const r of rows) {
       r.el.hidden = !!r.where && ![r.where].flat().includes(place);
-      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other);
+      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other, place);
       if (typeof r.item.hint === "function") r.el.title = r.item.hint(other);
     }
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";
@@ -243,7 +253,8 @@ export function createLayersPanel({ onChange }) {
   return { layers, setPlace };
 }
 
-export const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// (Accents off, and either apostrophe: "st john's" finds St. John’s.)
+export const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/’/g, "'").toLowerCase();
 
 /** What the search box looks through: each item, with the names it can be found by folded for matching. */
 export function searchRecords(items) {

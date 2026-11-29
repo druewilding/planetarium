@@ -40,6 +40,18 @@ describe("stars", () => {
   });
 });
 
+describe("names on screen", () => {
+  test("have curly apostrophes, as the rest of the page does", () => {
+    const names = [
+      ...Object.values(load("stars").names).map((n) => n[0]),
+      ...load("cities").flatMap((c) => [c[0], c[1]]),
+    ];
+    expect(names.filter((n) => n.includes("'"))).toEqual([]);
+    expect(names).toContain("Becklin’s Star");
+    expect(names).toContain("St. John’s");
+  });
+});
+
 describe("constellations", () => {
   const constellations = load("constellations");
 

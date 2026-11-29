@@ -9,13 +9,13 @@
 
 import * as THREE from "three";
 
-import { EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
 import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
 // The Moon's is nearer: up above it, it's in front of the Earth.
-const SHELL = { earth: 920, moon: 910 };
+const SHELL = { earth: 920, moon: 910, mercury: 910 };
 // The Moon's lit surface, as in bodies.js: the full Moon's average luminance, in full sunlight.
 const FULL_MOON_LUMINANCE = 2500;
 const SUNLIGHT = 127000; // lux at 1 AU
@@ -24,14 +24,16 @@ const SUNLIGHT = 127000; // lux at 1 AU
 const EARTHSHINE_SEEN = 400;
 
 /**
- * `world`: "earth", or "moon" (airless and grey, from the Moon's map: pass it
- * `map` and its `mapMean`, as for the Moon in bodies.js).
+ * `world`: "earth", or "moon" or "mercury" (airless and grey, from its map: pass
+ * it `map` and its `mapMean`, as for the Moon in bodies.js, or later, with
+ * setMap).
  */
 export function createEarth(shared, glsl, { world = "earth", map = null, mapMean = 1 } = {}) {
-  const airless = world === "moon";
-  const radiusKm = airless ? MOON_RADIUS_KM : EARTH_RADIUS_KM;
+  const airless = world !== "earth";
+  const radiusKm = { earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM, mercury: MERCURY_RADIUS_KM }[world];
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon.
-  const otherKm = airless ? EARTH_RADIUS_KM : MOON_RADIUS_KM;
+  // (Nothing from Mercury: it has no moon.)
+  const otherKm = { earth: MOON_RADIUS_KM, moon: EARTH_RADIUS_KM, mercury: 0 }[world];
   const uniforms = {
     ...shared,
     uDay: { value: null },
@@ -411,6 +413,14 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     return loading;
   }
 
+  /** Its map, for an airless world, once it's loaded (see createEarth). */
+  function setMap(texture, mean) {
+    uniforms.uDay.value = texture;
+    uniforms.uTexScale.value = 1 / mean;
+    uniforms.uMapSize.value.set(texture.image.width, texture.image.height);
+    uniforms.uReady.value = 1;
+  }
+
   /**
    * earthDir: world direction to its centre; heightRadii: how high you are, in its
    * radii; toEarth: Matrix3 from the world frame to its own axes; sunDir, sunE;
@@ -568,5 +578,5 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     return (0.4 * mean + 0.6 * Math.max(...near)) * scale;
   }
 
-  return { mesh, load, update, albedoInView };
+  return { mesh, load, setMap, update, albedoInView };
 }

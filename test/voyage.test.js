@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AU_KM } from "../src/astro.js";
+import { A, AU_KM } from "../src/astro.js";
 import { glide } from "../src/voyage.js";
 import { positionOn, WORLDS } from "../src/worlds.js";
 
@@ -51,5 +51,37 @@ describe("glide", () => {
     const end = glide(home, 1, MS);
     expect(end.world).toBe("earth");
     expect(end.km).toBeCloseTo(20000, 3);
+  });
+});
+
+describe("glide between the planets", () => {
+  // Mercury beyond the Sun, as seen from the Earth: the straight way passes right by it.
+  const BEYOND = Date.parse("2027-01-01T12:00:00Z");
+  const there = {
+    from: { world: "earth", lat: 55.68, lon: 12.57 },
+    to: { world: "mercury", lat: 0, lon: 0 },
+    km: 20000,
+    toKm: 5000,
+  };
+
+  it("swings round the Sun, never nearer it than 0.2 AU", () => {
+    const e = A.HelioVector(A.Body.Earth, new Date(BEYOND));
+    const sun = { x: -e.x, y: -e.y, z: -e.z };
+    for (const t of [there, { from: there.to, to: there.from, km: 5000, toKm: 20000 }]) {
+      let nearest = Infinity;
+      for (let i = 0; i <= 400; i++) nearest = Math.min(nearest, km(glide(t, i / 400, BEYOND).pos, sun) / AU_KM);
+      expect(nearest).toBeGreaterThan(0.2);
+    }
+  });
+
+  it("still ends high over where you're going", () => {
+    const end = glide(there, 1, BEYOND);
+    expect(end.world).toBe("mercury");
+    expect(km(end.pos, positionOn("mercury", 0, 0, BEYOND, 5000))).toBeLessThan(0.01);
+  });
+
+  it("leaves the trip to the Moon as it was, with the Sun far off: halfway, halfway between them", () => {
+    const c = WORLDS.moon.centre(MS);
+    expect(km(glide(trip, 0.5, MS).pos, { x: c.x / 2, y: c.y / 2, z: c.z / 2 })).toBeLessThan(1);
   });
 });

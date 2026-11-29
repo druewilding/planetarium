@@ -5,3 +5,4 @@ export const AU_KM = 149597870.7;
 export const SUN_RADIUS_KM = 695700;
 export const MOON_RADIUS_KM = 1737.4;
 export const EARTH_RADIUS_KM = 6371; // mean
+export const MERCURY_RADIUS_KM = 2439.7; // mean

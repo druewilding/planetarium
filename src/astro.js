@@ -6,7 +6,7 @@
 import * as A from "astronomy-engine";
 import { Matrix4, Vector3 } from "three";
 
-import { AU_KM, EARTH_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "./constants.js";
+import { AU_KM, EARTH_RADIUS_KM, MERCURY_RADIUS_KM, MOON_RADIUS_KM, SUN_RADIUS_KM } from "./constants.js";
 import { earthShadow, moonInShadow } from "./eclipses.js";
 
 export { AU_KM, MOON_RADIUS_KM, SUN_RADIUS_KM };
@@ -24,7 +24,7 @@ export const PLANETS = [
   {
     id: "Mercury",
     name: "Mercury",
-    radiusKm: 2439.7,
+    radiusKm: MERCURY_RADIUS_KM,
     color: [0.9, 0.86, 0.8],
     surface: [0.62, 0.58, 0.54],
     albedo: 0.14,
@@ -163,9 +163,10 @@ export function observer(loc) {
   return new A.Observer(loc.lat, loc.lon, 0);
 }
 
-function bodyState(body, time, obs, toWorld, above) {
+function bodyState(body, time, obs, toWorld, above, seen = null) {
   let vec;
-  if (above) {
+  if (seen) vec = seen;
+  else if (above) {
     // Seen from a point above the Earth: from its centre, less where you are.
     const g = A.GeoVector(body, time, true);
     vec = { x: g.x - above.posAU.x, y: g.y - above.posAU.y, z: g.z - above.posAU.z };
@@ -210,6 +211,7 @@ function rotationMatrix(rotation, time) {
  * Sun, and the Moon's below you (`moon.below`).
  */
 export function computeSky(ms, loc, above = null) {
+  if (above && PLANETS.some((p) => p.id.toLowerCase() === above.world)) return skyFromPlanet(ms, loc, above);
   const time = A.MakeTime(new Date(ms));
   const obs = observer(loc);
   const eqjToWorld = above ? above.eqjToWorld : rotationToWorld(A.Rotation_EQJ_HOR(time, obs));
@@ -291,6 +293,168 @@ export function computeSky(ms, loc, above = null) {
   });
 
   return { ms, time, obs, eqjToWorld, eqdToWorld, sun, moon, earth, planets, world: above?.world ?? "earth" };
+}
+
+/**
+ * Where a body is seen from a point in space (`from`: J2000, AU, from the Sun's
+ * centre), as the light now arriving left it: J2000, AU, from you.
+ */
+export function seenFrom(body, time, from) {
+  let v = A.HelioVector(body, time);
+  for (let i = 0; i < 2; i++) {
+    const d = Math.hypot(v.x - from.x, v.y - from.y, v.z - from.z);
+    v = A.HelioVector(body, time.AddDays(-d / A.C_AUDAY));
+  }
+  return { x: v.x - from.x, y: v.y - from.y, z: v.z - from.z };
+}
+
+/**
+ * The Earth's brightness (magnitude), lit from `phase` degrees away (0 full),
+ * `helioAU` from the Sun and `distAU` from you (Mallama and others, 2017: −3.99
+ * full at 1 AU, clouds and all).
+ */
+export function earthMagnitude(phase, helioAU, distAU) {
+  return -3.99 - 1.06e-3 * phase + 2.054e-4 * phase * phase + 5 * Math.log10(helioAU * distAU);
+}
+
+// astronomy-engine's own magnitudes for the planets (its VisualMagnitude, which it
+// only works out from the Earth's centre), so they can be seen from anywhere.
+const MAG = {
+  Mercury: [-0.6, 4.98, -4.88, 3.02],
+  Venus: (phase) => (phase < 163.6 ? [-4.47, 1.03, 0.57, 0.13] : [0.98, -1.02, 0, 0]),
+  Mars: [-1.52, 1.6, 0, 0],
+  Jupiter: [-9.4, 0.5, 0, 0],
+  Uranus: [-7.19, 0.25, 0, 0],
+  Neptune: [-6.87, 0, 0, 0],
+  Pluto: [-1, 4, 0, 0],
+};
+
+/**
+ * A planet's brightness (magnitude), lit from `phase` degrees away (0 full),
+ * `helioAU` from the Sun and `distAU` from you. Saturn's depends on how far its
+ * rings are tipped towards you: `toward` is the way from you to it (J2000).
+ */
+export function planetMagnitude(id, phase, helioAU, distAU, toward, time) {
+  const far = 5 * Math.log10(helioAU * distAU);
+  if (id === "Saturn") {
+    // (Its rings' tilt to the ecliptic, and where they cross it, as astronomy-engine has them.)
+    const ecl = A.Ecliptic(new A.Vector(toward.x, toward.y, toward.z, time));
+    const ir = 28.06 * D2R;
+    const nr = (169.51 + 3.82e-5 * time.tt) * D2R;
+    const lat = ecl.elat * D2R;
+    const lon = ecl.elon * D2R;
+    const tilt = Math.asin(Math.sin(lat) * Math.cos(ir) - Math.cos(lat) * Math.sin(ir) * Math.sin(lon - nr));
+    const st = Math.sin(Math.abs(tilt));
+    return -9.0 + 0.044 * phase + st * (-2.6 + 1.2 * st) + far;
+  }
+  const m = MAG[id];
+  const [c0, c1, c2, c3] = typeof m === "function" ? m(phase) : m;
+  const x = phase / 100;
+  return c0 + x * (c1 + x * (c2 + x * c3)) + far;
+}
+
+/**
+ * The sky from another planet (Mercury), or from up above it: everything as
+ * its light reaches you there, with the planets' brightness and phases as
+ * they're lit seen from there. The Earth is one of the lights in the sky now,
+ * with the Moon beside it, so they come in `far` too, to be drawn as the planets
+ * are (points, and discs zoomed in). The planet you're on is under your feet
+ * (`underfoot`), and isn't drawn or named.
+ */
+function skyFromPlanet(ms, loc, above) {
+  const time = A.MakeTime(new Date(ms));
+  const obs = observer(loc);
+  const eqjToWorld = above.eqjToWorld;
+  const eqdToWorld = eqjToWorld.clone().multiply(rotationMatrix(A.Rotation_EQD_EQJ(time), time));
+  const home = A.HelioVector(Body.Earth, time);
+  const from = { x: home.x + above.posAU.x, y: home.y + above.posAU.y, z: home.z + above.posAU.z };
+  const state = (body) => {
+    const v = seenFrom(body, time, from);
+    const s = bodyState(body, time, obs, eqjToWorld, above, v);
+    s.eqj = v;
+    return s;
+  };
+  /** How it's lit, seen from here: its phase angle (degrees), and how far it is from the Sun. */
+  const lighting = (s) => {
+    const toSun = sun.vecAU.clone().sub(s.vecAU);
+    return { phase: toSun.angleTo(s.vecAU.clone().negate()) * R2D, helio: toSun.length() };
+  };
+
+  const sun = state(Body.Sun);
+  sun.angularRadius = Math.asin(SUN_RADIUS_KM / (sun.dist * AU_KM));
+  sun.mag = -26.74 + 5 * Math.log10(sun.dist);
+  sun.illuminance = SUN_ILLUMINANCE / (sun.dist * sun.dist);
+  // (No moon here to cover it.)
+  sun.visibleFraction = 1;
+
+  const moon = state(Body.Moon);
+  const moonLit = lighting(moon);
+  moon.angularRadius = Math.asin(MOON_RADIUS_KM / (moon.dist * AU_KM));
+  moon.mag = moonMagnitude(moonLit.phase, moonLit.helio, moon.dist);
+  moon.phaseFraction = (1 + Math.cos(moonLit.phase * D2R)) / 2;
+  moon.phaseFromEarth = A.Illumination(Body.Moon, time).phase_fraction;
+  moon.phaseAngle = A.MoonPhase(time);
+  const shadow = earthShadow(time);
+  moon.shadow = {
+    axis: new Vector3(shadow.axis.x, shadow.axis.y, shadow.axis.z).applyMatrix4(eqjToWorld),
+    centreKm: new Vector3(shadow.moon.x, shadow.moon.y, shadow.moon.z).applyMatrix4(eqjToWorld),
+    umbraKm: shadow.umbraKm,
+    penumbraKm: shadow.penumbraKm,
+    ...moonInShadow(shadow),
+  };
+  if (moon.shadow.light < 1) moon.mag -= 2.5 * Math.log10(moon.shadow.light);
+  moon.illuminance = sun.illuminance * 10 ** (-0.4 * (moon.mag - sun.mag));
+  moon.sunDir = sun.vecAU.clone().sub(moon.vecAU).normalize();
+  moon.axis = A.RotationAxis(Body.Moon, time);
+  moon.litAngle = litAngle(moon.dir, moon.sunDir);
+  moon.below = false;
+  moon.id = "Moon";
+  moon.name = "Moon";
+  moon.color = [1, 0.97, 0.92];
+
+  const earth = state(Body.Earth);
+  const earthLit = lighting(earth);
+  earth.angularRadius = Math.asin(Math.min(1, EARTH_RADIUS_KM / (earth.dist * AU_KM)));
+  earth.mag = earthMagnitude(earthLit.phase, earthLit.helio, earth.dist);
+  earth.phaseFraction = (1 + Math.cos(earthLit.phase * D2R)) / 2;
+  earth.phaseAngle = earthLit.phase;
+  earth.id = "Earth";
+  earth.name = "Earth";
+  earth.color = [0.82, 0.9, 1.0];
+
+  const planets = PLANETS.map((p) => {
+    const s = state(Body[p.id]);
+    s.id = p.id;
+    s.name = p.name;
+    s.color = p.color;
+    if (p.id.toLowerCase() === above.world) {
+      // (Where you are: its centre is straight down.)
+      s.underfoot = true;
+      s.mag = 99;
+      s.phaseFraction = 1;
+      s.angularRadius = 0;
+      return s;
+    }
+    const lit = lighting(s);
+    s.mag = planetMagnitude(p.id, lit.phase, lit.helio, s.dist, s.eqj, time);
+    s.phaseFraction = (1 + Math.cos(lit.phase * D2R)) / 2;
+    s.angularRadius = Math.asin(p.radiusKm / (s.dist * AU_KM));
+    return s;
+  });
+
+  return {
+    ms,
+    time,
+    obs,
+    eqjToWorld,
+    eqdToWorld,
+    sun,
+    moon,
+    earth,
+    planets,
+    far: [earth, moon],
+    world: above.world,
+  };
 }
 
 /**

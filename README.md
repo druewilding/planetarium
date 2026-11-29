@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, or Mercury) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -168,7 +168,25 @@ sky with no connection (the hills and place names need one the first time you vi
   every rise and set is days apart (a day on the Moon lasts a month), with dates, and every distance is from where
   you are. **Lift off** works just the same, rising over the Moon (up to 50,000 km) with it below you, turning
   slowly; and the Earth's card has **Go there** too, flying you back to where you left.
-- **Overlays:** the Sun's path today with hour marks, the solstice and equinox paths, the Moon's path, the ecliptic,
+- **Go to Mercury:** Mercury's card has **Go there** too, from the Earth or the Moon, and on Mercury the Earth's
+  and the Moon's cards fly you back to either. Between the planets the flight swings out round the Sun if it's in
+  the way, never nearer it than 0.2 AU. You come down where the Earth (or the Moon) is straight overhead, and the
+  clock keeps the time back home. From Mercury the sky is worked out from there: where everything is as its light
+  arrives (the Earth's light takes 4 to 12 minutes), and how bright the planets are, lit as they are seen from
+  Mercury (checked against JPL Horizons). The Sun is two to three times as wide as from the Earth, and up to ten times as
+  bright. The Earth is a planet in the sky, magnitude −5 at its best, with the Moon a fainter star beside it,
+  both drawn as the planets are (points, and discs with phases zoomed right in); its card zooms in on the pair.
+  Venus, nearly full when it's opposite the Sun, gets brighter than magnitude −7. A day lasts 176 Earth days, two
+  of Mercury's years, so every rise and set is weeks apart; and as Mercury swings in close to the Sun, the Sun
+  stops in the sky and goes backwards for about a week (by the warm poles, 90° from the hot ones, it rises, sets
+  and rises again). Sunrise and sunset are when its top edge comes and goes, as on the Earth. There's no air, so no twilight. The location button opens a map of Mercury from MESSENGER's
+  mosaic, with day and night, where the Sun and the Earth are overhead, and its places: the Caloris Basin and
+  other big craters, Kuiper and Hokusai with their rays, Discovery Rupes, the icy craters by the poles, the hot
+  and warm poles, Hun Kal (which sets 0° longitude) and where MESSENGER crashed. **Lift off** rises over it (to
+  7,500 km, and up to 100,000 km), and the info panel has its own overview, the Sun from there, and Mercury's
+  facts.
+- **Overlays:** the Sun's path today with hour marks (on the Moon and Mercury, through a whole day there, with
+  dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
   is up and how much of it is lit, each planet you can see with when it rises or sets and when it's best, the
@@ -245,9 +263,9 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth` or `moon`. On the Moon, `lat` and `lon` are the Moon's own, and `home=59.91,10.74` is your
-place on the Earth (whose time zone, `tz`, the clock keeps):
-`#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above either, `up` (km) and `from` (when you
+you're standing on: `earth`, `moon` or `mercury`. On the Moon or Mercury, `lat` and `lon` are its own, and
+`home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
+`#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
 place, as the moment alone says where it is and how the view is turned. `sel` is `sun`, `moon`,
 `planet:Mars`, `satellite:Io` (a planet's moon), `craft:iss` (or `craft:tiangong`, `craft:hubble`, `craft:jwst`), `star:Sirius` (or a Hipparcos number, `star:32349`), `con:Ori` or
@@ -305,10 +323,13 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon): places on them, and their horizons
-│   ├── lunar.js           # on the Moon: its places, the Earth's phase and light, rising and setting there
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury): places on them, and their horizons
+│   ├── sites.js           # naming places on other worlds, and rising and setting there
+│   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
+│   ├── mercury.js         # on Mercury: its places, and its days and years
+│   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
-│   ├── voyage.js          # flying from one world to the other
+│   ├── voyage.js          # flying from one world to another (round the Sun, if it's in the way)
 │   ├── stars.js           # more about the stars: names, temperatures, true brightness, pole stars
 │   ├── eclipses.js        # the Earth's shadow on the Moon, and finding eclipses
 │   ├── constants.js       # sizes and distances shared by the astronomy and the drawing
@@ -331,7 +352,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land outlines, Webb's path (compact JSON)
-├── textures/            # the Moon, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -356,6 +377,12 @@ planetarium/
   distances are the usual modern estimates
 - Moonlit sky (for what's up tonight): Krisciunas & Schaefer, [A model of the brightness of moonlight](https://doi.org/10.1086/132921) (1991)
 - Moon texture: [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO, public domain)
+- Mercury texture: MESSENGER's MDIS enhanced-colour mosaic (NASA/JHU APL/Carnegie Institution of Washington,
+  public domain), toned down to about a third of its colour, its gaps filled from the black-and-white mosaic, from the
+  [USGS planetary map server](https://planetarymaps.usgs.gov/) (`tools/fetch-mercury-map.sh`)
+- Places on Mercury: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/); where
+  MESSENGER came down, from NASA. Its orientation (0° set by Hun Kal, at 20° W) is the IAU model, via astronomy-engine.
+  The Earth's brightness from there: Mallama and others (2017)
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
   domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
@@ -379,8 +406,8 @@ planetarium/
 1. ✅ The sky from your location
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
-3. Fly-to travel between bodies: ✅ to the Moon and back; still to come: the planets, orbit trails
-4. ✅ Standing on the Moon: Earth's phases, the two-week day
+3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury; still to come: the other planets, orbit trails
+4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the 176-day day
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
 6. The Martian sky, with its blue sunset

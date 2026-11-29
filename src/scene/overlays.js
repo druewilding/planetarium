@@ -120,6 +120,10 @@ export function createOverlays(shared, glsl, constellations) {
   );
   hor.add(moonPath);
 
+  // The Sun's path over a whole day off the Earth (world frame, see updateDayPath in main.js).
+  const dayPath = lines(new THREE.BufferGeometry(), mat("sunPath", { opacity: 0.85, refract: false }), 3);
+  hor.add(dayPath);
+
   // Updates ------------------------------------------------------------------
   function updateFrames(sky) {
     eqj.matrix.copy(sky.eqjToWorld);
@@ -155,6 +159,12 @@ export function createOverlays(shared, glsl, constellations) {
     moonPath.geometry.dispose();
     moonPath.geometry = polylineGeometry([pts.map((p) => p.dir)]);
     return pts;
+  }
+
+  /** The Sun's path over a day off the Earth, from world directions. */
+  function updateDayPath(dirs) {
+    dayPath.geometry.dispose();
+    dayPath.geometry = polylineGeometry([dirs]);
   }
 
   /** Where the Sun is at each whole hour of the local day. */
@@ -194,6 +204,8 @@ export function createOverlays(shared, glsl, constellations) {
     updateFrames,
     updateSunPath,
     updateMoonPath,
+    updateDayPath,
+    dayPath,
     sunHours,
     seasonLabelDirs,
     selectConstellation,

@@ -4,6 +4,7 @@
 import fs from "node:fs";
 const [, , src, out] = process.argv;
 const rd = (f) => JSON.parse(fs.readFileSync(`${src}/${f}`, "utf8"));
+const curl = (s) => s.replace(/(\p{L})'(\p{L})/gu, "$1’$2"); // (curly apostrophes on screen: Becklin’s Star)
 const norm = (ra) => +(((ra % 360) + 360) % 360).toFixed(4);
 const stars = rd("stars.6.json").features;
 const names = rd("starnames.json");
@@ -16,7 +17,7 @@ for (const f of stars) {
   const n = names[f.id];
   if (n) {
     const desig = n.bayer || n.flam || n.var || "";
-    if (n.name || desig) named[f.id] = [n.name || "", desig, n.c || ""];
+    if (n.name || desig) named[f.id] = [curl(n.name || ""), desig, n.c || ""];
   }
 }
 list.sort((a, b) => a[3] - b[3]);

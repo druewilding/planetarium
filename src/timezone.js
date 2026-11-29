@@ -98,6 +98,30 @@ export function formatDateTime(ms, loc) {
   return `${formatShortDate(ms, loc)} ${formatTime(ms, loc)}`;
 }
 
+/**
+ * From one date to another ("30 Jan – 13 Feb"), with the year when they're in
+ * another year from `now`'s (once at the end, if they share it).
+ */
+export function formatDateSpan(from, to, loc, now) {
+  return dateSpanParts(from, to, loc, now).join(" – ");
+}
+
+/** The two ends of formatDateSpan, each with its year where it would have it there: [from, to]. */
+export function dateSpanParts(from, to, loc, now) {
+  const year = (t) => shifted(t, loc).getUTCFullYear();
+  if (year(from) !== year(to)) return [formatYearDate(from, loc), formatYearDate(to, loc)];
+  return [formatShortDate(from, loc), (year(to) === year(now) ? formatShortDate : formatYearDate)(to, loc)];
+}
+
+/** A date, with the year when it isn't the same as `now`'s (days or months away, on the Moon or Mercury). */
+export function formatDateFrom(ms, loc, now) {
+  const year = (t) => shifted(t, loc).getUTCFullYear();
+  return (year(ms) === year(now) ? formatShortDate : formatYearDate)(ms, loc);
+}
+
+/** A date and time, with the year when it isn't the same as `now`'s. */
+export const formatDateTimeFrom = (ms, loc, now) => `${formatDateFrom(ms, loc, now)} ${formatTime(ms, loc)}`;
+
 export function zoneLabel(ms, loc) {
   const off = offsetMinutes(ms, loc);
   const sign = off < 0 ? "−" : "+";

@@ -4,11 +4,14 @@ import { describe, expect, it } from "vitest";
 import { A, altAz, horizonFrame } from "../src/astro.js";
 import {
   alongGreatCircle,
+  isPlanetWorld,
   latLonOf,
   litPartInView,
   moonAxes,
   placeUnder,
   positionOn,
+  risenPart,
+  risenSun,
   surfaceDirection,
   surfaceFrame,
   WORLDS,
@@ -105,6 +108,14 @@ describe("surfaceFrame", () => {
   });
 });
 
+describe("isPlanetWorld", () => {
+  it("is true for a planet you can stand on, not the Earth or the Moon", () => {
+    expect(isPlanetWorld("mercury")).toBe(true);
+    expect(isPlanetWorld("moon")).toBe(false);
+    expect(isPlanetWorld("earth")).toBe(false);
+  });
+});
+
 describe("positionOn", () => {
   it("is the Moon's centre plus its radius, out through the place", () => {
     const c = WORLDS.moon.centre(MS);
@@ -147,5 +158,40 @@ describe("litPartInView", () => {
     expect(litPartInView(moon, 0)).toBeCloseTo(1, 1); // full Earth
     expect(litPartInView(moon, 180 * D)).toBeCloseTo(0, 1); // new Earth
     expect(litPartInView(moon, 90 * D)).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe("risenSun", () => {
+  const sin = (deg) => Math.sin((deg * Math.PI) / 180);
+
+  it("is sin(altitude) once the Sun's wholly up, and nothing once it's wholly down", () => {
+    expect(risenSun(30, 0.8)).toBeCloseTo(sin(30), 12);
+    expect(risenSun(-0.8, 0.8)).toBe(0);
+    expect(risenSun(-5, 0.8)).toBe(0);
+  });
+
+  it("lights the ground while only part of the Sun is up, more and more as it rises", () => {
+    // Half up: half the light, from a third of a radius or so up (4/3π of it).
+    expect(risenSun(0, 0.8) / sin(0.8)).toBeCloseTo(2 / (3 * Math.PI), 3);
+    let last = 0;
+    for (let alt = -0.79; alt <= 0.8; alt += 0.01) {
+      const now = risenSun(alt, 0.8);
+      expect(now).toBeGreaterThan(last);
+      last = now;
+    }
+    // (And it meets sin(altitude) where the Sun's wholly up.)
+    expect(risenSun(0.7999, 0.8)).toBeCloseTo(sin(0.8), 5);
+  });
+});
+
+describe("risenPart", () => {
+  it("is how much of the disc is above the horizon: all, half, none", () => {
+    expect(risenPart(1, 0.8)).toBe(1);
+    expect(risenPart(0, 0.8)).toBeCloseTo(0.5, 12);
+    expect(risenPart(-0.8, 0.8)).toBe(0);
+    expect(risenPart(-2, 0.8)).toBe(0);
+    // (Up to its middle, then, and a sliver at the top: the same either way.)
+    expect(risenPart(0.4, 0.8) + risenPart(-0.4, 0.8)).toBeCloseTo(1, 12);
+    expect(risenPart(-0.7, 0.8)).toBeLessThan(0.05);
   });
 });

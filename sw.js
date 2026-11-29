@@ -44,9 +44,12 @@ const APP_SHELL = [
   "./src/link.js",
   "./src/lunar.js",
   "./src/main.js",
+  "./src/mercury.js",
+  "./src/places.js",
   "./src/png.js",
   "./src/projection.js",
   "./src/season.js",
+  "./src/sites.js",
   "./src/stars.js",
   "./src/space.js",
   "./src/earthpatch.js",
@@ -92,6 +95,7 @@ const APP_SHELL = [
   "./textures/earth-night.jpg",
   "./textures/earth-ocean.jpg",
   "./textures/milkyway.jpg",
+  "./textures/mercury.jpg",
   "./textures/moon.jpg",
 ];
 

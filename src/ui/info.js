@@ -2,6 +2,7 @@
 // whatever is selected. Expensive searches are cached per local day.
 
 import { A, AU_KM, Body, compassPoint, MOON_RADIUS_KM, planetPole, PLANETS, R2D, SUN_RADIUS_KM } from "../astro.js";
+import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM } from "../constants.js";
 import {
   constellationFacts,
   fromLatitude,
@@ -19,21 +20,30 @@ import {
   LUNAR_DAY_DAYS,
   luxToMag,
   moonDistanceKm,
-  moonSiteAt,
-  riseSetOnMoon,
   subEarthPoint,
   towardsBody,
   towardsEarth,
   towardsSky,
 } from "../lunar.js";
+import {
+  MERCURY_APHELION_MKM,
+  MERCURY_DAY_DAYS,
+  MERCURY_PERIHELION_MKM,
+  MERCURY_SPIN_DAYS,
+  MERCURY_YEAR_DAYS,
+} from "../mercury.js";
+import { PLACES } from "../places.js";
 import { glare, moonEventsBetween, MOONS_OF, moonsOf, nextMoonEvents, SATELLITES } from "../satellites.js";
 import { seasonAt } from "../season.js";
+import { distanceOn, formatLatLon, riseSetOn, towardsFrom } from "../sites.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
 import { heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT, theName } from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
+  dateSpanParts,
   formatDateTime,
+  formatDateTimeFrom,
   formatDuration,
   formatShortDate,
   formatTime,
@@ -41,6 +51,7 @@ import {
   startOfLocalDay,
 } from "../timezone.js";
 import { planTonight } from "../tonight.js";
+import { WORLDS } from "../worlds.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\u0022": "&quot;" };
 const esc = (s) => String(s).replace(/[&<>\u0022]/g, (c) => ENTITIES[c]);
@@ -102,6 +113,7 @@ const FEATURE_KIND = {
   mast: "Mast",
 };
 const OUT_OF_SIGHT = "Out of sight from here: below the horizon, or behind the hills";
+const WAYS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const NO_PLANETS = "<p class=note>None above the horizon right now.</p>";
 const STARS_TIP =
   "<p class=note>Turn off the <strong>Atmosphere</strong> layer to see the stars and planets that are up there right now.</p>";
@@ -302,46 +314,94 @@ export function createInfo({
   }
 
   /** A time to jump to, looking at something: the clock goes there, and the view turns to it. */
-  const whenButton = (type, id, ms, loc, name, text = formatTime(ms, loc)) =>
-    `<button class="jump" data-select="${type}" data-id="${esc(id ?? "")}" data-when="${ms}" title="Go to ${text} and look at ${esc(name)}">${text}</button>`;
+  const whenButton = (type, id, ms, loc, name, text = formatTime(ms, loc), title = `Go to ${text}`) =>
+    `<button class="jump" data-select="${type}" data-id="${esc(id ?? "")}" data-when="${ms}" title="${title} and look at ${esc(name)}">${text}</button>`;
   /**
    * The same for an astronomy-engine time (or an event holding one), looking at `what`
    * ({ type, id, name }); "—" for none.
    */
   const at = (d, loc, what) =>
     d ? whenButton(what.type, what.id, (d.date ?? d.time.date).getTime(), loc, what.name) : "—";
+  /**
+   * From one date to another, each a button to go to it, looking at `what`: [from, to]
+   * (see dateSpanParts).
+   */
+  const spanButtons = (what, from, to, loc, now) =>
+    dateSpanParts(from, to, loc, now).map((text, i) => {
+      const t = i ? to : from;
+      return whenButton(what.type, what.id, t, loc, what.name, text, `Go to ${formatDateTimeFrom(t, loc, now)}`);
+    });
   const SUN = { type: "sun", name: "the Sun" };
   const MOON = { type: "moon", name: "the Moon" };
   const EARTH = { type: "earth", name: "the Earth" };
 
-  // ---------------------------------------------------------------- On the Moon
+  // ---------------------------------------------------------------- On the Moon (and Mercury)
   // Standing on the Moon, everything rises and sets about once a month, as it
-  // turns, so the times come with their dates. They're in your home time zone,
-  // like the clock.
+  // turns, so the times come with their dates; on Mercury, a day lasts half a
+  // year. They're in your home time zone, like the clock.
 
   const onMoon = (s) => s.standingOn === "moon";
+  /** On any world but the Earth. */
+  const offEarth = (s) => s.standingOn !== "earth";
+  /** On a planet (Mercury): the Earth's one of the lights in its sky. */
+  const onPlanet = (s) => !!WORLDS[s.standingOn]?.planet;
+  /** The world you could stand on, for a planet's id ("Mercury"), if any. */
+  const worldOf = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].planet === id) ?? null;
   const an = (word) => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+  /** Which way a body is, from where you stand: out among the planets, its light takes minutes to come. */
+  const towardsOf = (s, body) => (onPlanet(s) ? towardsFrom(body) : towardsBody(body));
+  // How far ahead to look for rises and sets, and how often: a month on the Moon,
+  // half a year on Mercury (where the Sun takes 176 days to go round), looking back a few
+  // weeks there too, for the Sun standing still now.
+  const SEARCH = { moon: { days: 30, stepHours: 3 }, mercury: { days: 180, stepHours: 12, backDays: 20 } };
+  const RADIUS_KM = { sun: SUN_RADIUS_KM, earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM };
 
   /**
-   * Rises, highest and sets, seen from your place on the Moon. `key` names the thing.
-   * A month's search is slow, so each answer is kept until the first of its times has
-   * gone by (or a day has), however fast the clock runs.
+   * Rises, highest and sets, seen from your place on the world you're on. `key` names
+   * the thing. A month's search is slow, so each answer is kept until the first of its
+   * times has gone by (or a day has), however fast the clock runs.
    */
   const moonTimes = new Map();
-  function moonRows(s, key, towards, what) {
-    const { spot, ms, loc } = s;
-    const id = `${key}|${spot.lat.toFixed(2)}|${spot.lon.toFixed(2)}`;
+  /** When something rises, is highest and sets from where you stand on the world you're on (see riseSetOn). */
+  function timesOn(s, key, towards) {
+    const { spot, ms } = s;
+    const id = `${s.standingOn}|${key}|${spot.lat.toFixed(2)}|${spot.lon.toFixed(2)}`;
     let kept = moonTimes.get(id);
     if (!kept || ms < kept.from || ms >= kept.until) {
-      const found = riseSetOnMoon(spot, towards, ms);
-      const until = Math.min(ms + DAY, ...[found.rise, found.set, found.highest.ms].filter((v) => v != null && v > ms));
+      // (Up when its top edge is: the Sun, the Earth and the Moon are discs.)
+      const radiusKm = RADIUS_KM[key] ?? 0;
+      const found = riseSetOn(s.standingOn, spot, towards, ms, { ...SEARCH[s.standingOn], radiusKm });
+      const until = Math.min(
+        ms + DAY,
+        ...[found.rise, found.set, found.highest.ms, found.still?.from, found.still?.to].filter(
+          (v) => v != null && v > ms
+        )
+      );
       if (moonTimes.size > 64) moonTimes.clear();
       kept = { from: ms, until, rs: found };
       moonTimes.set(id, kept);
     }
-    const { rs } = kept;
-    const t = (v) => (v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTime(v, loc)));
-    const highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
+    return kept.rs;
+  }
+  function moonRows(s, key, towards, what) {
+    const { ms, loc } = s;
+    const rs = timesOn(s, key, towards);
+    const t = (v) =>
+      v == null ? "—" : whenButton(what.type, what.id, v, loc, what.name, formatDateTimeFrom(v, loc, ms));
+    let highest = `<dt>Highest</dt><dd>${t(rs.highest.ms)} · ${Math.round(rs.highest.alt)}°</dd>`;
+    // (On Mercury, the Sun can stop for a couple of weeks: from when it gets to the patch of
+    // sky it loops over to when it leaves it, each a button. In order with the highest.)
+    const still = rs.still;
+    if (still) {
+      // (Going on now: until when.)
+      const span =
+        still.from <= ms
+          ? `Now, until ${spanButtons(what, still.from, still.to, loc, ms)[1]}`
+          : spanButtons(what, still.from, still.to, loc, ms).join(" – ");
+      const where = still.alt > 89 ? "overhead" : `${Math.round(still.alt)}° up, ${compassPoint(still.az)}`;
+      const row = `<dt>Stands still</dt><dd>${span} · ${where}</dd>`;
+      highest = still.ms < rs.highest.ms ? row + highest : highest + row;
+    }
     if (rs.always === "up") return `<dt>Rise / set</dt><dd>Never sets here</dd>${highest}`;
     if (rs.always === "down") return "<dt>Rise / set</dt><dd>Never rises here</dd>";
     return `<dt>Rises</dt><dd>${t(rs.rise)}</dd>${highest}<dt>Sets</dt><dd>${t(rs.set)}</dd>`;
@@ -407,8 +467,8 @@ export function createInfo({
    * Why the place you're at (or near, or in) is on the map: its story. With its name,
    * when you're only near it, or in a sea that isn't what you're called after.
    */
-  function siteNote(spot) {
-    const at = moonSiteAt(spot.lat, spot.lon);
+  function siteNote(s, spot = s.spot) {
+    const at = PLACES[s.standingOn].siteAt(spot.lat, spot.lon);
     if (!at?.site.note) return "";
     const label = at.near || at.site.name !== spot.name ? `<strong>${esc(at.site.name)}:</strong> ` : "";
     return `<p class="note">${label}${at.site.note}</p>`;
@@ -426,10 +486,10 @@ export function createInfo({
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatMoonLatLon(spot.lat, spot.lon)}</dd>
-        <dt>Here it’s</dt><dd>${sky.sun.alt > 0 ? "Day" : "Night"} · ${side}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"} · ${side}</dd>
         <dt>From the middle</dt><dd>${sig(fromMiddle, 3)} km from 0° N 0° E</dd>
       </dl>
-      ${siteNote(spot)}
+      ${siteNote(s)}
       <div class="section"><h4>Facts</h4><dl>
         <dt>Size</dt><dd>${sig(MOON_RADIUS_KM * 2, 4)} km across, about a quarter of the Earth</dd>
         <dt>Gravity</dt><dd>A sixth of the Earth’s</dd>
@@ -451,12 +511,12 @@ export function createInfo({
       )
       .join("");
     return {
-      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sky.sun.alt > 0 ? "day" : "night"}</p></div>`,
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sunUp(sky) ? "day" : "night"}</p></div>`,
       body: `<div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthOnMoon(s, false)}</div>
       <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMoon(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       ${moonEclipses(s)}
-      ${siteNote(spot)}
+      ${siteNote(s)}
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on the Moon, or go back from the Earth’s card.</p>`,
       foot: "",
     };
@@ -488,8 +548,13 @@ export function createInfo({
     };
   }
 
+  /** Is any of the Sun up (its top edge, as sunrise and sunset go)? */
+  const sunUp = (sky) => partlyUp(sky.sun);
+  const partlyUp = (obj) => obj.alt + (obj.angularRadius ?? 0) * R2D > 0;
+
   function position(obj, skyline) {
-    let where = obj.alt >= 0 ? "up" : "below horizon";
+    // (A disc with its middle below the horizon and its top above it: rising or setting.)
+    let where = obj.alt >= 0 ? "up" : partlyUp(obj) ? "partly up" : "below horizon";
     if (obj.alt >= 0 && skyline && obj.alt < skylineAt(skyline, obj.az)) where = "up, behind the mountains";
     return `<dt>Now</dt><dd>${obj.alt.toFixed(1)}° ${where}, ${compassPoint(obj.az)} (${obj.az.toFixed(0)}°)</dd>`;
   }
@@ -565,13 +630,13 @@ export function createInfo({
 
   function solarRow(e, loc) {
     const covered = e.kind === "Total" ? "" : ` · ${Math.round(e.covered * 100)}% covered`;
-    const title = `Go to ${formatDateTime(e.peak, loc)}, when it's at its greatest`;
+    const title = `Go to ${formatDateTime(e.peak, loc)}, when it’s at its greatest`;
     return `<dt>${eclipseButton("sun", `${e.kind} solar`, e.peak, title)}</dt><dd>${formatYearDate(e.peak, loc)}${covered}</dd>`;
   }
 
   function lunarRow(e, loc) {
     const low = e.moonAltitude < 0 ? " · Moon rising or setting" : "";
-    const title = `Go to ${formatDateTime(e.peak, loc)}, when it's at its greatest`;
+    const title = `Go to ${formatDateTime(e.peak, loc)}, when it’s at its greatest`;
     return `<dt>${eclipseButton("moon", `${e.kind} lunar`, e.peak, title)}</dt><dd>${formatYearDate(e.peak, loc)}${low}</dd>`;
   }
 
@@ -613,6 +678,7 @@ export function createInfo({
   // ---------------------------------------------------------------- Sections
   function sunDetails(s, full) {
     if (onMoon(s)) return sunOnMoon(s, full);
+    if (onPlanet(s)) return sunOnPlanet(s, full);
     const { sky, loc, ms } = s;
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
@@ -677,6 +743,144 @@ export function createInfo({
     return html;
   }
 
+  // ---------------------------------------------------------------- On Mercury
+
+  /** How much further the Earth is from the Sun right now than you are: the Sun's that much wider here. */
+  const sunCloser = (s) =>
+    cached(`earthsun|${s.ms}`, () => A.HelioVector(Body.Earth, new Date(s.ms)).Length()) / fromYou(s).sun.dist;
+
+  /**
+   * On Mercury: when the Sun next stays at its highest for days, stopping and going
+   * back a little near noon (only near 0° and 180° longitude). Or "".
+   */
+  function sunStill(s) {
+    const rs = timesOn(s, "sun", towardsOf(s, Body.Sun));
+    const still = rs.still;
+    if (!still) return "";
+    const days = Math.round((still.to - still.from) / DAY);
+    const [from, to] = spanButtons(SUN, still.from, still.to, s.loc, s.ms);
+    const why =
+      "That’s when Mercury’s nearest the Sun, going round it so fast that for a while it outruns its own turning";
+    // At noon (near 0° and 180° longitude), at the top of the sky; anywhere else, partway up.
+    if (still.part === "noon") {
+      const where = still.alt > 89 ? "straight overhead" : "at its highest";
+      return `<p class="note">Around noon here, the Sun stays ${where} for ${days} days: from ${from} to ${to} it stops, goes back a little and crosses again, and then moves on. ${why}.</p>`;
+    }
+    const later = still.part === "afternoon";
+    return `<p class="note">For ${days} days, from ${from} to ${to}, the Sun hardly moves, ${Math.round(still.alt)}° up in the ${WAYS[Math.round(still.az / 45) % 8]}: it stops, goes back a little and then carries on. ${why}, and it’s why the ${later ? "afternoon" : "morning"} here lasts longer than the ${later ? "morning" : "afternoon"}.</p>`;
+  }
+
+  function sunOnPlanet(s, full) {
+    let html = `<dl>${position(s.sky.sun, null)}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
+    if (!full) return html;
+    const sun = fromYou(s).sun;
+    const k = sunCloser(s);
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Distance</dt><dd>${((sun.dist * AU_KM) / 1e6).toFixed(1)} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
+      <dt>Apparent size</dt><dd>${(sun.angularRadius * 2 * R2D).toFixed(2)}° · ${k.toFixed(1)} times as wide as from the Earth</dd>
+      <dt>Sunshine</dt><dd>${(k * k).toFixed(1)} times as bright as on the Earth</dd>
+      <dt>A day here</dt><dd>${Math.round(MERCURY_DAY_DAYS)} Earth days, sunrise to sunrise</dd>
+    </dl>
+    ${sunStill(s)}
+    <p class="note">How a day works here: Mercury turns round once every 59 Earth days, but it’s also going round the Sun, once every 88 days, and that carries the Sun slowly back the other way across its sky. Put together, the Sun takes 176 Earth days to come round from one sunrise to the next: about three months of daylight, then three months of night. So a day here lasts two of Mercury’s years.</p>
+    <p class="note">Mercury’s path round the Sun is stretched: at its nearest it’s 46 million km away, at its furthest 70 million, and the Sun looks half as wide again at its nearest. Near the Sun, Mercury speeds up so much that for about a week it goes round faster than it turns. Then the Sun stops in the sky, goes back a little way, and carries on. Where that happens around noon (near 0° and 180° longitude), the Sun hangs at its highest for a couple of weeks; around sunrise or sunset (near 90° E and W), it rises, sets and rises again, or sets, rises and sets again.</p>
+    <p class="note">With no air, the sky stays black all day, and the Sun is a hard white disc with no glow round it. The ground reaches 430 °C at noon, and falls to −180 °C in the long night.</p></div>`;
+    return html;
+  }
+
+  /** The Earth, from Mercury: one of the brightest lights in its sky, with the Moon beside it. */
+  function earthFromPlanet(s, full) {
+    const earth = s.sky.earth;
+    let html = `<dl>${position(earth, null)}
+      <dt>Phase</dt><dd>${(earth.phaseFraction * 100).toFixed(0)}% lit</dd>
+      ${moonRows(s, "earth", towardsEarth, EARTH)}</dl>`;
+    if (!full) return html;
+    const e = fromYou(s).earth;
+    const km = e.dist * AU_KM;
+    const lightMin = km / LIGHT_SPEED_KM_S / 60;
+    const moonAway = e.dir.angleTo(fromYou(s).moon.dir) * R2D * 60;
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Brightness</dt><dd>mag ${e.mag.toFixed(1)}</dd>
+      <dt>Distance</dt><dd>${e.dist.toFixed(3)} AU · ${(km / 1e6).toFixed(0)} M km</dd>
+      <dt>Light travel time</dt><dd>${lightMin.toFixed(1)} min</dd>
+      <dt>Apparent size</dt><dd>${(e.angularRadius * 2 * R2D * 3600).toFixed(1)}″</dd>
+      <dt>The Moon</dt><dd>${moonAway.toFixed(1)}′ from it</dd>
+      <dt>Home</dt><dd>${esc(s.loc.name)}</dd>
+    </dl>
+    <p class="note">From Mercury, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining Venus as we see it from home. Beside it is the Moon, a fainter star never more than about a quarter of a degree away, going round it once a month.</p>
+    <p class="note">Everything you see of home is ${lightMin.toFixed(0)} minutes old: that’s how long its light takes to get here.</p></div>`;
+    return html;
+  }
+
+  /** The Moon from Mercury: a faint star beside the Earth. */
+  function moonFromPlanet(s, full) {
+    const moon = s.sky.moon;
+    let html = `<dl>${position(moon, null)}
+      <dt>Phase</dt><dd>${(moon.phaseFraction * 100).toFixed(0)}% lit</dd>
+      ${moonRows(s, "moon", towardsOf(s, Body.Moon), MOON)}</dl>`;
+    if (!full) return html;
+    const m = fromYou(s).moon;
+    const km = m.dist * AU_KM;
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Brightness</dt><dd>mag ${m.mag.toFixed(1)}</dd>
+      <dt>Distance</dt><dd>${(km / 1e6).toFixed(0)} million km</dd>
+      <dt>Light travel time</dt><dd>${(km / LIGHT_SPEED_KM_S / 60).toFixed(1)} min</dd>
+      <dt>Apparent size</dt><dd>${(m.angularRadius * 2 * R2D * 3600).toFixed(1)}″</dd>
+      <dt>From the Earth</dt><dd>${(m.dir.angleTo(fromYou(s).earth.dir) * R2D * 60).toFixed(1)}′</dd>
+    </dl>
+    <p class="note">From here the Moon is a star beside the Earth, swinging from one side of it to the other and back once a month. Zoom right in to see its phase, and the Earth’s.</p></div>`;
+    return html;
+  }
+
+  /** Mercury itself, while you're standing on it. */
+  function mercuryUnderfoot(s) {
+    const { spot, sky, ms } = s;
+    const fromSun = cached(`mercurysun|${ms}`, () => A.HelioVector(Body.Mercury, new Date(ms)).Length() * AU_KM);
+    return `<dl>
+        <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
+        <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"}</dd>
+        <dt>From the middle</dt><dd>${sig(distanceOn(MERCURY_RADIUS_KM, spot, { lat: 0, lon: 0 }), 3)} km from 0° N 0° E</dd>
+      </dl>
+      ${siteNote(s)}
+      <div class="section"><h4>Facts</h4><dl>
+        <dt>Size</dt><dd>${sig(MERCURY_RADIUS_KM * 2, 4)} km across, about two fifths of the Earth</dd>
+        <dt>Gravity</dt><dd>About two fifths of the Earth’s</dd>
+        <dt>Air</dt><dd>None to speak of</dd>
+        <dt>From the Sun</dt><dd>${(fromSun / 1e6).toFixed(1)} million km now (${MERCURY_PERIHELION_MKM.toFixed(0)}–${MERCURY_APHELION_MKM.toFixed(0)} over its year)</dd>
+        <dt>A year</dt><dd>${MERCURY_YEAR_DAYS.toFixed(0)} Earth days round the Sun</dd>
+        <dt>Turns once in</dt><dd>${MERCURY_SPIN_DAYS.toFixed(1)} Earth days</dd>
+        <dt>A day</dt><dd>${Math.round(MERCURY_DAY_DAYS)} Earth days, sunrise to sunrise</dd>
+      </dl>
+      <p class="note">The smallest planet, and the nearest the Sun. It turns three times for every two times round the Sun, so a day lasts two of its years. It’s hardly tilted, so there are no seasons, only the Sun growing and shrinking as Mercury swings in and out on its stretched orbit.</p>
+      <p class="note">It has a magnetic field like the Earth’s, about a hundredth as strong: a compass here would point roughly north. Its iron core is huge, reaching most of the way out to the surface, and as it cooled, Mercury shrank, wrinkling its crust into cliffs hundreds of kilometres long.</p></div>`;
+  }
+
+  /** The overview, standing on Mercury. */
+  function mercuryOverview(s) {
+    const { sky, spot } = s;
+    const visible = sky.planets
+      .filter((p) => p.alt > 0 && p.mag < 6)
+      .sort((a, b) => a.mag - b.mag)
+      .map(
+        (p) =>
+          `<dt><button class="jump" data-select="planet" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${compassPoint(p.az)}, ${p.alt.toFixed(0)}° up</dd>`
+      )
+      .join("");
+    return {
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Mercury · ${sunUp(sky) ? "day" : "night"}</p></div>`,
+      body: `<div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}
+        <p class="note">${sunCloser(s).toFixed(1)} times as wide as it looks from the Earth right now, and ${(sunCloser(s) ** 2).toFixed(1)} times as bright.</p>${sunStill(s)}</div>
+      <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
+      <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
+      ${siteNote(s)}
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Mercury, or go back from the Earth’s card.</p>`,
+      foot: "",
+    };
+  }
+
   /** When the Earth's next nearest the Sun, or furthest from it. */
   function apsisRow(s) {
     const a = cached(`apsis|${Math.floor(s.ms / DAY)}`, () =>
@@ -689,6 +893,7 @@ export function createInfo({
   function moonDetails(s, full) {
     // On it (or up above it).
     if (onMoon(s)) return s.below ? earthDetails(s.below) : moonUnderfoot(s);
+    if (onPlanet(s)) return moonFromPlanet(s, full);
     const { sky, loc, ms } = s;
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
@@ -742,15 +947,16 @@ export function createInfo({
     const start = startOfLocalDay(ms, loc);
     const body = Body[p.id];
     const planet = { type: "planet", id: p.id, name: p.name };
-    const riseRows = onMoon(s)
-      ? moonRows(s, p.id, towardsBody(body), planet)
+    const riseRows = offEarth(s)
+      ? moonRows(s, p.id, towardsOf(s, body), planet)
       : (() => {
           const rs = cached(`${p.id}|${start}|${loc.lat.toFixed(3)}|${loc.lon.toFixed(3)}`, () =>
             riseSet(body, obs, start)
           );
           return riseSetRows(rs, loc, bodyRef(body, obs), planet) + skylineRow(body, s, start, 0, planet);
         })();
-    const elong = A.AngleFromSun(body, new Date(ms));
+    // (From Mercury, as seen from there.)
+    const elong = onPlanet(s) ? p.trueDir.angleTo(sky.sun.trueDir) * R2D : A.AngleFromSun(body, new Date(ms));
     const con = A.Constellation(p.ra, p.dec);
     // (Its distance, size and so on from where you really are.)
     const f = fromYou(s).planets.find((x) => x.id === p.id) ?? p;
@@ -766,8 +972,8 @@ export function createInfo({
         <dt>Lit</dt><dd>${(f.phaseFraction * 100).toFixed(0)}%</dd>
         <dt>Angle from Sun</dt><dd>${elong.toFixed(0)}°</dd>
         <dt>In</dt><dd>${esc(con.name)}</dd>
-        <dt>Against the stars</dt><dd>${goingBackwards(p.id, ms) ? "Going backwards (west)" : "Moving east, as usual"}</dd>
-        ${nextBestRow(p.id, s)}
+        <dt>Against the stars</dt><dd>${goingBackwards(p.id, ms, s.standingOn) ? "Going backwards (west)" : "Moving east, as usual"}</dd>
+        ${onPlanet(s) ? "" : nextBestRow(p.id, s)}
       </dl>
       ${elong < 15 ? `<p class="note">${esc(p.name)} is too close to the Sun to see right now.</p>` : ""}
       ${planetNote(s, p)}</div>
@@ -778,10 +984,17 @@ export function createInfo({
 
   /**
    * Whether a planet seems to go backwards (west) against the stars at `ms`: the
-   * Earth overtaking it (or, for Mercury and Venus, it overtaking the Earth).
+   * Earth overtaking it (or, for Mercury and Venus, it overtaking the Earth). From
+   * Mercury (`from`), it's Mercury doing the overtaking, or being overtaken.
    */
-  function goingBackwards(id, ms) {
-    const lon = (t) => A.Ecliptic(A.GeoVector(Body[id], new Date(t), true)).elon;
+  function goingBackwards(id, ms, from = "earth") {
+    const seen = (t) => {
+      if (!WORLDS[from]?.planet) return A.GeoVector(Body[id], new Date(t), true);
+      const a = A.HelioVector(Body[id], new Date(t));
+      const b = A.HelioVector(Body[WORLDS[from].planet], new Date(t));
+      return new A.Vector(a.x - b.x, a.y - b.y, a.z - b.z, a.t);
+    };
+    const lon = (t) => A.Ecliptic(seen(t)).elon;
     const d = lon(ms + DAY / 2) - lon(ms - DAY / 2);
     return ((d + 540) % 360) - 180 < 0;
   }
@@ -805,6 +1018,9 @@ export function createInfo({
   function planetNote(s, p) {
     const year = new Date(s.ms).getUTCFullYear();
     const note = (text) => `<p class="note">${text}</p>`;
+    // (From Mercury, what's said of Venus and Mars from the Earth isn't so.)
+    if (onPlanet(s) && p.id === "Venus") return venusFromMercury(s, p);
+    if (onPlanet(s) && p.id === "Mars") return "";
     switch (p.id) {
       case "Mercury":
         return note(
@@ -848,6 +1064,12 @@ export function createInfo({
       default:
         return "";
     }
+  }
+
+  /** Venus seen from Mercury: further out from the Sun, and so at its brightest opposite it. */
+  function venusFromMercury(s, p) {
+    const lit = p.phaseFraction;
+    return `<p class="note">From Mercury, Venus is a planet further out from the Sun, so it’s at its best opposite the Sun, full and up all night, only 40 to 60 million km away. Then it’s the brightest thing in the sky after the Sun: at its very best about magnitude −8, some fifteen times as bright as it ever looks from the Earth. Right now it’s ${(lit * 100).toFixed(0)}% lit.</p>`;
   }
 
   // Jupiter at its very closest (perihelion, at opposition): 3.95 AU, in light-minutes.
@@ -940,11 +1162,11 @@ export function createInfo({
   function moonEventRow(key, label, e, s) {
     if (!e) return `<dt>${label}</dt><dd>Not in the next 20 days</dd>`;
     const { loc, ms } = s;
-    const span = `${formatTime(e.start, loc)} – ${formatTime(e.end, loc)}`;
-    if (e.start <= ms) return `<dt>${label}</dt><dd>Now, until ${formatTime(e.end, loc)}</dd>`;
-    // Jump to the middle of it.
-    const mid = Math.round((e.start + e.end) / 2);
-    return `<dt>${label}</dt><dd><button class="jump" data-when="${mid}" title="Go there and look">${formatShortDate(e.start, loc)}, ${span}</button></dd>`;
+    // (Each end goes there, looking as you are.)
+    const go = (t) =>
+      `<button class="jump" data-when="${t}" title="Go to ${formatTime(t, loc)} and look">${formatTime(t, loc)}</button>`;
+    if (e.start <= ms) return `<dt>${label}</dt><dd>Now, until ${go(e.end)}</dd>`;
+    return `<dt>${label}</dt><dd>${formatShortDate(e.start, loc)}, ${go(e.start)} – ${go(e.end)}</dd>`;
   }
 
   /** Where a moon is, as you see it: "1.0′ east of Jupiter", "Hidden behind Jupiter", … */
@@ -1104,7 +1326,7 @@ export function createInfo({
     }
     const you = craftFromYou(s, def.id, c);
     const lightSec = you.c.km / LIGHT_SPEED_KM_S;
-    return `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
+    return `<dl>${offEarth(s) ? "" : position(c, s.skyline)}
         <dt>Brightness</dt><dd>mag ${you.c.mag.toFixed(1)}</dd>
         <dt>Distance</dt><dd>${sig(you.c.km / 1e6, 3)} million km from ${you.from}</dd>
         <dt>Light travel time</dt><dd>${lightSec.toFixed(1)} seconds</dd></dl>
@@ -1122,7 +1344,7 @@ export function createInfo({
   function visiblePasses(s, id) {
     const def = SPACECRAFT.find((d) => d.id === id);
     const orbit = s.craftOrbits?.[id];
-    if (!orbit?.satrec || onMoon(s)) return [];
+    if (!orbit?.satrec || offEarth(s)) return [];
     const from = Math.floor(s.ms / 600000) * 600000;
     // (Only as far as the orbit can be trusted.)
     const days = Math.min(3, (orbit.epochMs + KNOWN_FOR_DAYS * 86400000 - from) / 86400000);
@@ -1199,13 +1421,13 @@ export function createInfo({
           : "Slipping in or out of the Earth’s shadow";
     const speed = Math.hypot(c.vel.x, c.vel.y, c.vel.z) * 3600;
     const you = craftFromYou(s, id, c);
-    const now = `<dl>${onMoon(s) ? "" : position(c, s.skyline)}
+    const now = `<dl>${offEarth(s) ? "" : position(c, s.skyline)}
         <dt>Light</dt><dd>${lit}</dd>
         ${c.lit > 0 ? `<dt>Brightness</dt><dd>mag ${you.c.mag.toFixed(1)}</dd>` : ""}
         <dt>Distance</dt><dd>${sig(you.c.km, 3)} km from ${you.from}</dd>
         <dt>Height</dt><dd>${sig(heightKm(c.pos), 3)} km above the Earth</dd>
         <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>`;
-    if (onMoon(s)) return `${now}${facts}`;
+    if (offEarth(s)) return `${now}${facts}`;
     const passes = visiblePasses(s, id);
     const what = { type: "spacecraft", id, name: def.name };
     const row = (p) => {
@@ -1222,7 +1444,7 @@ export function createInfo({
   }
 
   function starDetails(s, star) {
-    if (onMoon(s)) {
+    if (offEarth(s)) {
       const what = { type: "star", id: star.hip, name: star.name };
       return `<dl>${position(star.position(s.sky), null)}${moonRows(s, `star${star.hip}`, towardsSky(star.ra, star.dec), what)}</dl>
         <div class="section"><h4>Facts</h4><dl>${starFactRows(s, star)}</dl>${[starAboutNote(star), starLightNote(s, star)].join("")}</div>`;
@@ -1374,7 +1596,7 @@ export function createInfo({
     const obs = sky.obs;
     const start = startOfLocalDay(ms, loc);
     const what = { type: "dso", id: o.id, name: o.name };
-    const rs = onMoon(s)
+    const rs = offEarth(s)
       ? null
       : cached(`dso${o.id}|${start}|${loc.lat.toFixed(3)}|${loc.lon.toFixed(3)}`, () => {
           A.DefineStar(Body.Star1, o.ra / 15, o.dec, 1000);
@@ -1568,7 +1790,7 @@ export function createInfo({
     return `<dl>${position(f, null)}${rows}</dl><p class="note">From OpenStreetMap.</p>`;
   }
 
-  /** The world below you (the Earth, or the Moon), seen from up above it. */
+  /** The world below you (the Earth, the Moon or Mercury), seen from up above it. */
   function earthDetails(e) {
     if (!e) return "";
     const km = (v) => (v < 1e6 ? `${Math.round(v).toLocaleString()} km` : `${(v / 1e6).toFixed(1)} million km`);
@@ -1581,11 +1803,16 @@ export function createInfo({
       <div class="section"><h4>Facts</h4><dl>
         <dt>To the Sun</dt><dd>${km(e.sunKm)}</dd>
         ${
-          e.world === "moon"
+          e.world === "mercury"
             ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+        <dt>Size</dt><dd>${km(MERCURY_RADIUS_KM * 2)} across</dd>
+        <dt>Turns once in</dt><dd>${MERCURY_SPIN_DAYS.toFixed(1)} days</dd>
+        <dt>A year</dt><dd>${MERCURY_YEAR_DAYS.toFixed(0)} days round the Sun</dd>`
+            : e.world === "moon"
+              ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(3475)} across</dd>
         <dt>Turns once in</dt><dd>27.3 days</dd>`
-            : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
+              : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(12742)} across</dd>
         <dt>A day</dt><dd>23 h 56 min to turn once</dd>
         <dt>A year</dt><dd>365.26 days round the Sun</dd>`
@@ -1611,13 +1838,13 @@ export function createInfo({
     const sun = sunSpans(c.id, year);
     const nearest = nearestStarIn(s, c.id);
     // (From the Moon, "from here" and "at midnight" mean little: they're the Earth's.)
-    const notes = [f.story, sunNote(c, sun, year, s.loc), onMoon(s) ? "" : fromHereNote(c, s.loc), f.origin].filter(
+    const notes = [f.story, sunNote(c, sun, year, s.loc), offEarth(s) ? "" : fromHereNote(c, s.loc), f.origin].filter(
       Boolean
     );
     return `<dl>${position(pos, s.skyline)}</dl>
       <div class="section"><h4>Facts</h4><dl>
         <dt>Size</dt><dd>${Math.round(f.area).toLocaleString("en-GB")} square degrees · ${sizeRank(f.rank)}</dd>
-        ${onMoon(s) ? "" : `<dt>Highest at midnight</dt><dd>Around ${date(highestAtMidnight(c.id, year))}</dd>`}
+        ${offEarth(s) ? "" : `<dt>Highest at midnight</dt><dd>Around ${date(highestAtMidnight(c.id, year))}</dd>`}
         ${sun.length ? `<dt>The Sun’s in front</dt><dd>${sun.map(range).join(", ")}</dd>` : ""}
         ${nearest ? `<dt>Nearest star</dt><dd><button class="jump" data-select="star" data-id="${nearest.star.hip}" title="Look at ${esc(nearest.star.name)}">${esc(nearest.star.label)}</button> · ${sig(nearest.ly, nearest.ly < 10 ? 2 : 3)} light-years</dd>` : ""}
       </dl>${notes.map((n) => `<p class="note">${n}</p>`).join("")}</div>
@@ -1715,6 +1942,7 @@ export function createInfo({
 
   function overview(s) {
     if (onMoon(s)) return moonOverview(s);
+    if (onPlanet(s)) return mercuryOverview(s);
     const { sky, loc } = s;
     const visible = sky.planets
       .filter((p) => p.alt > 0 && p.mag < 6)
@@ -1811,7 +2039,11 @@ export function createInfo({
     } else if (sel.type === "planet") {
       const p = s.sky.planets.find((x) => x.id === sel.id);
       kind = PLANETS.find((x) => x.id === sel.id).dwarf ? "Dwarf planet" : "Planet";
-      body = planetDetails(s, p);
+      // (The one you're on: under your feet, or below you up above it.)
+      if (p.underfoot) {
+        kind = s.below ? "Below you" : "Where you’re standing";
+        body = s.below ? earthDetails(s.below) : mercuryUnderfoot(s);
+      } else body = planetDetails(s, p);
     } else if (sel.type === "satellite") {
       kind = `Moon of <button class='jump' data-select='planet' data-id='${sel.parent}' title='Look at ${sel.parent}'>${sel.parent}</button>`;
       body = satelliteDetails(s, sel.id, sel.parent);
@@ -1833,7 +2065,13 @@ export function createInfo({
       body = featureDetails(s, sel.feature);
     } else if (sel.type === "earth") {
       kind = "Our home planet";
-      body = s.below ? earthDetails(s.below) : onMoon(s) ? earthOnMoon(s, true) : "";
+      body = s.below
+        ? earthDetails(s.below)
+        : onMoon(s)
+          ? earthOnMoon(s, true)
+          : onPlanet(s)
+            ? earthFromPlanet(s, true)
+            : "";
     }
     // A star's kind links to its constellation, and a moon's to its planet, so they're already HTML.
     const kindHtml = ["star", "satellite", "dso"].includes(sel.type) ? kind : esc(kind);
@@ -1841,10 +2079,11 @@ export function createInfo({
       head: `${backButton(s.backTo)}<div class="info-heading"><h3>${esc(title)}</h3><p class="kind">${kindHtml}</p></div>${s.backTo ? OVERVIEW_BUTTON : ""}`,
       body: linkNotes(body, sel),
       foot: `<div class="info-actions">
-        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${sel.type === "moon" && onMoon(s) ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT}"` : ""}>Look at it</button>
+        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT}"` : ""}>Look at it</button>
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
-        ${sel.type === "earth" && onMoon(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
+        ${sel.type === "earth" && offEarth(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
+        ${sel.type === "planet" && worldOf(sel.id) && worldOf(sel.id) !== s.standingOn && !s.voyaging ? goButton("Go there", `Fly to ${esc(sel.name)}, to the place nearest you, faster than light`) : ""}
         ${sel.type === "spacecraft" ? rideButton(s, sel.id) : ""}
       </div>`,
     };

@@ -1,27 +1,30 @@
-// The worlds you can stand on: the Earth, and the Moon. Each has a centre (in
+// The worlds you can stand on: the Earth, the Moon and Mercury. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
 //
 // On the Moon, latitude and longitude are its own (selenographic): 0° N 0° E is
 // the middle of the side that faces the Earth, and east is towards the Sea of
-// Crises, as on maps of the Moon since 1961.
+// Crises, as on maps of the Moon since 1961. On Mercury, east longitudes too,
+// as MESSENGER's maps have them.
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
-import { EARTH_RADIUS_KM } from "./constants.js";
+import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM } from "./constants.js";
 import { earthAxes } from "./space.js";
 
 /**
- * Which way the Moon is turned at an instant: its own axes (x out through
+ * Which way a body is turned at an instant: its own axes (x out through
  * 0° N 0° E, y through 0° N 90° E, z through its north pole) as J2000
- * directions, from the IAU's model of its spin (with its wobble, the libration).
+ * directions, from the IAU's model of its spin (for the Moon, with its wobble,
+ * the libration).
  */
-let moonAt = { ms: NaN, axes: null };
-export function moonAxes(ms) {
-  if (ms === moonAt.ms) return moonAt.axes;
-  const axis = A.RotationAxis(A.Body.Moon, new Date(ms));
+const turned = new Map(); // body → { ms, axes }: asked for several times a frame, for the same instant
+function bodyAxes(body, ms) {
+  const kept = turned.get(body);
+  if (kept?.ms === ms) return kept.axes;
+  const axis = A.RotationAxis(body, new Date(ms));
   const a0 = axis.ra * 15 * D2R;
   const n = axis.north;
   const node = { x: -Math.sin(a0), y: Math.cos(a0), z: 0 }; // where its equator crosses the Earth's, going north
@@ -29,9 +32,11 @@ export function moonAxes(ms) {
   const w = (axis.spin % 360) * D2R;
   const x = add(scale(node, Math.cos(w)), scale(nxq, Math.sin(w)));
   const axes = { x, y: cross({ x: n.x, y: n.y, z: n.z }, x), z: { x: n.x, y: n.y, z: n.z } };
-  moonAt = { ms, axes };
+  turned.set(body, { ms, axes });
   return axes;
 }
+export const moonAxes = (ms) => bodyAxes(A.Body.Moon, ms);
+export const mercuryAxes = (ms) => bodyAxes(A.Body.Mercury, ms);
 
 const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -60,8 +65,30 @@ export const WORLDS = {
       return { x: v.x, y: v.y, z: v.z };
     },
     axes: moonAxes,
+    airless: true,
+  },
+  // A planet: its centre is where the planets are worked out from (the Sun's), less
+  // the Earth's, at the same instant. Its longitudes run east, as MESSENGER's maps
+  // have them, from 0° set by the small crater Hun Kal, at 20° W.
+  mercury: {
+    id: "mercury",
+    name: "Mercury",
+    radiusKm: MERCURY_RADIUS_KM,
+    companion: null,
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const m = A.HelioVector(A.Body.Mercury, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
+    },
+    axes: mercuryAxes,
+    airless: true,
+    planet: "Mercury", // (its id in PLANETS)
   },
 };
+
+/** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */
+export const isPlanetWorld = (world) => !!WORLDS[world]?.planet;
 
 /** The direction from a world's centre out through a place on it (J2000, a unit vector). */
 export function surfaceDirection(world, lat, lon, ms) {
@@ -142,4 +169,37 @@ export function alongGreatCircle(from, to, k) {
 export function litPartInView(belowRadius, sunAway) {
   const seen = Math.PI / 2 - belowRadius; // the ground in view reaches this far round
   return Math.max(0, Math.min(1, (seen + Math.PI / 2 - sunAway) / (2 * seen)));
+}
+
+/**
+ * How much of the Sun's light falls on level ground with the Sun this low, as a
+ * share of what it would give straight overhead (so sin(altitude) once it's
+ * wholly up). Rising, only the part of its disc above the horizon shines, and
+ * that part is lower than its middle. On a world with no air it matters: from
+ * Mercury the Sun's well over a degree and a half across, and near the warm poles
+ * it can hang half-risen for days. `alt`: its middle's height above the horizon,
+ * `radius`: its angular radius (both degrees).
+ */
+export function risenSun(alt, radius) {
+  if (alt >= radius) return Math.sin(alt * D2R);
+  if (alt <= -radius) return 0;
+  // Across the disc, in its radii: a strip u up from its middle is 2√(1 − u²) wide
+  // and (alt/radius + u) radii up. Add up the strips above the horizon.
+  const c = alt / radius;
+  const a = -c;
+  const width = Math.PI / 2 - a * Math.sqrt(1 - a * a) - Math.asin(a); // ∫ 2√(1 − u²) du, a to 1
+  const height = (2 / 3) * (1 - a * a) ** 1.5; // ∫ 2u√(1 − u²) du, a to 1
+  return (radius * D2R * (c * width + height)) / Math.PI;
+}
+
+/**
+ * How much of the Sun's disc is above the horizon (0…1): `alt` its middle's
+ * height, `radius` its angular radius (both degrees). With no air, its glare
+ * comes from that part alone, and goes as its top edge does.
+ */
+export function risenPart(alt, radius) {
+  if (alt >= radius) return 1;
+  if (alt <= -radius) return 0;
+  const a = -alt / radius;
+  return (Math.PI / 2 - a * Math.sqrt(1 - a * a) - Math.asin(a)) / Math.PI;
 }

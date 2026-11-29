@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon) at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, or Mercury) at any moment, or lift off above it. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -50,13 +50,17 @@ first.
   drawing): `airmass` and `limitingMag` in `deepsky.js` and `glsl.SEEING`, `seeing()` and `scene/deepsky.js`, the
   projection in `projection.js` and `glsl.PROJECTION`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
-  from any viewpoint (the Moon now, other worlds later).
-- **Worlds:** `world` in `main.js` is "earth" or "moon". `loc` is always your place on the Earth (its time zone runs
-  the clock, and Go home goes there); on the Moon, `moonSpot` is where you stand, and `here()` is whichever applies.
-  `worlds.js` places you on either world and gives its horizon frame; `computeSky`'s `above` carries `world`, and from
-  the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. Anything that only makes
-  sense on the Earth (terrain, light pollution, the Sun's path, Tonight, Earth rise/set searches) checks `onMoon()`.
-  Rise and set on the Moon come from `riseSetOnMoon` in `lunar.js`.
+  from any viewpoint (the Moon and Mercury now, other worlds later).
+- **Worlds:** `world` in `main.js` is "earth", "moon" or "mercury". `loc` is always your place on the Earth (its time
+  zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
+  applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
+  From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet
+  (Mercury, `isPlanetWorld`) it works everything out from there (`skyFromPlanet`: light-time from where you are,
+  magnitudes and phases lit as seen from there), marks that planet `underfoot` in `sky.planets`, and puts the Earth
+  and the Moon in `sky.far`, drawn as planets are. `offEarth()` is for whatever only makes sense on the Earth (air,
+  terrain, light pollution, the Sun's path today (off it, `updateDayPath` draws it through a whole day there), Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
+  rest. Rise and set off the Earth come from `riseSetOn` in `sites.js`; each world's places and map are in
+  `places.js` (`lunar.js`, `mercury.js`). Flights between the planets swing round the Sun (`voyage.js`).
 - **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
   Their orbits are CelesTrak's two-line elements, run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file
   `+esm`). SGP4's frame goes through the Earth's axes to J2000, and from the ground you stand on the Earth's flattened
