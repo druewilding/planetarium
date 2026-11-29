@@ -65,6 +65,22 @@ export function telescopeGain(fovDeg) {
   return Math.min(MAX_GAIN, Math.max(0, binoculars, telescope));
 }
 
+/**
+ * How much of the ground round you the eye adapts to (0…1), on a world with no
+ * air, where the sky's black and the sunlit ground is what sets the eye. With
+ * the naked eye it's all round you, in view or not: all of it. Through binoculars
+ * or a telescope (a view narrower than the screen), the eyepiece shuts out all but
+ * what's in it, so only the ground in view, by how much of it there is
+ * (`groundShare`, 0…1 of the view's height): none, zoomed in on Jupiter in the black.
+ */
+export function groundGlare(fovDeg, groundShare) {
+  const m = Math.max(1, SCREEN_ANGLE / fovDeg);
+  // (Eased in from the screen's width to three times closer, as binoculars come in.)
+  const x = MathUtils.clamp(Math.log(m) / Math.log(3), 0, 1);
+  const eyepiece = x * x * (3 - 2 * x);
+  return 1 - eyepiece * (1 - MathUtils.clamp(groundShare, 0, 1));
+}
+
 /** Angle θ whose screen radius is r (r is monotonic in θ, so bisect). */
 export function thetaFor(r, s) {
   let lo = 0;

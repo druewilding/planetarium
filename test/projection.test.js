@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { eyeScale, limitFor, radiusFor, stereoAmount, telescopeGain, thetaFor } from "../src/projection.js";
+import {
+  eyeScale,
+  groundGlare,
+  limitFor,
+  radiusFor,
+  stereoAmount,
+  telescopeGain,
+  thetaFor,
+} from "../src/projection.js";
 
 describe("projection", () => {
   test("is ordinary perspective when zoomed in, and stereographic when zoomed right out", () => {
@@ -63,5 +71,25 @@ describe("telescopeGain at the closest zoom", () => {
     // A dark sky lets the eye see about magnitude 6.5; Pluto is 14.4 to 14.6.
     expect(6.5 + telescopeGain(0.04)).toBeGreaterThan(14.7);
     expect(6.5 + telescopeGain(0.04)).toBeLessThan(15.2);
+  });
+});
+
+describe("groundGlare", () => {
+  test("with the naked eye, the sunlit ground sets the eye, in view or not", () => {
+    expect(groundGlare(60, 0)).toBe(1);
+    expect(groundGlare(23, 0)).toBe(1);
+  });
+
+  test("zoomed in on the black sky, it doesn't: the eyepiece shuts it out", () => {
+    expect(groundGlare(0.1, 0)).toBe(0);
+    expect(groundGlare(23 / 3, 0)).toBeCloseTo(0, 6);
+    expect(groundGlare(12, 0)).toBeGreaterThan(0);
+    expect(groundGlare(12, 0)).toBeLessThan(1);
+  });
+
+  test("zoomed in, the ground in view still does, by how much of the view it fills", () => {
+    expect(groundGlare(0.1, 1)).toBe(1);
+    expect(groundGlare(0.1, 0.25)).toBeCloseTo(0.25, 6);
+    expect(groundGlare(0.1, 2)).toBe(1);
   });
 });

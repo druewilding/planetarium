@@ -25,7 +25,7 @@ import { readLink, writeLink } from "./link.js";
 import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
 import { MERCURY_DAY_DAYS } from "./mercury.js";
 import { PLACES } from "./places.js";
-import { createProjection, eyeScale, telescopeGain } from "./projection.js";
+import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
 import { approachPoint, arrivalView, rideFrame } from "./ride.js";
 import { glare, MOON_REACH_KM, MOONS_OF, moonsOf, SATELLITES } from "./satellites.js";
 import {
@@ -3208,11 +3208,14 @@ async function main() {
     // instead, which would otherwise glare white. It shows a mid grey, as on the Moon.
     // (Only standing on it, or nearly: from high up it's the world in view that sets the eye,
     // below. It lets go gradually as you rise, so the sky doesn't flash white when it does:
-    // see the end.)
+    // see the end. And zoomed in, as through a telescope, only the ground in the
+    // eyepiece counts: on Jupiter in the black sky, the eye adapts to Jupiter.)
     let groundAdapt = 0;
+    const lowest = view.state.alt - view.state.fov / 2; // (the bottom edge of the view)
+    const groundShare = (skylineAlt(view.state.az) - lowest) / view.state.fov;
     const groundHold = 1 - smooth(2, 40, km);
     if ((!layers.atmosphere || offEarth()) && layers.ground && groundHold > 0) {
-      groundAdapt = 3 * ((GROUND_ALBEDO * groundE) / Math.PI);
+      groundAdapt = 3 * ((GROUND_ALBEDO * groundE) / Math.PI) * groundGlare(view.state.fov, groundShare);
     }
     // Up high, the eye adapts to the sunlit Earth as much of it as fills the view
     // (look away from it into the black, and the stars come out).

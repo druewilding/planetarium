@@ -156,7 +156,9 @@ sky with no connection (the hills and place names need one the first time you vi
   place nearest where you were, where the Earth hangs (nearly) straight overhead. The clock keeps the time back home,
   so it's "if I were there right now, what would I see?". On the Moon there's no air: the sky is black even by day,
   with the stars out beside the Sun, there's no twilight and no light pollution, and the grey, dusty ground ends in a
-  sharp horizon. Its north is the Moon's own pole. The Earth is in the sky instead of the Moon, turning, at the
+  sharp horizon. By day the eye is set by the sunlit ground all round you, but zoomed in, as through a telescope, only
+  by what's in view: on a planet in the black sky, it adapts to the planet, as on a night at home. Its north is the
+  Moon's own pole. The Earth is in the sky instead of the Moon, turning, at the
   opposite phase to the Moon's back home, and lighting the lunar night (a full Earth about 50 times as brightly as a
   full Moon lights ours); the eye adapts to it, as it does to the Moon from the Earth, and your home is marked on it
   once it's big enough. From the near side it never rises or sets, only wobbling a little as the Moon rocks to and
