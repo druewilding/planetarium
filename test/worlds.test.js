@@ -5,6 +5,7 @@ import { A, altAz, horizonFrame } from "../src/astro.js";
 import {
   alongGreatCircle,
   isPlanetWorld,
+  isWorld,
   latLonOf,
   litPartInView,
   moonAxes,
@@ -12,6 +13,7 @@ import {
   positionOn,
   risenPart,
   risenSun,
+  slerp,
   surfaceDirection,
   surfaceFrame,
   WORLDS,
@@ -137,6 +139,61 @@ describe("alongGreatCircle", () => {
     expect(end.lon).toBeCloseTo(-170, 6);
     const half = alongGreatCircle({ lat: 0, lon: 170 }, { lat: 0, lon: -170 }, 0.5);
     expect(Math.abs(half.lon)).toBeCloseTo(180, 5);
+  });
+});
+
+describe("going round to the exact opposite place", () => {
+  const D2R = Math.PI / 180;
+  const v = (p) =>
+    new Vector3(
+      Math.cos(p.lat * D2R) * Math.cos(p.lon * D2R),
+      Math.cos(p.lat * D2R) * Math.sin(p.lon * D2R),
+      Math.sin(p.lat * D2R)
+    );
+  // (Mercury's sites include 0° N 0° E and the hot pole at 180°: exactly opposite.)
+  const pairs = [
+    [
+      { lat: 0, lon: 0 },
+      { lat: 0, lon: 180 },
+    ],
+    [
+      { lat: 90, lon: 0 },
+      { lat: -90, lon: 0 },
+    ],
+    [
+      { lat: 30, lon: 40 },
+      { lat: -30, lon: -140 },
+    ],
+  ];
+
+  it("glides there evenly, a step at a time, instead of jumping about", () => {
+    for (const [from, to] of pairs) {
+      let last = v(from);
+      for (let i = 1; i <= 20; i++) {
+        const p = v(alongGreatCircle(from, to, i / 20));
+        expect(p.angleTo(last) / D2R, `${JSON.stringify(from)} at ${i / 20}`).toBeCloseTo(9, 3);
+        last = p;
+      }
+      expect(last.angleTo(v(to)) / D2R).toBeLessThan(1e-4);
+    }
+  });
+
+  it("slerp does too, for any direction", () => {
+    const a = { x: 0.6, y: 0, z: 0.8 };
+    const b = { x: -0.6, y: 0, z: -0.8 };
+    const half = slerp(a, b, 0.5);
+    expect(Math.hypot(half.x, half.y, half.z)).toBeCloseTo(1, 9);
+    expect(half.x * a.x + half.y * a.y + half.z * a.z).toBeCloseTo(0, 9);
+  });
+});
+
+describe("isWorld", () => {
+  it("knows the worlds, and only them: not anything else a link might say", () => {
+    for (const id of ["earth", "moon", "mercury"]) expect(isWorld(id)).toBe(true);
+    for (const id of ["mars", "constructor", "__proto__", "toString", "", undefined, null]) {
+      expect(isWorld(id)).toBe(false);
+      expect(isPlanetWorld(id)).toBe(false);
+    }
   });
 });
 

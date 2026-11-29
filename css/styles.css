@@ -350,6 +350,16 @@ input[type="text"]:focus {
   font-variant-numeric: tabular-nums;
 }
 
+/* Room for the longest height's number ("220,000,000", on the way to Mercury), with
+   "km up" under it when it doesn't fit beside it, so the buttons either side stay put
+   as the number grows and shrinks. (Two lines are still shorter than the buttons.)
+   The zoom's the same width, so its buttons line up with these. */
+#alt-label,
+#fov-label {
+  width: 11ch;
+  line-height: 1.25;
+}
+
 .compass-widget {
   width: 124px;
   height: 124px;

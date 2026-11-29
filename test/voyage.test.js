@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
 import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "../src/voyage.js";
-import { positionOn, WORLDS } from "../src/worlds.js";
+import { placeUnder, positionOn, WORLDS } from "../src/worlds.js";
 
 const MS = Date.parse("2026-11-28T20:00:00Z");
 const trip = {
@@ -103,6 +103,28 @@ describe("glide", () => {
     expect(km(glide(going, 1, MS).pos, positionOn("moon", 0, 0, MS, 5000))).toBeLessThan(0.01);
     // (Without it, it starts from a standstill.)
     expect(glide(trip, dt / GLIDE_SECONDS, MS).km - 20000).toBeLessThan(0.01);
+  });
+
+  it("never heads away from the Moon first, setting off from high over the Earth on its side", () => {
+    const moon = WORLDS.moon.centre(MS);
+    // Under the Moon, and off to one side of it.
+    const under = placeUnder("earth", moon, MS);
+    for (const spot of [under, { lat: under.lat - 40, lon: under.lon + 30 }]) {
+      for (const high of [150000, 250000]) {
+        const t = { ...trip, from: { world: "earth", lat: spot.lat, lon: spot.lon }, km: high };
+        let last = Infinity;
+        for (let i = 0; i <= 200; i++) {
+          const r = km(glide(t, i / 200, MS).pos, moon);
+          expect(r, `${high} km, at ${i / 200}`).toBeLessThan(last + 1);
+          last = r;
+        }
+        expect(km(glide(t, 1, MS).pos, positionOn("moon", 0, 0, MS, 5000))).toBeLessThan(0.01);
+        // (And it changes over to the Moon nearer it than where it set off.)
+        const change = changeOverRadii(t, MS) * 1737.4;
+        expect(change).toBeLessThan(km(glide(t, 0, MS).pos, moon));
+        expect(change).toBeGreaterThan(5000 + 1737.4);
+      }
+    }
   });
 
   it("works the other way round, home from the Moon", () => {

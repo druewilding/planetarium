@@ -84,6 +84,7 @@ import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate }
 import {
   alongGreatCircle,
   isPlanetWorld,
+  isWorld,
   latLonOf,
   litPartInView,
   placeUnder,
@@ -1581,7 +1582,9 @@ async function main() {
     const c = WORLDS[v.to].centre(clock.ms);
     const you = youFromEarth();
     const radii = (Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM) / WORLDS[v.to].radiusKm;
-    const { start, end, change } = v.arrive;
+    const { end, change } = v.arrive;
+    // (Setting off nearer it than where you change over, there's no way to fade over: a little, then.)
+    const start = Math.max(v.arrive.start, 1.01 * change);
     const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, bodyScale(), end, start));
     const { smoothstep } = THREE.MathUtils;
     return {
@@ -1915,8 +1918,8 @@ async function main() {
   function applyLink(l, { animate }) {
     if (!l) return;
     // (No body: stay on the world you're on. One that isn't here yet: the Earth.)
-    const to = !l.body ? world : WORLDS[l.body] ? l.body : "earth";
-    if (l.body && !WORLDS[l.body]) {
+    const to = !l.body ? world : isWorld(l.body) ? l.body : "earth";
+    if (l.body && !isWorld(l.body)) {
       showToast(`Standing on ${capitalise(l.body)} isn’t possible yet, so here’s the sky from Earth.`, 8000);
     }
     if (l.time != null) clock.set(l.time, { animate });

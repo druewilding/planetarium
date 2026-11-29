@@ -11,7 +11,7 @@
 // towards it, and then fly round over it.
 
 import { A, AU_KM } from "./astro.js";
-import { positionOn, WORLDS } from "./worlds.js";
+import { positionOn, slerp, WORLDS } from "./worlds.js";
 
 /** How long the glide takes, in seconds. */
 export const GLIDE_SECONDS = 4;
@@ -22,14 +22,6 @@ const unit = (a) => {
   const r = len(a);
   return { x: a.x / r, y: a.y / r, z: a.z / r };
 };
-function slerp(a, b, k) {
-  const angle = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)));
-  if (angle < 1e-9) return b;
-  const s = Math.sin(angle);
-  const p = Math.sin((1 - k) * angle) / s;
-  const q = Math.sin(k * angle) / s;
-  return { x: a.x * p + b.x * q, y: a.y * p + b.y * q, z: a.z * p + b.z * q };
-}
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 // Between the planets, the straight way can pass right by the Sun (to Mercury when
@@ -102,12 +94,35 @@ export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity)
  * over to it (see at): halfway between the Earth and the Moon, and GLOBE_WITHIN
  * between the planets.
  */
-export function changeOverRadii({ from, to }, ms) {
+export function changeOverRadii(trip, ms) {
+  const { from, to } = trip;
   if (WORLDS[from.world].planet || WORLDS[to.world].planet) return GLOBE_WITHIN;
+  const cb = WORLDS[to.world].centre(ms);
+  return (len(sub(midway(trip, ms).mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
+}
+
+/**
+ * The turning point between the way out and the way in: halfway between the two
+ * worlds (swung round the Sun if need be). If you set off from so high over the
+ * world you're leaving that the straight way to the other never comes nearer it
+ * than that (from high over the Earth, on the Moon's side of it), it's on ahead of
+ * you instead, on that straight way (evenly between you and where you're going, in
+ * powers of ten), so the way out never heads away from it, nor round past it:
+ * { mid, ahead }.
+ */
+function midway({ from, to, km, toKm }, ms) {
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
   const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
-  return (len(sub(mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
+  const a = positionOn(from.world, from.lat, from.lon, ms, km);
+  const fromYou = sub(a, cb);
+  // (How near the straight way from you to it comes to the world you're leaving.)
+  const k = Math.max(0, Math.min(1, -dot(sub(ca, a), fromYou) / dot(fromYou, fromYou)));
+  const nearest = len(sub(ca, sub(a, scale(fromYou, k))));
+  if (nearest < len(sub(mid, ca))) return { mid, ahead: false };
+  const rb = len(sub(positionOn(to.world, to.lat, to.lon, ms, toKm), cb));
+  const out = scale(fromYou, Math.sqrt(rb / len(fromYou))); // (√ of your distance times rb, from it)
+  return { mid: { x: cb.x + out.x, y: cb.y + out.y, z: cb.z + out.z }, ahead: true };
 }
 
 /**
@@ -147,15 +162,18 @@ export function leavingRate(trip, ms) {
   return Math.log10(at(trip, s, ms).km / at(trip, 0, ms).km) / s;
 }
 
-function at({ from, to, km, toKm }, s, ms) {
+function at(trip, s, ms) {
+  const { from, to, km, toKm } = trip;
   const a = positionOn(from.world, from.lat, from.lon, ms, km);
   const b = positionOn(to.world, to.lat, to.lon, ms, toKm);
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
-  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  const { mid, ahead } = midway(trip, ms);
   const out = s < 0.5;
-  const c = out ? ca : cb;
-  const { dir, r } = out ? leg(ca, a, mid, s * 2) : leg(cb, b, mid, 2 - s * 2);
+  // (With the turning point ahead of you, the way out is straight on towards where
+  // you're going, the same powers of ten nearer it all the way.)
+  const c = out && !ahead ? ca : cb;
+  const { dir, r } = !out ? leg(cb, b, mid, 2 - s * 2) : ahead ? leg(cb, mid, a, 1 - s * 2) : leg(ca, a, mid, s * 2);
   const pos = { x: c.x + dir.x * r, y: c.y + dir.y * r, z: c.z + dir.z * r };
   // You change over to the world you're going to halfway, or (between the planets)
   // later, once it's near enough for its globe to be big in the view: till then

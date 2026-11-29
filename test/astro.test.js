@@ -9,6 +9,7 @@ import {
   earthMagnitude,
   horizonFrame,
   moonMagnitude,
+  OUT_AU,
   planetMagnitude,
   PLANETS,
   R2D,
@@ -219,6 +220,20 @@ describe("brightness seen from somewhere other than the ground", () => {
     const far = computeSky(ms, oslo, above(webb));
     expect(far.moon.phaseFromEarth).toBeCloseTo(ground.moon.phaseFraction, 6);
     expect(far.moon.phaseFraction).not.toBeCloseTo(far.moon.phaseFromEarth, 1);
+  });
+
+  test("on the Moon, or anywhere up over it, the Sun is placed as from the Earth, with its aberration", () => {
+    const time = A.MakeTime(new Date(ms));
+    const moon = A.GeoMoon(time);
+    const m = Math.hypot(moon.x, moon.y, moon.z);
+    // (On its far side, 50,000 km up: as far from the Earth as you can be, there.)
+    const k = 1 + (1737.4 + 50000) / AU_KM / m;
+    const posAU = { x: moon.x * k, y: moon.y * k, z: moon.z * k };
+    expect(Math.hypot(posAU.x, posAU.y, posAU.z)).toBeLessThan(OUT_AU);
+    const sky = computeSky(ms, oslo, { posAU, eqjToWorld: new THREE.Matrix4(), air: 0, world: "moon" });
+    const g = A.GeoVector(A.Body.Sun, time, true);
+    const want = new THREE.Vector3(g.x - posAU.x, g.y - posAU.y, g.z - posAU.z).normalize();
+    expect(sky.sun.trueDir.angleTo(want) * R2D * 3600).toBeLessThan(0.5); // arcseconds
   });
 
   test("far out, a planet is where its light reaching you puts it: close to Mercury, where Mercury is", () => {
