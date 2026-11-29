@@ -1059,13 +1059,19 @@ async function main() {
   }
 
   // ---- Going to the Moon or Mercury, and home again ----
-  // Up off the ground as in Lift off (a little quicker), across in a few seconds,
-  // faster than light (the clock keeps going as it was), and down as in Land. On
+  // A short way up off the ground, quickly (on the Earth, just above the air), then
+  // straight off across in a few seconds, faster than light (the clock keeps going
+  // as it was), and down as in Land. (Up already, straight off from there.) On
   // another world you come down at the place nearest where you were: coming from
   // the Earth, where it's (almost) straight overhead. Home again, you come down
   // where you left.
-  const VOYAGE_SPEED = 1.6; // the rise and the landing, this much quicker than Lift off and Land
-  const VOYAGE_KM = { earth: 20000, moon: 3000, mercury: 5000 }; // how high over each world the glide starts or ends
+  const VOYAGE_SPEED = 1.6; // the landing, this much quicker than Land
+  const VOYAGE_KM = { earth: 20000, moon: 3000, mercury: 5000 }; // how high over each world the glide ends
+  // The rise before you set off: this much quicker than Lift off, and only this high
+  // (any longer, and from the Moon or Mercury, looking at where you're going, it
+  // looks as if nothing's happening).
+  const LEAVE_SPEED = 2.5;
+  const LEAVE_KM = { earth: 300, moon: 100, mercury: 100 };
   /** `ride`: on the way to ride a spacecraft (see rideCraft), high `over` the place it's above. */
   function goToWorld(to, { ride = null, over = null, def = null } = {}) {
     if (to === world || aloft.voyage || aloft.tween?.landing) return;
@@ -1078,13 +1084,10 @@ async function main() {
     stepOff();
     aloft.voyage = { to, dest, stage: "rise", glide: null, ride };
     if (!isAloft()) {
-      riseUp(VOYAGE_KM[world], { onward: true });
-      aloft.tween.speed = VOYAGE_SPEED;
-      aloft.voyage.rate = aloft.tween.curve.rate * VOYAGE_SPEED; // (powers of ten a second, at the top)
-    } else {
-      aloft.move = aloft.spin = null;
-      aloft.tween = { from: aloft.km, to: VOYAGE_KM[world], t: 0, duration: 1.2 };
-    }
+      riseUp(LEAVE_KM[world], { onward: true });
+      aloft.tween.speed = LEAVE_SPEED;
+      aloft.voyage.rate = aloft.tween.curve.rate * LEAVE_SPEED; // (powers of ten a second, at the top)
+    } else aloft.move = aloft.spin = aloft.tween = null; // (off from where you are: see updateVoyage)
     aloft.tipped = true; // (no tipping down: you're heading off)
     // Turn to where you're going, as you rise.
     view.lookAt(towardsWorld(to), Math.max(40, Math.min(view.state.fov, 70)));
@@ -1116,37 +1119,6 @@ async function main() {
     showPlace();
     setAloftUi(true);
   }
-  // Rising before you set off, the view slowly tips down from where you're going, far
-  // enough to bring the horizon into the bottom of the view, so you can see the ground
-  // fall away: at least a little, but never so far that where you're going leaves the
-  // top of the view (`inView` short of its edge). Back up as you glide away.
-  const VOYAGE_TIP = { least: 10 * D2R, inView: 8 * D2R, ground: 10 * D2R };
-  const voyageTipAxis = new THREE.Vector3();
-  /** Where to look on the way: where you're going, tipped down a little while you rise. */
-  function voyageLook(v) {
-    const dir = towardsWorld(v.to);
-    const { smoothstep } = THREE.MathUtils;
-    const tw = aloft.tween;
-    const tip =
-      v.stage === "rise"
-        ? smoothstep(tw?.duration ? tw.t / tw.duration : 1, 0, 0.6)
-        : v.stage === "glide"
-          ? 1 - smoothstep(v.t, 0, 0.3)
-          : 0;
-    if (tip <= 0) return dir;
-    // (How high it is above the level, and how far down that takes the middle of the view
-    // to see the ground at the bottom of it.)
-    const up = Math.PI / 2 - dir.angleTo(aloft.belowDir.clone().negate());
-    const half = (view.state.fov / 2) * D2R;
-    const most = Math.max(VOYAGE_TIP.least, half - VOYAGE_TIP.inView);
-    const angle = THREE.MathUtils.clamp(up - half + VOYAGE_TIP.ground, VOYAGE_TIP.least, most);
-    // (Towards the ground below you: about any way across, if that's straight behind you.)
-    voyageTipAxis.crossVectors(dir, aloft.belowDir);
-    if (voyageTipAxis.lengthSq() < 1e-8) voyageTipAxis.crossVectors(dir, Math.abs(dir.y) < 0.9 ? Y_AXIS : X_AXIS);
-    return dir.applyAxisAngle(voyageTipAxis.normalize(), Math.min(angle * tip, dir.angleTo(aloft.belowDir)));
-  }
-  const X_AXIS = new THREE.Vector3(1, 0, 0);
-  const Y_AXIS = new THREE.Vector3(0, 1, 0);
   function updateVoyage(dt) {
     const v = aloft.voyage;
     if (!v || !isAloft()) return view.follow(null);
@@ -1170,7 +1142,7 @@ async function main() {
     }
     if (v.stage === "land") return view.follow(null);
     // All the way there, keep where you're going in view.
-    if (v.stage !== "glide") return view.follow(voyageLook(v), dt);
+    if (v.stage !== "glide") return view.follow(towardsWorld(v.to), dt);
     v.t = Math.min(1, v.t + dt / GLIDE_SECONDS);
     const at = glide(v.glide, v.t, clock.ms);
     if (at.world !== world) switchWorld(at.world, v.dest);
@@ -1178,7 +1150,7 @@ async function main() {
     aloft.km = at.km;
     aloft.takeoff = clock.ms;
     aloft.turned = false;
-    view.follow(voyageLook(v), dt);
+    view.follow(towardsWorld(v.to), dt);
     if (v.t < 1) return;
     if (v.ride) {
       // High over it: on to the spacecraft itself (see updateRide).
