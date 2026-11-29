@@ -84,6 +84,7 @@ import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate }
 import {
   alongGreatCircle,
   isPlanetWorld,
+  isWorld,
   latLonOf,
   litPartInView,
   placeUnder,
@@ -1917,8 +1918,8 @@ async function main() {
   function applyLink(l, { animate }) {
     if (!l) return;
     // (No body: stay on the world you're on. One that isn't here yet: the Earth.)
-    const to = !l.body ? world : WORLDS[l.body] ? l.body : "earth";
-    if (l.body && !WORLDS[l.body]) {
+    const to = !l.body ? world : isWorld(l.body) ? l.body : "earth";
+    if (l.body && !isWorld(l.body)) {
       showToast(`Standing on ${capitalise(l.body)} isn’t possible yet, so here’s the sky from Earth.`, 8000);
     }
     if (l.time != null) clock.set(l.time, { animate });

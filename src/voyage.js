@@ -11,7 +11,7 @@
 // towards it, and then fly round over it.
 
 import { A, AU_KM } from "./astro.js";
-import { positionOn, WORLDS } from "./worlds.js";
+import { positionOn, slerp, WORLDS } from "./worlds.js";
 
 /** How long the glide takes, in seconds. */
 export const GLIDE_SECONDS = 4;
@@ -22,14 +22,6 @@ const unit = (a) => {
   const r = len(a);
   return { x: a.x / r, y: a.y / r, z: a.z / r };
 };
-function slerp(a, b, k) {
-  const angle = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)));
-  if (angle < 1e-9) return b;
-  const s = Math.sin(angle);
-  const p = Math.sin((1 - k) * angle) / s;
-  const q = Math.sin(k * angle) / s;
-  return { x: a.x * p + b.x * q, y: a.y * p + b.y * q, z: a.z * p + b.z * q };
-}
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 
 // Between the planets, the straight way can pass right by the Sun (to Mercury when

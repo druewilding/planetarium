@@ -51,7 +51,7 @@ first.
   projection in `projection.js` and `glsl.PROJECTION`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
   from any viewpoint (the Moon and Mercury now, other worlds later).
-- **Worlds:** `world` in `main.js` is "earth", "moon" or "mercury". `loc` is always your place on the Earth (its time
+- **Worlds:** `world` in `main.js` is "earth", "moon" or "mercury". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
   zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
   applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
   From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet

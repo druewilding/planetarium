@@ -87,8 +87,11 @@ export const WORLDS = {
   },
 };
 
+/** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
+export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
+
 /** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */
-export const isPlanetWorld = (world) => !!WORLDS[world]?.planet;
+export const isPlanetWorld = (world) => isWorld(world) && !!WORLDS[world].planet;
 
 /** The direction from a world's centre out through a place on it (J2000, a unit vector). */
 export function surfaceDirection(world, lat, lon, ms) {
@@ -142,6 +145,22 @@ export function placeUnder(world, pos, ms) {
   return latLonOf(world, { x: pos.x - c.x, y: pos.y - c.y, z: pos.z - c.z }, ms);
 }
 
+/**
+ * `k` of the way (0…1) round from unit vector `a` to unit vector `b`, the shortest
+ * way. (From one to its exact opposite, every way's as short: then it goes by the
+ * north, the +z end, or along x from a pole, rather than dividing by nothing.)
+ */
+export function slerp(a, b, k) {
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+  if (angle < 1e-9) return b;
+  const s = Math.sin(angle);
+  if (s > 1e-6) return add(scale(a, Math.sin((1 - k) * angle) / s), scale(b, Math.sin(k * angle) / s));
+  // (Square to a, towards the north: z, less the part of it along a.)
+  const north = Math.abs(a.z) < 0.99 ? { x: 0, y: 0, z: 1 } : { x: 1, y: 0, z: 0 };
+  const w = unit(add(north, scale(a, -dot(north, a))));
+  return add(scale(a, Math.cos(k * angle)), scale(w, Math.sin(k * angle)));
+}
+
 /** Going round a world: the shortest way from one place to another, `k` of the way (0…1). */
 export function alongGreatCircle(from, to, k) {
   const v = (p) => {
@@ -150,10 +169,8 @@ export function alongGreatCircle(from, to, k) {
   };
   const a = v(from);
   const b = v(to);
-  const angle = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
-  if (angle < 1e-9) return { lat: to.lat, lon: to.lon };
-  const s = Math.sin(angle);
-  const p = add(scale(a, Math.sin((1 - k) * angle) / s), scale(b, Math.sin(k * angle) / s));
+  if (Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) < 1e-9) return { lat: to.lat, lon: to.lon };
+  const p = slerp(a, b, k);
   return { lat: Math.asin(Math.max(-1, Math.min(1, p.z))) / D2R, lon: Math.atan2(p.y, p.x) / D2R };
 }
 
