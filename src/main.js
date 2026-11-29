@@ -1791,11 +1791,16 @@ async function main() {
   const toast = $("toast");
   let toastTimer = 0;
   function showToast(text, ms = 6000) {
-    toast.textContent = text;
+    $("toast-text").textContent = text;
     toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (toast.hidden = true), ms);
   }
+  // (Or before then, with its ×.)
+  $("toast-close").addEventListener("click", () => {
+    clearTimeout(toastTimer);
+    toast.hidden = true;
+  });
   function stopSensor() {
     sensor.stop();
     sensorBtn.setAttribute("aria-pressed", "false");

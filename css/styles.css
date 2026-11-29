@@ -1619,7 +1619,8 @@ button.info-head:hover {
   width: max-content;
   max-width: min(26rem, calc(100vw - var(--gutter) * 2));
   margin: 0;
-  padding: 14px 20px;
+  /* (Room on the right for the ×, and the same on the left, to keep the words centred.) */
+  padding: 14px 40px;
   border: 1px solid var(--panel-border);
   border-radius: var(--radius);
   /* (Nearly solid: on a phone it can sit over the info panel.) */
@@ -1634,7 +1635,19 @@ button.info-head:hover {
   text-wrap: balance;
   /* (Above the info panel, below the dropdowns.) */
   z-index: 9;
+  /* (You can still drag the sky through it: only its × takes clicks.) */
   pointer-events: none;
+}
+
+.toast p {
+  margin: 0;
+}
+
+.toast-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  pointer-events: auto;
 }
 
 /* South up: the arrow points down */
