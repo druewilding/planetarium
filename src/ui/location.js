@@ -1,10 +1,10 @@
 // Location: defaults (browser time zone → nearest big city, then geolocation),
 // a world map dialog with live day/night shading, city search and lat/lon entry.
-// Standing on the Moon, the same map is the Moon's, with its places instead of
-// cities (and no "Use my location": nobody's really there).
+// Standing on the Moon or Mercury, the same map is that world's, with its places
+// instead of cities (and no "Use my location": nobody's really there).
 
 import { A, Body, D2R } from "../astro.js";
-import { MOON_SITES, moonPlaceName, subEarthPoint, subSolarPoint } from "../lunar.js";
+import { PLACES, sunOverhead } from "../places.js";
 
 const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -141,13 +141,11 @@ export const EARTH_POINTS = [
   { name: "0° N 0° E", lat: 0, lon: 0, tz: "Etc/UTC" },
 ];
 
-const MOON_KIND = { landing: "Landing", crater: "Crater", sea: "Sea", basin: "Basin", point: "" };
-
 /**
- * `moon`: { getSpot, onChange } for standing on the Moon, and `getWorld` says
- * which world's map the location button opens ("earth" or "moon").
+ * `spot`: { getSpot, onChange } for standing on another world, and `getWorld`
+ * says which world's map the location button opens ("earth", "moon" or "mercury").
  */
-export function createLocation({ cities, land, onChange, getTime, moon = null, getWorld = () => "earth" }) {
+export function createLocation({ cities, land, onChange, getTime, spot = null, getWorld = () => "earth" }) {
   const $ = (id) => document.getElementById(id);
   const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const cityRecords = cities.map(([name, country, lat, lon, tz]) => ({ name, country, lat, lon, tz, key: fold(name) }));
@@ -225,33 +223,44 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
   const shadeCtx = shade.getContext("2d");
   let current = null; // your place on the Earth
   let mode = "earth"; // whose map is open
-  const here = () => (mode === "moon" ? moon.getSpot() : current);
-  const moonImage = new Image();
-  let moonImageWanted = false;
-  moonImage.onload = () => redraw();
+  const elsewhere = () => mode !== "earth";
+  const here = () => (elsewhere() ? spot.getSpot() : current);
+  // Each world's photo map, once it's been opened.
+  const images = {};
+  function imageOf(world) {
+    if (!images[world]) {
+      images[world] = new Image();
+      images[world].onload = () => redraw();
+      images[world].src = PLACES[world].map;
+    }
+    return images[world];
+  }
 
   /**
    * The dots on the map, biggest first (so they're kept when it's crowded): the
-   * poles and 0° N 0° E, then the cities; or on the Moon, where the Earth is
-   * overhead and the Moon's places. Each knows the place it stands you in.
+   * poles and 0° N 0° E, then the cities; or on another world, where the Earth
+   * (or the Sun) is overhead and its places. Each knows the place it stands you in.
    */
   let records = [];
   function setRecords() {
-    if (mode === "moon") {
-      const under = subEarthPoint(getTime());
+    if (elsewhere()) {
+      const places = PLACES[mode];
       records = [
-        {
-          name: "Earth overhead",
-          country: "Where the Earth is straight up",
-          lat: under.lat,
-          lon: under.lon,
-          special: true,
-          key: "earth overhead",
-          place: () => ({ lat: under.lat, lon: under.lon, name: moonPlaceName(under.lat, under.lon) }),
-        },
-        ...MOON_SITES.map((m) => ({
+        ...places.overhead.map((o) => {
+          const under = o.at(getTime());
+          return {
+            name: o.name,
+            country: o.note,
+            lat: under.lat,
+            lon: under.lon,
+            special: true,
+            key: fold(o.name),
+            place: () => ({ lat: under.lat, lon: under.lon, name: places.placeName(under.lat, under.lon) }),
+          };
+        }),
+        ...places.sites.map((m) => ({
           name: m.name,
-          country: m.kind === "landing" ? `Landing · ${m.year}` : MOON_KIND[m.kind],
+          country: places.describe(m),
           lat: m.lat,
           lon: m.lon,
           mapLat: m.kind === "point" ? m.lat : undefined,
@@ -274,7 +283,8 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
     }
   }
   /** A place from a point on the open map. */
-  const pointHere = (lat, lon) => (mode === "moon" ? { lat, lon, name: moonPlaceName(lat, lon) } : fromPoint(lat, lon));
+  const pointHere = (lat, lon) =>
+    elsewhere() ? { lat, lon, name: PLACES[mode].placeName(lat, lon) } : fromPoint(lat, lon);
 
   // The map is equirectangular and can zoom and pan. It wraps east–west, so
   // the Pacific can sit in the middle.
@@ -332,8 +342,8 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
   function drawNightShade(ms) {
     let subLat;
     let subLon;
-    if (mode === "moon") {
-      const sub = subSolarPoint(ms);
+    if (elsewhere()) {
+      const sub = sunOverhead(mode, ms);
       subLat = sub.lat * D2R;
       subLon = sub.lon * D2R;
     } else {
@@ -350,14 +360,13 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
         const lon = (x + 0.5 - 180) * D2R;
         const sinAlt = Math.sin(lat) * Math.sin(subLat) + Math.cos(lat) * Math.cos(subLat) * Math.cos(lon - subLon);
         const alt = Math.asin(sinAlt) / D2R;
-        // Day 0, twilight ramps to full night at −18°. (No air on the Moon, so no
-        // twilight: just a soft edge, about the width of the Sun.)
-        const night =
-          mode === "moon"
-            ? Math.min(1, Math.max(0, (0.5 - alt) / 1.5)) * 0.9
-            : alt > 0
-              ? 0
-              : Math.min(1, 0.35 + (-alt / 18) * 0.65);
+        // Day 0, twilight ramps to full night at −18°. (No air on the Moon or Mercury,
+        // so no twilight: just a soft edge, about the width of the Sun.)
+        const night = elsewhere()
+          ? Math.min(1, Math.max(0, (0.5 - alt) / 1.5)) * 0.9
+          : alt > 0
+            ? 0
+            : Math.min(1, 0.35 + (-alt / 18) * 0.65);
         const i = (y * shade.width + x) * 4;
         img.data[i] = 2;
         img.data[i + 1] = 4;
@@ -420,7 +429,7 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
     if (!W) return;
     const s = scale();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = mode === "moon" ? "#111" : "#0d2a4a";
+    ctx.fillStyle = elsewhere() ? "#111" : "#0d2a4a";
     ctx.fillRect(0, 0, W, H);
 
     // Every copy of the world that shows, east–west.
@@ -446,13 +455,14 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
     }
     ctx.stroke();
 
-    // The Moon: its photo map (0° E in the middle, as the globe's).
-    if (mode === "moon" && moonImage.complete && moonImage.naturalWidth) {
-      for (const k of copies) ctx.drawImage(moonImage, toX(-180 + k), toY(90), 360 * s, 180 * s);
+    // The Moon or Mercury: its photo map (0° E in the middle, as the globe's).
+    const photo = elsewhere() ? imageOf(mode) : null;
+    if (photo?.complete && photo.naturalWidth) {
+      for (const k of copies) ctx.drawImage(photo, toX(-180 + k), toY(90), 360 * s, 180 * s);
     }
     ctx.fillStyle = "#3f6b4a";
     ctx.strokeStyle = "#5d8c66";
-    for (const k of mode === "moon" ? [] : copies) {
+    for (const k of elsewhere() ? [] : copies) {
       for (const poly of land) {
         ctx.beginPath();
         poly.forEach(([lon, lat], i) => (i ? ctx.lineTo(toX(lon + k), toY(lat)) : ctx.moveTo(toX(lon + k), toY(lat))));
@@ -545,7 +555,7 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
   }
 
   function choose(loc) {
-    if (mode === "moon") moon.onChange(loc);
+    if (elsewhere()) spot.onChange(loc);
     else {
       current = loc;
       onChange(loc, { animate: true });
@@ -563,25 +573,23 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
 
   $("location-btn").addEventListener("click", () => {
     const was = mode;
-    mode = getWorld() === "moon" && moon ? "moon" : "earth";
-    if (mode === "moon" && !moonImageWanted) {
-      moonImageWanted = true;
-      moonImage.src = "textures/moon.jpg";
-    }
+    mode = PLACES[getWorld()] && spot ? getWorld() : "earth";
     if (mode !== was) Object.assign(map, { lon: 0, lat: 0, zoom: 1 });
     setRecords();
     const at = here();
     setInputs(at);
     $("location-title").textContent = at.name;
-    $("city-search").placeholder = mode === "moon" ? "Search the Moon: Apollo 11, Tycho…" : "Search for a city…";
-    $("geo-btn").hidden = mode === "moon";
+    $("city-search").placeholder = elsewhere() ? PLACES[mode].search : "Search for a city…";
+    $("geo-btn").hidden = elsewhere();
     $("map-hint").textContent =
-      mode === "moon"
-        ? "Click a dot to stand at that place (landings, craters, seas, the poles), or anywhere else for that exact spot. The near side, always facing the Earth, is in the middle. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now."
-        : "Click a dot to choose that city, or anywhere else on the map for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now.";
+      mode === "mercury"
+        ? "Click a dot to stand at that place (craters, basins, cliffs, the hot poles), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now: a night on Mercury lasts almost three months."
+        : mode === "moon"
+          ? "Click a dot to stand at that place (landings, craters, seas, the poles), or anywhere else for that exact spot. The near side, always facing the Earth, is in the middle. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now."
+          : "Click a dot to choose that city, or anywhere else on the map for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now.";
     canvas.setAttribute(
       "aria-label",
-      `${mode === "moon" ? "Map of the Moon" : "World map"}. Click to choose a location.`
+      `${mode === "moon" ? "Map of the Moon" : mode === "mercury" ? "Map of Mercury" : "World map"}. Click to choose a location.`
     );
     drawNightShade(getTime());
     dialog.showModal();
@@ -768,10 +776,10 @@ export function createLocation({ cities, land, onChange, getTime, moon = null, g
     }
   });
 
-  /** Your place on the Earth (shown on the button, unless you're on the Moon). */
+  /** Your place on the Earth (shown on the button, unless you're on another world). */
   function set(loc) {
     current = loc;
-    if (getWorld() !== "moon") $("location-name").textContent = loc.name;
+    if (getWorld() === "earth") $("location-name").textContent = loc.name;
     if (mode === "earth") $("location-title").textContent = loc.name;
   }
 

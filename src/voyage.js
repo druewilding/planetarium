@@ -1,4 +1,4 @@
-// Flying from one world to another (the Earth to the Moon, and back), faster
+// Flying from one world to another (the Earth, the Moon, Mercury), faster
 // than light: the clock keeps going as it was, and the trip takes seconds.
 //
 // You rise off the ground as in Lift off, then glide from high over the place
@@ -9,7 +9,7 @@
 // round the world you leave and in, round the one you're going to, never
 // through either.
 
-import { AU_KM } from "./astro.js";
+import { A, AU_KM } from "./astro.js";
 import { positionOn, WORLDS } from "./worlds.js";
 
 /** How long the glide takes, in seconds. */
@@ -29,6 +29,32 @@ function slerp(a, b, k) {
   const q = Math.sin(k * angle) / s;
   return { x: a.x * p + b.x * q, y: a.y * p + b.y * q, z: a.z * p + b.z * q };
 }
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+// Between the planets, the straight way can pass right by the Sun (to Mercury when
+// it's beyond the Sun, say). Then the halfway point swings out to one side, far
+// enough that the way round it never comes nearer the Sun than this (AU: a bit
+// nearer than Mercury ever gets).
+const SUN_CLEAR_AU = 0.2;
+const SWING = 2.5; // how much further out than that the halfway point goes
+
+function clearOfSun(mid, ca, cb, ms) {
+  const e = A.HelioVector(A.Body.Earth, A.MakeTime(new Date(ms)));
+  const sun = { x: -e.x, y: -e.y, z: -e.z }; // (from the Earth's centre, as the worlds are)
+  const ab = sub(cb, ca);
+  const k = Math.max(0, Math.min(1, dot(sub(sun, ca), ab) / dot(ab, ab)));
+  const off = sub({ x: ca.x + ab.x * k, y: ca.y + ab.y * k, z: ca.z + ab.z * k }, sun);
+  if (len(off) >= SUN_CLEAR_AU * SWING) return mid;
+  // Out to the side the straight way passes (or, straight through it, north of it),
+  // square to the way.
+  let side = len(off) > 1e-6 ? off : { x: ab.y, y: -ab.x, z: 0 };
+  side = unit(sub(side, scale(ab, dot(side, ab) / dot(ab, ab))));
+  const along = sub(mid, sun);
+  const across = dot(along, side);
+  const out = SUN_CLEAR_AU * SWING - across;
+  return out > 0 ? { x: mid.x + side.x * out, y: mid.y + side.y * out, z: mid.z + side.z * out } : mid;
+}
+const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
 const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
 
 /**
@@ -43,7 +69,7 @@ export function glide({ from, to, km, toKm }, t, ms) {
   const b = positionOn(to.world, to.lat, to.lon, ms, toKm);
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
-  const mid = { x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 };
+  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
   const s = ease(Math.min(1, Math.max(0, t)));
   // Out, then in: each half evenly in powers of ten of the distance from the world's centre.
   const leg =

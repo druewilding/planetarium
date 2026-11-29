@@ -1,27 +1,30 @@
-// The worlds you can stand on: the Earth, and the Moon. Each has a centre (in
+// The worlds you can stand on: the Earth, the Moon and Mercury. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
 //
 // On the Moon, latitude and longitude are its own (selenographic): 0° N 0° E is
 // the middle of the side that faces the Earth, and east is towards the Sea of
-// Crises, as on maps of the Moon since 1961.
+// Crises, as on maps of the Moon since 1961. On Mercury, east longitudes too,
+// as MESSENGER's maps have them.
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
-import { EARTH_RADIUS_KM } from "./constants.js";
+import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM } from "./constants.js";
 import { earthAxes } from "./space.js";
 
 /**
- * Which way the Moon is turned at an instant: its own axes (x out through
+ * Which way a body is turned at an instant: its own axes (x out through
  * 0° N 0° E, y through 0° N 90° E, z through its north pole) as J2000
- * directions, from the IAU's model of its spin (with its wobble, the libration).
+ * directions, from the IAU's model of its spin (for the Moon, with its wobble,
+ * the libration).
  */
-let moonAt = { ms: NaN, axes: null };
-export function moonAxes(ms) {
-  if (ms === moonAt.ms) return moonAt.axes;
-  const axis = A.RotationAxis(A.Body.Moon, new Date(ms));
+const turned = new Map(); // body → { ms, axes }: asked for several times a frame, for the same instant
+function bodyAxes(body, ms) {
+  const kept = turned.get(body);
+  if (kept?.ms === ms) return kept.axes;
+  const axis = A.RotationAxis(body, new Date(ms));
   const a0 = axis.ra * 15 * D2R;
   const n = axis.north;
   const node = { x: -Math.sin(a0), y: Math.cos(a0), z: 0 }; // where its equator crosses the Earth's, going north
@@ -29,9 +32,11 @@ export function moonAxes(ms) {
   const w = (axis.spin % 360) * D2R;
   const x = add(scale(node, Math.cos(w)), scale(nxq, Math.sin(w)));
   const axes = { x, y: cross({ x: n.x, y: n.y, z: n.z }, x), z: { x: n.x, y: n.y, z: n.z } };
-  moonAt = { ms, axes };
+  turned.set(body, { ms, axes });
   return axes;
 }
+export const moonAxes = (ms) => bodyAxes(A.Body.Moon, ms);
+export const mercuryAxes = (ms) => bodyAxes(A.Body.Mercury, ms);
 
 const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -60,8 +65,30 @@ export const WORLDS = {
       return { x: v.x, y: v.y, z: v.z };
     },
     axes: moonAxes,
+    airless: true,
+  },
+  // A planet: its centre is where the planets are worked out from (the Sun's), less
+  // the Earth's, at the same instant. Its longitudes run east, as MESSENGER's maps
+  // have them, from 0° set by the small crater Hun Kal, at 20° W.
+  mercury: {
+    id: "mercury",
+    name: "Mercury",
+    radiusKm: MERCURY_RADIUS_KM,
+    companion: null,
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const m = A.HelioVector(A.Body.Mercury, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
+    },
+    axes: mercuryAxes,
+    airless: true,
+    planet: "Mercury", // (its id in PLANETS)
   },
 };
+
+/** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */
+export const isPlanetWorld = (world) => !!WORLDS[world]?.planet;
 
 /** The direction from a world's centre out through a place on it (J2000, a unit vector). */
 export function surfaceDirection(world, lat, lon, ms) {

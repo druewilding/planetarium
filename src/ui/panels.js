@@ -49,11 +49,14 @@ export const LAYER_GROUPS = [
       },
       { key: "refraction", where: "ground", label: "Refraction near horizon" },
       // (Named for what hangs big in your sky, besides the Sun: the Moon on the Earth,
-      // the Earth on the Moon. See `companion` in worlds.js.)
+      // the Earth on the Moon, nothing on Mercury. See `companion` in worlds.js.)
       {
         key: "bigBodies",
-        label: (other) => `Enlarge Sun & ${other}`,
-        hint: (other) => `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`,
+        label: (other) => (other ? `Enlarge Sun & ${other}` : "Enlarge the Sun"),
+        hint: (other) =>
+          other
+            ? `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`
+            : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
       },
     ],
   },
@@ -226,8 +229,9 @@ export function createLayersPanel({ onChange }) {
 
   /** Show the layers for standing on the ground ("ground") or being up in space ("space"). */
   /**
-   * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on it)
-   * or "space". `other` is what hangs big in your sky besides the Sun (the Moon, or the Earth).
+   * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on the
+   * Moon, or another world with no air) or "space". `other` is what hangs big in your sky
+   * besides the Sun (the Moon, or the Earth; none on Mercury).
    */
   function setPlace(place, other = "Moon") {
     for (const r of rows) {

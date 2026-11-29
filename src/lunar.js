@@ -4,7 +4,8 @@
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM, SUN_ILLUMINANCE } from "./astro.js";
 import { EARTH_RADIUS_KM } from "./constants.js";
-import { latLonOf, positionOn, surfaceDirection, WORLDS } from "./worlds.js";
+import { distanceOn, formatLatLon, placeNameFrom, riseSetOn, siteAt } from "./sites.js";
+import { latLonOf, WORLDS } from "./worlds.js";
 
 /**
  * Places on the Moon: where people and robots landed, the craters and seas you
@@ -395,52 +396,21 @@ export const MOON_SITES = [
 ];
 
 /** Great-circle distance between two places on the Moon, in km. */
-export function moonDistanceKm(a, b) {
-  const h =
-    Math.sin(((b.lat - a.lat) * D2R) / 2) ** 2 +
-    Math.cos(a.lat * D2R) * Math.cos(b.lat * D2R) * Math.sin(((b.lon - a.lon) * D2R) / 2) ** 2;
-  return 2 * MOON_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
-}
+export const moonDistanceKm = (a, b) => distanceOn(MOON_RADIUS_KM, a, b);
 
-export function formatMoonLatLon(lat, lon) {
-  const f = (v, p, n) => `${Math.abs(v).toFixed(2)}°${v >= 0 ? p : n}`;
-  return `${f(lat, "N", "S")} ${f(lon, "E", "W")}`;
-}
+export const formatMoonLatLon = formatLatLon;
 
 /**
- * The place on the Moon a spot is at, on, near or in: { site, near }. At a
- * landing or point (within a few km), on a crater, near either (`near` true), or
- * else in a sea or basin (taken as round: they roughly are), the smallest that
- * holds it. Null if none.
+ * The place on the Moon a spot is at, on, near or in: { site, near } (see siteAt
+ * in sites.js). Null if none.
  */
-export function moonSiteAt(lat, lon) {
-  const here = { lat, lon };
-  // (A landing or point you're right at comes first, even inside a crater: the south pole is in Shackleton's rim.)
-  const pin = MOON_SITES.find((s) => (s.kind === "landing" || s.kind === "point") && moonDistanceKm(here, s) <= 5);
-  if (pin) return { site: pin, near: false };
-  let best = null;
-  for (const s of MOON_SITES) {
-    const d = moonDistanceKm(here, s);
-    if (s.kind === "crater" && d <= s.km / 2) return { site: s, near: false };
-    const near = s.kind === "landing" || s.kind === "crater" ? Math.max(40, (s.km ?? 0) * 1.2) : 0;
-    if (d <= near && (!best || d < best.d)) best = { d, site: s };
-  }
-  if (best) return { site: best.site, near: true };
-  const seas = MOON_SITES.filter((s) => (s.kind === "sea" || s.kind === "basin") && moonDistanceKm(here, s) < s.km / 2);
-  seas.sort((a, b) => a.km - b.km);
-  return seas.length ? { site: seas[0], near: false } : null;
-}
+export const moonSiteAt = (lat, lon) => siteAt(MOON_SITES, MOON_RADIUS_KM, lat, lon);
 
 /**
  * A name for a place on the Moon: a landing or crater it's at, or near, or the
  * sea it's in, or else its latitude and longitude.
  */
-export function moonPlaceName(lat, lon) {
-  const at = moonSiteAt(lat, lon);
-  if (!at) return formatMoonLatLon(lat, lon);
-  if (at.near) return `Near ${at.site.name}`;
-  return at.site.kind === "basin" ? `In the ${at.site.name}` : at.site.name;
-}
+export const moonPlaceName = (lat, lon) => placeNameFrom(MOON_SITES, MOON_RADIUS_KM, lat, lon);
 
 /**
  * The Earth from a point in space (J2000, AU, from the Earth's centre): how much
@@ -490,75 +460,12 @@ export function subEarthPoint(ms) {
   return latLonOf("moon", { x: -m.x, y: -m.y, z: -m.z }, ms);
 }
 
-/** How high (degrees) something at a J2000 direction from your place is, for a place on the Moon. */
-function altitudeOf(dir, lat, lon, ms) {
-  const up = surfaceDirection("moon", lat, lon, ms);
-  const r = Math.hypot(dir.x, dir.y, dir.z);
-  return Math.asin(Math.max(-1, Math.min(1, (dir.x * up.x + dir.y * up.y + dir.z * up.z) / r))) / D2R;
-}
-
 /**
  * When something rises, is highest and sets, seen from a place on the Moon, in
- * the `days` from `start`: { rise, set, highest: { ms, alt }, always: "up" |
- * "down" | null }. `highest` is the next time it's highest (or, if it only climbs
- * or only sinks in the window, its highest in it). `towards(ms, pos)` is its J2000 direction from your position
- * `pos` (any length). With the Moon turning once a month, these are days apart.
- * Each is the next one after `start` (null if none in the window).
+ * the `days` from `start` (see riseSetOn in sites.js). With the Moon turning
+ * once a month, these are days apart.
  */
-export function riseSetOnMoon(place, towards, start, days = 30) {
-  const { lat, lon } = place;
-  const altAt = (ms) => altitudeOf(towards(ms, positionOn("moon", lat, lon, ms)), lat, lon, ms);
-  const step = 3 * 3600000;
-  const end = start + days * 86400000;
-  let rise = null;
-  let set = null;
-  let highest = { ms: start, alt: -Infinity };
-  let next = null; // the first time it's highest, after `start` (going up, then down)
-  let up = 0;
-  let down = 0;
-  let prevMs = start;
-  let prev = altAt(start);
-  // (Climbing already at `start`, it may be highest before the first step.)
-  let rising = altAt(start + 60000) > prev;
-  const crossing = (a, b) => {
-    // Halve the gap until it's under a minute.
-    let [ta, tb] = [a, b];
-    const fa = altAt(ta);
-    while (tb - ta > 60000) {
-      const mid = (ta + tb) / 2;
-      if (Math.sign(altAt(mid)) === Math.sign(fa)) ta = mid;
-      else tb = mid;
-    }
-    return (ta + tb) / 2;
-  };
-  for (let ms = start; ms <= end; ms += step) {
-    const alt = ms === start ? prev : altAt(ms);
-    if (alt > 0) up++;
-    else down++;
-    if (alt > highest.alt) highest = { ms, alt };
-    if (ms > start) {
-      if (rising && alt < prev && !next) next = { ms: prevMs, alt: prev };
-      rising = alt > prev;
-      if (prev <= 0 && alt > 0 && rise == null) rise = crossing(prevMs, ms);
-      if (prev > 0 && alt <= 0 && set == null) set = crossing(prevMs, ms);
-    }
-    prev = alt;
-    prevMs = ms;
-  }
-  // The highest, to within a few minutes: walk in from either side of the best sample.
-  if (next) highest = next;
-  let [a, b] = [Math.max(start, highest.ms - step), Math.min(end, highest.ms + step)];
-  while (b - a > 120000) {
-    const m1 = a + (b - a) / 3;
-    const m2 = b - (b - a) / 3;
-    if (altAt(m1) < altAt(m2)) a = m1;
-    else b = m2;
-  }
-  const peak = (a + b) / 2;
-  highest = { ms: peak, alt: altAt(peak) };
-  const always = !rise && !set ? (up > down ? "up" : "down") : null;
-  return { rise, set, highest, always };
-}
+export const riseSetOnMoon = (place, towards, start, days = 30) => riseSetOn("moon", place, towards, start, { days });
 
 /** A J2000 direction to a body in the solar system from `pos`, for riseSetOnMoon. */
 export const towardsBody = (body) => (ms, pos) => {
