@@ -316,7 +316,12 @@ async function main() {
   const satellitePoints = createPlanetPoints(SATELLITES, planetPoints.points.material);
   satellitePoints.points.renderOrder = 5.3;
   scene.add(satellitePoints.points);
-  const moonOrbits = createMoonOrbits(shared, glsl, SATELLITES);
+  // (And our Moon's round the Earth, seen from another planet, where the Earth's a planet too.)
+  const moonOrbits = createMoonOrbits(shared, glsl, [
+    ...SATELLITES,
+    { id: "Moon", parent: "Earth", orbitColor: "moon" },
+  ]);
+  const EARTH_DISC = { radiusKm: EARTH_RADIUS_KM, flattening: 0.00335 };
   scene.add(moonOrbits.group);
   // The spacecraft going round the Earth (the ISS and the others), once their orbits are in.
   const craftPoints = createPlanetPoints(SPACECRAFT, planetPoints.points.material);
@@ -2772,6 +2777,19 @@ async function main() {
         const size = (m) => (m.offsetAU.length() / planet.dist) * perRad;
         moonOrbits.draw(planet, moons, pole, planetDef[parent], (m) => smooth(from, to, size(m)));
       }
+    }
+    // From another planet (Mercury, Venus), the Moon's orbit round the Earth too, as the other
+    // planets' moons' are: unless up above, where the Moon's orbit in space shows it already.
+    if (layers.moonOrbits && sky.far && !glasses && !(layers.moonOrbit && inSpace > 0)) {
+      const { earth, moon } = sky;
+      const state = A.GeoMoonState(A.MakeTime(new Date(clock.ms)));
+      const offsetAU = moon.vecAU.clone().sub(earth.vecAU);
+      const velocity = new THREE.Vector3(state.vx, state.vy, state.vz).applyMatrix4(sky.eqjToWorld);
+      const m = { id: "Moon", parent: "Earth", offsetAU, velocity };
+      const size = (offsetAU.length() / earth.dist) * perRad;
+      moonOrbits.draw(earth, [m], planetPole("Earth", sky), EARTH_DISC, () =>
+        smooth(SATELLITE_FROM, SATELLITE_TO, size)
+      );
     }
     satellitePoints.points.visible = fades.some((f) => f < 1);
     if (satellitePoints.points.visible) satellitePoints.update(points, fades, 16);

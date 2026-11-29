@@ -79,7 +79,8 @@ sky with no connection (the hills and place names need one the first time you vi
   so you know where to look.
 - **Moons' orbits:** each moon's path round its planet, drawn true to size once you zoom in close enough to see it:
   edge-on lines across Jupiter, Saturn's tipped ovals, Uranus' near-circles (it lies on its side). Behind the
-  planet they're hidden, and Saturn's rings pass in front of them. Turn them off in Layers.
+  planet they're hidden, and Saturn's rings pass in front of them. From Mercury or Venus, where the Earth is a
+  planet too, the Moon's orbit round it shows the same way. Turn them off in Layers.
 - **Zoom in to see fainter things:** a view narrower than the screen is like looking through binoculars or a
   telescope, and each zoom shows as faint as the one it stands for would: about 2½ magnitudes fainter at a few degrees,
   and at the closest zoom (0.04°) about 8, like a 30 cm telescope. Stars, planets and moons alike: under a bright Moon

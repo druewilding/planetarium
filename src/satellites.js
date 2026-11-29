@@ -729,6 +729,7 @@ function fromState(def, k, days) {
 
 // How strongly each planet (and its moons) pulls, km³/s²: for drawing orbits.
 const GM = {
+  Earth: 403503.2, // with the Moon: they go round each other (seen from another planet)
   Mars: 42828.37,
   Jupiter: GM_JUPITER,
   Saturn: 37940585,
