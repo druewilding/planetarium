@@ -644,9 +644,13 @@ async function main() {
     } else spotTween = { from: { ...worldSpot }, to: { ...next }, t: 0 };
     showPlace();
   }
-  /** The place on the button: your place on the Earth, or on the world you're on. */
+  /**
+   * The place on the button: your place on the Earth ("Copenhagen, Denmark"), or on the
+   * world you're on, with the world's name the way a country follows a town
+   * ("Beethoven Basin, Mercury"), so you can tell at a glance where you are.
+   */
   function showPlace() {
-    if (offEarth()) $("location-name").textContent = (spotTween?.to ?? worldSpot).name;
+    if (offEarth()) $("location-name").textContent = `${(spotTween?.to ?? worldSpot).name}, ${WORLDS[world].name}`;
     else location.set(locTween?.to ?? loc);
   }
 
