@@ -752,11 +752,11 @@ export function createInfo({
     const why =
       "That’s when Mercury’s nearest the Sun, going round it so fast that for a while it outruns its own turning";
     // At noon (near 0° and 180° longitude), at the top of the sky; anywhere else, partway up.
-    if (rs.highest.ms >= still.from && rs.highest.ms <= still.to) {
+    if (still.part === "noon") {
       const where = still.alt > 89 ? "straight overhead" : "at its highest";
       return `<p class="note">Around noon here, the Sun stays ${where} for ${days} days: from ${from} to ${to} it stops, goes back a little and crosses again, and then moves on. ${why}.</p>`;
     }
-    const later = still.ms > rs.highest.ms;
+    const later = still.part === "afternoon";
     return `<p class="note">For ${days} days, from ${from} to ${to}, the Sun hardly moves, ${Math.round(still.alt)}° up in the ${WAYS[Math.round(still.az / 45) % 8]}: it stops, goes back a little and then carries on. ${why}, and it’s why the ${later ? "afternoon" : "morning"} here lasts longer than the ${later ? "morning" : "afternoon"}.</p>`;
   }
 

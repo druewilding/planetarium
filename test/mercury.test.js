@@ -185,6 +185,24 @@ describe("the Sun standing still", () => {
     expect((set - highest.ms) / (highest.ms - rise)).toBeGreaterThan(1.8);
   });
 
+  it("calls a noon that's gone by over: Highest is the next day's, and the stall to come still shows", () => {
+    // MESSENGER on 20 April 2027: noon was on 10 April, and the Sun stops on its way down.
+    const later = riseSetOn("mercury", { lat: 54.4398, lon: -149.8795 }, sun, Date.parse("2027-04-20T00:00:00Z"), {
+      days: 360,
+      stepHours: 12,
+    });
+    const { highest } = at(54.4398, -149.8795);
+    expect((later.highest.ms - highest.ms) / 86400000).toBeCloseTo(175.94, -1);
+    expect(later.highest.alt).toBeGreaterThan(33);
+    expect(later.still.part).toBe("afternoon");
+    expect(later.still.from).toBeGreaterThan(Date.parse("2027-04-24"));
+  });
+
+  it("knows a stop at noon from one in the afternoon", () => {
+    expect(at(0, 0).still.part).toBe("noon");
+    expect(at(54.4398, -149.8795).still.part).toBe("afternoon");
+  });
+
   it("stops at the same time all over Mercury: it's Mercury's motion, not where you are", () => {
     const [a, b] = [at(40, 0).still, at(0, 10).still];
     expect(Math.abs(a.from - b.from)).toBeLessThan(3600000);

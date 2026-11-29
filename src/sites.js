@@ -108,13 +108,15 @@ function altitudeOf(world, dir, lat, lon, ms) {
  * length). On a world that turns once a month, or slower, these are days apart.
  * Each is the next one after `start` (null if none in the window).
  *
- * `highest` is the top of the next stretch it's up (the one it's in, if it's
- * still to climb). Something that never sets: its next highest.
+ * `highest` is its next noon while it's up, when it crosses the line from north to
+ * south overhead (the meridian): in the stretch it's up for now, if that's still to
+ * come, or else the next one. Something that never sets: its next highest.
  *
  * On Mercury, near the Sun, the Sun stops in the sky and goes back for a while.
- * If it does that while it's up, in that stretch, `still` says when: { from, to,
- * ms, alt, az }, from when it first gets to the patch of sky it loops over to
- * when it leaves it, with `ms` in the middle, and where that is. Where the loop
+ * If it does that while it's up, from now to that noon, `still` says when: { from, to,
+ * ms, alt, az, part }, from when it first gets to the patch of sky it loops over to
+ * when it leaves it, with `ms` in the middle, where that is, and whether it's in
+ * the "morning", round "noon" or in the "afternoon". Where the loop
  * comes at noon (near 0° and 180° longitude), it crosses the meridian three times,
  * and `highest` is the middle of them.
  *
@@ -186,39 +188,54 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
     return { ms, alt: centreAt(ms) };
   };
 
-  // The first peak above the horizon (only one above it: on Mercury, the Sun loops
-  // back for a while, below it too), or else the highest it gets in the window.
-  let first = samples.findIndex((x, i) => x.alt > 0 && peakAt(i));
-  if (first < 0) {
-    first = samples.reduce((best, x, i) => (x.alt > samples[best].alt ? i : best), 0);
-    return { rise, set, highest: refine(first), always };
+  // Something that never sets (or rises), in the window: its next top, or else the
+  // highest it gets.
+  const fallback = () => {
+    const first = samples.findIndex((x, i) => x.alt > 0 && peakAt(i));
+    return refine(first >= 0 ? first : samples.reduce((best, x, i) => (x.alt > samples[best].alt ? i : best), 0));
+  };
+  if (always) return { rise, set, highest: fallback(), always };
+  // Each stretch it's up for, in turn, as [a, b] (sample indices).
+  const stretches = [];
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i].alt <= 0 || (i > 0 && samples[i - 1].alt > 0)) continue;
+    let j = i;
+    while (j < samples.length - 1 && samples[j + 1].alt > 0) j++;
+    stretches.push([i, j]);
   }
-  if (always) return { rise, set, highest: refine(first), always };
-  // The whole stretch it's up for, round that peak: its top, and every time in it that
-  // it crosses the line from north to south overhead (the meridian), where it's highest.
-  // Once, usually; three times if it stops and goes back for a while up there.
-  let [a, b] = [first, first];
-  while (a > 0 && samples[a - 1].alt > 0) a--;
-  while (b < samples.length - 1 && samples[b + 1].alt > 0) b++;
-  let top = refine(first);
-  for (let i = a; i <= b; i++) if (peakAt(i) && samples[i].alt > top.alt - 5) top = maxOf(top, refine(i));
-  const eastAt = (ms) => eastOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
-  const crossings = [];
-  for (let i = a; i < b; i++) {
-    let [ta, tb] = [samples[i].ms, samples[i + 1].ms];
-    const ea = eastAt(ta);
-    if (Math.sign(ea) === Math.sign(eastAt(tb))) continue;
-    while (tb - ta > 60000) {
-      const mid = (ta + tb) / 2;
-      if (Math.sign(eastAt(mid)) === Math.sign(ea)) ta = mid;
-      else tb = mid;
-    }
-    crossings.push((ta + tb) / 2);
-  }
-  const highest =
-    crossings.length < 2 ? top : { ms: (crossings[0] + crossings[crossings.length - 1]) / 2, alt: top.alt };
   const local = (ms) => localOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
-  return { rise, set, highest, always, still: stillIn(samples.slice(a, b + 1), (ms) => local(ms).hourAngle, local) };
+  const eastAt = (ms) => eastOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
+  /** Each time in a stretch that it crosses the line from north to south overhead (the meridian) on the high side: noon. */
+  const noonsIn = ([a, b]) => {
+    const noons = [];
+    for (let i = a; i < b; i++) {
+      let [ta, tb] = [samples[i].ms, samples[i + 1].ms];
+      const ea = eastAt(ta);
+      if (Math.sign(ea) === Math.sign(eastAt(tb))) continue;
+      while (tb - ta > 60000) {
+        const mid = (ta + tb) / 2;
+        if (Math.sign(eastAt(mid)) === Math.sign(ea)) ta = mid;
+        else tb = mid;
+      }
+      const ms = (ta + tb) / 2;
+      if (Math.abs(local(ms).hourAngle) < 90) noons.push(ms);
+    }
+    return noons;
+  };
+  // Highest is the next noon while it's up: in the stretch it's in, if that's still to
+  // come, or else the next one's. Usually once; on Mercury, where the Sun stops and goes
+  // back for a while overhead, it crosses three times, and it's the middle of them.
+  let highest = null;
+  let still = null;
+  for (const s of stretches) {
+    still ??= stillIn(samples.slice(s[0], s[1] + 1), (ms) => local(ms).hourAngle, local);
+    const noons = noonsIn(s);
+    if (!noons.length) continue;
+    const ms = noons.length < 2 ? noons[0] : (noons[0] + noons[noons.length - 1]) / 2;
+    highest = { ms, alt: Math.max(...[ms, ...noons].map(centreAt)) };
+    break;
+  }
+  return { rise, set, highest: highest ?? fallback(), always, still };
 }
 
 /**
@@ -280,10 +297,13 @@ function stillIn(samples, hourAngle, local) {
   if (from == null || to == null) return null;
   const ms = (from + to) / 2;
   const { alt, az } = local(ms);
-  return { from, to, ms, alt, az };
+  // Whether it's round noon (the line from north to south overhead is in the patch it loops
+  // over), or in the afternoon (west of it) or the morning.
+  const around = (h) => ((((h + 180) % 360) + 360) % 360) - 180;
+  const [lo, hi] = [around(turnsBack.h), around(furthest.h)];
+  const part = lo <= 0 && hi >= 0 && hi - lo < 180 ? "noon" : around(local(ms).hourAngle) > 0 ? "afternoon" : "morning";
+  return { from, to, ms, alt, az, part };
 }
-
-const maxOf = (x, y) => (y.alt > x.alt ? y : x);
 
 /**
  * A J2000 direction to a body in the solar system from `pos` (from the Earth's
