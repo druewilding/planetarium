@@ -536,6 +536,8 @@ async function main() {
   // Under Venus's clouds (0 out of them, 1 deep in): the sky's lines and names fade to
   // a ghost, and the stars' names go, so it feels like the overcast it is (see frame).
   let cloudVeil = 0;
+  // The motor drive (see startDrive): { sel, since (performance.now()), last (its direction last frame) }.
+  let drive = null;
   let lastVeil = -1;
   const SKY_LINES = ["ecliptic", "equator", "eqGrid"];
   /** Above the clouds, on a world with them (or anywhere, on one without): 0…1, fading over their top. */
@@ -857,6 +859,7 @@ async function main() {
       ms: clock.ms,
       selection,
       canLook: canLookAtSelection(),
+      following: !!drive && drive.sel === selection, // (Look at it's motor drive, on this)
       // (Why not, if it's the clouds or the world below you: see hiddenBy.)
       hiddenBy: hiddenBy(),
       backTo: trail.peek()?.name ?? null,
@@ -870,7 +873,8 @@ async function main() {
       // (Once you're there: on the way, it's still out ahead of you.)
       riding: aloft.ride?.stage === "aboard" ? aloft.ride.id : null,
     }),
-    onLook: () => lookAtSelection(),
+    onLook: () => lookAtSelection({ follow: true }),
+    onUnfollow: () => stopDrive(),
     onClear: () => goBack(),
     onOverview: () => toOverview(),
     onGo: () => {
@@ -2284,7 +2288,12 @@ async function main() {
    * Turn to the selection, zoomed in as suits it (or, without `zoom`, just turn to
    * it, as zoomed in or out as you are).
    */
-  function lookAtSelection({ zoom = true } = {}) {
+  /**
+   * Turn to the selection (and zoom in on it, with `zoom`). With `follow` (Look at it),
+   * the motor drive then keeps it in view as it moves; searching for it, or a link to it,
+   * only turns to it.
+   */
+  function lookAtSelection({ zoom = true, follow = false } = {}) {
     // The world below you, up above it.
     if (isAloft() && isWorldBelow(selection)) return faceEarth();
     const here = view.state.fov;
@@ -2342,22 +2351,37 @@ async function main() {
       view.lookAt(d, Math.max(fov, 60)); // (in the murk: as wide as the land's)
     else {
       view.lookAt(d, fov);
-      startDrive(); // (and keep it there as it moves)
+      if (follow) startDrive(); // (and keep it there as it moves)
     }
   }
 
   // ---- The motor drive ----
-  // Once you've turned to what you've chosen (or looked at it), the view turns with it
+  // Once you've looked at what you've chosen (Look at it: not just chosen it, from the
+  // search or a link), the view turns with it
   // as it moves across the sky, as a telescope's motor drive keeps a star in the
   // eyepiece: at real time it's slow, but sped up, or zoomed right in, it would be gone
   // in moments. Zooming keeps it going; it stops when you turn the view yourself (or a
   // button turns it: Reset view, Look up, Face the Earth), choose something else, set off
-  // somewhere or land, or it goes out of sight.
-  let drive = null; // { sel, since (performance.now()), last (its direction last frame) }
+  // somewhere or land, or it goes out of sight, or you tap its Following button.
+  // (drive: see The motor drive, below.)
   function startDrive() {
     const d = selection && selection.type !== "feature" ? selectionDir() : null;
     drive = d ? { sel: selection, since: performance.now(), last: d.clone() } : null;
+    showDrive();
+    info.update(true);
   }
+  // What it's following, by the compass: tap it to stop.
+  const followBtn = $("follow-btn");
+  function showDrive() {
+    followBtn.hidden = !drive;
+    if (drive) $("follow-name").textContent = `Following ${drive.sel.name}`;
+  }
+  function stopDrive() {
+    drive = null;
+    showDrive();
+    info.update(true);
+  }
+  followBtn.addEventListener("click", stopDrive);
   function updateDrive() {
     if (!drive) return;
     const same = selection === drive.sel;
@@ -2371,7 +2395,7 @@ async function main() {
       hidden: !!d && !!(behindLand(d, 0) || hiddenBy()),
     });
     if (!goesOn) {
-      drive = null;
+      stopDrive();
       return;
     }
     // (With the eclipse glasses on, the view's already following the Sun: see followSun.)

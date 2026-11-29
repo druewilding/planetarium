@@ -1558,9 +1558,18 @@ button.info-head:hover {
 }
 
 .look-up[aria-pressed="true"],
+.follow-btn[aria-pressed="true"],
 .glasses-btn[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* What the motor drive's following: a long name's cut short. */
+.follow-btn span {
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Through eclipse glasses only the Sun and the Moon in front of it show, so only their names do. */

@@ -310,6 +310,7 @@ export function createInfo({
   foot: footEl,
   getState,
   onLook,
+  onUnfollow,
   onClear,
   onOverview,
   onSelect,
@@ -2194,7 +2195,11 @@ export function createInfo({
       head: `${backButton(s.backTo)}<div class="info-heading"><h3>${esc(title)}</h3><p class="kind">${kindHtml}</p></div>${s.backTo ? OVERVIEW_BUTTON : ""}`,
       body: linkNotes(body, sel),
       foot: `<div class="info-actions">
-        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : (hiddenWhy(s) ?? (sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT))}"` : ""}>Look at it</button>
+        ${
+          s.following
+            ? "<button class='chip small follow-btn' data-action='unfollow' aria-pressed='true' title='The view turns with it as it moves across the sky. Tap to stop'>Following</button>"
+            : `<button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : (hiddenWhy(s) ?? (sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT))}"` : ""}>Look at it</button>`
+        }
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
         ${sel.type === "earth" && offEarth(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
@@ -2208,6 +2213,7 @@ export function createInfo({
   const onClick = (e) => {
     const action = e.target.closest("[data-action]")?.dataset.action;
     if (action === "look") onLook();
+    if (action === "unfollow") onUnfollow?.();
     if (action === "clear") onClear();
     if (action === "overview") onOverview?.();
     if (action === "go") onGo?.();

@@ -91,6 +91,20 @@
     <!-- Compass & zoom -->
     <div class="nav">
       <button
+        id="follow-btn"
+        class="chip small follow-btn"
+        aria-pressed="true"
+        title="The view turns with it as it moves across the sky. Tap to stop"
+        hidden
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M11 2h2v3.07A7 7 0 0 1 18.93 11H22v2h-3.07A7 7 0 0 1 13 18.93V22h-2v-3.07A7 7 0 0 1 5.07 13H2v-2h3.07A7 7 0 0 1 11 5.07zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"
+          />
+        </svg>
+        <span id="follow-name">Following</span>
+      </button>
+      <button
         id="sensor-btn"
         class="chip small sensor-btn"
         aria-pressed="false"
