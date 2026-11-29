@@ -54,6 +54,8 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
   const turn = new Quaternion();
   const AXIS_X = new Vector3(1, 0, 0);
   const AXIS_Y = new Vector3(0, 1, 0);
+  const STILL = new Quaternion();
+  let followed = null; // the direction last followed (see follow)
   const euler = new Euler(0, 0, 0, "YXZ");
   /** The camera's turn to face an altitude and azimuth, upright. */
   const aimFor = (alt, az, roll = 0) =>
@@ -385,6 +387,34 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     if (to && to.left > 0.05) lookTo(to, { duration: to.left });
   }
 
+  /**
+   * While turning freely, keep something that moves (a world you're flying to)
+   * in view: turn with it as it moves, any turn under way too, and bring it
+   * gently to the middle. Not while you're turning the view yourself. `null`
+   * stops following.
+   */
+  function follow(dir, dt) {
+    if (!dir || !free || pointers.size || performance.now() - touchedAt < 2000) {
+      followed = null;
+      return;
+    }
+    if (followed) {
+      turn.setFromUnitVectors(followed, dir);
+      orient.premultiply(turn).normalize();
+      if (tween?.free) {
+        tween.from.premultiply(turn).normalize();
+        tween.aim.premultiply(turn).normalize();
+      }
+    }
+    followed = (followed ?? new Vector3()).copy(dir);
+    if (!tween) {
+      forward.set(0, 0, -1).applyQuaternion(orient);
+      turn.setFromUnitVectors(forward, dir).slerp(STILL, Math.exp(-dt * 3));
+      orient.premultiply(turn).normalize();
+    }
+    apply();
+  }
+
   /** World direction under a screen point. */
   function dirAt(x, y) {
     return unproject((x / canvas.clientWidth) * 2 - 1, -(y / canvas.clientHeight) * 2 + 1);
@@ -399,6 +429,7 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     zoom,
     dirAt,
     shift,
+    follow,
     setFree,
     /** When you last turned or zoomed the view yourself (performance.now()). */
     touchedAt: () => touchedAt,

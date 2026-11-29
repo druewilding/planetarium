@@ -5,9 +5,10 @@
 // you left to high over the place you're going, and come down there as in Land.
 // This is the glide in between. It's worked out in powers of ten, like the
 // climb: half the way out from the world you left, then half the way in to the
-// other, so the first fades behind you as the second grows ahead. Out, it arcs
-// round the world you leave and in, round the one you're going to, never
-// through either.
+// other, so the first fades behind you as the second grows ahead. It heads
+// straight out and straight in, and turns round a world (never through it)
+// only close to it: to land on the far side of the Earth, say, you come in
+// towards it, and then fly round over it.
 
 import { A, AU_KM } from "./astro.js";
 import { positionOn, WORLDS } from "./worlds.js";
@@ -55,31 +56,114 @@ function clearOfSun(mid, ca, cb, ms) {
   return out > 0 ? { x: mid.x + side.x * out, y: mid.y + side.y * out, z: mid.z + side.z * out } : mid;
 }
 const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
-const ease = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+/**
+ * Slow, fast, slow: an even cubic ease, except that it can start already going,
+ * `lead` times as fast as an even pace (up to 3), to carry on from the climb.
+ */
+function ease(x, lead = 0) {
+  const m0 = Math.min(3, Math.max(0, lead));
+  const m1 = Math.sqrt(9 - m0 * m0); // (as fast as it can be halfway without overshooting)
+  const half = (X, p0, m0, p1, m1) =>
+    (2 * X ** 3 - 3 * X ** 2 + 1) * p0 +
+    (X ** 3 - 2 * X ** 2 + X) * 0.5 * m0 +
+    (-2 * X ** 3 + 3 * X ** 2) * p1 +
+    (X ** 3 - X ** 2) * 0.5 * m1;
+  return x < 0.5 ? half(x * 2, 0, m0, 0.5, m1) : half(x * 2 - 1, 0.5, m1, 1, 0);
+}
+const smooth = (x) => x * x * (3 - 2 * x);
+
+// The turn round a world happens within this many times as far from its centre
+// as where you leave or land, taking at least this share of that half of the way.
+const TURN_WITHIN = 3;
+const TURN_SHARE = 0.4;
+// A world's globe is big in the view (about 6° across) within this many times its radius.
+export const GLOBE_WITHIN = 20;
+
+/**
+ * How much bigger than its true size to draw the world you're flying to, `radii`
+ * of its radius from its centre, when far-off bodies are drawn `scale` times as
+ * big (see eyeScale): all of that where the glide starts (`startRadii`), none
+ * where it ends (`endRadii`), so it's its true size as you come down. Eased off
+ * evenly in powers of ten of the distance, over three times as many as the scale
+ * spans (or the whole way, if that's shorter), so it always grows as you come in:
+ * never slower than half as fast as it truly does, or, on the short way between
+ * the Earth and the Moon, a fifth. (Eased off any quicker, it would shrink for a
+ * while on the way.)
+ */
+export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity) {
+  const span = Math.min(scale ** 3, startRadii / endRadii);
+  if (scale <= 1 || span <= 1) return 1;
+  const x = Math.min(1, Math.max(0, Math.log(radii / endRadii) / Math.log(span)));
+  return scale ** (x * x * (3 - 2 * x));
+}
+
+/**
+ * How far from the centre of the world you're going to, in its radii, you change
+ * over to it (see at): halfway between the Earth and the Moon, and GLOBE_WITHIN
+ * between the planets.
+ */
+export function changeOverRadii({ from, to }, ms) {
+  if (WORLDS[from.world].planet || WORLDS[to.world].planet) return GLOBE_WITHIN;
+  const ca = WORLDS[from.world].centre(ms);
+  const cb = WORLDS[to.world].centre(ms);
+  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  return (len(sub(mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
+}
+
+/**
+ * Half the way: `u` (0…1) out from `near` (high over a world, centre `c`) to
+ * `far` (halfway). Evenly in powers of ten of the distance from `c`, turning
+ * round `c` only in the part nearer than TURN_WITHIN, and straight on beyond.
+ */
+function leg(c, near, far, u) {
+  const rn = len(sub(near, c));
+  const rf = len(sub(far, c));
+  const rt = Math.min(rf, rn * TURN_WITHIN);
+  const whole = Math.log(rf / rn);
+  const share = whole > 1e-9 ? Math.max(TURN_SHARE, Math.log(rt / rn) / whole) : 1;
+  const r = u < share ? rn * (rt / rn) ** (u / share) : rt * (rf / rt) ** ((u - share) / (1 - share));
+  const dir = slerp(unit(sub(near, c)), unit(sub(far, c)), smooth(Math.min(1, u / share)));
+  return { dir, r };
+}
 
 /**
  * Where you are, `t` (0…1) of the way through the glide at the instant `ms`:
  * from `km` over `from` ({ world, lat, lon }) to `toKm` over `to`. Returns the
  * world you're nearer (the one you're over: you change over halfway), the
  * direction from its centre (J2000) and your height above it, and your
- * position (J2000, AU, from the Earth's centre).
+ * position (J2000, AU, from the Earth's centre). With `lead` in the trip, it
+ * starts already going (see ease).
  */
-export function glide({ from, to, km, toKm }, t, ms) {
+export function glide(trip, t, ms) {
+  return at(trip, ease(Math.min(1, Math.max(0, t)), trip.lead), ms);
+}
+
+/**
+ * How fast the glide leaves, at an even pace: powers of ten of your height per
+ * whole glide. (To start it as fast as the climb up to it ended: `lead`.)
+ */
+export function leavingRate(trip, ms) {
+  const s = 1e-4;
+  return Math.log10(at(trip, s, ms).km / at(trip, 0, ms).km) / s;
+}
+
+function at({ from, to, km, toKm }, s, ms) {
   const a = positionOn(from.world, from.lat, from.lon, ms, km);
   const b = positionOn(to.world, to.lat, to.lon, ms, toKm);
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
   const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
-  const s = ease(Math.min(1, Math.max(0, t)));
-  // Out, then in: each half evenly in powers of ten of the distance from the world's centre.
-  const leg =
-    s < 0.5
-      ? { c: ca, start: a, end: mid, k: s * 2, world: from.world }
-      : { c: cb, start: mid, end: b, k: s * 2 - 1, world: to.world };
-  const r0 = len(sub(leg.start, leg.c));
-  const r1 = len(sub(leg.end, leg.c));
-  const r = r0 * (r1 / r0) ** leg.k;
-  const dir = slerp(unit(sub(leg.start, leg.c)), unit(sub(leg.end, leg.c)), leg.k);
-  const pos = { x: leg.c.x + dir.x * r, y: leg.c.y + dir.y * r, z: leg.c.z + dir.z * r };
-  return { world: leg.world, dir, km: r * AU_KM - WORLDS[leg.world].radiusKm, pos };
+  const out = s < 0.5;
+  const c = out ? ca : cb;
+  const { dir, r } = out ? leg(ca, a, mid, s * 2) : leg(cb, b, mid, 2 - s * 2);
+  const pos = { x: c.x + dir.x * r, y: c.y + dir.y * r, z: c.z + dir.z * r };
+  // You change over to the world you're going to halfway, or (between the planets)
+  // later, once it's near enough for its globe to be big in the view: till then
+  // it's a light in the sky, like any planet, growing into its globe (see arriving
+  // in main.js).
+  const planets = WORLDS[from.world].planet || WORLDS[to.world].planet;
+  const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * GLOBE_WITHIN);
+  const world = there ? to.world : from.world;
+  const off = sub(pos, there ? cb : ca);
+  return { world, dir: unit(off), km: len(off) * AU_KM - WORLDS[world].radiusKm, pos };
 }

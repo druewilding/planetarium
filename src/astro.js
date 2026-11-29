@@ -163,10 +163,20 @@ export function observer(loc) {
   return new A.Observer(loc.lat, loc.lon, 0);
 }
 
+// Further than this from the Earth (AU: about 300,000 km), bodies are worked out as
+// seen from where you are, not from the Earth's centre (see bodyState).
+const OUT_AU = 0.002;
+
 function bodyState(body, time, obs, toWorld, above, seen = null) {
   let vec;
   if (seen) vec = seen;
-  else if (above) {
+  else if (above && body !== Body.Moon && Math.hypot(above.posAU.x, above.posAU.y, above.posAU.z) > OUT_AU) {
+    // Far out (on the way to another planet), as its light reaches you there: the light
+    // reaching the Earth left minutes before or after, and a planet you're nearing has
+    // moved thousands of kilometres in between.
+    const e = A.HelioVector(Body.Earth, time);
+    vec = seenFrom(body, time, { x: e.x + above.posAU.x, y: e.y + above.posAU.y, z: e.z + above.posAU.z });
+  } else if (above) {
     // Seen from a point above the Earth: from its centre, less where you are.
     const g = A.GeoVector(body, time, true);
     vec = { x: g.x - above.posAU.x, y: g.y - above.posAU.y, z: g.z - above.posAU.z };
@@ -288,6 +298,12 @@ export function computeSky(ms, loc, above = null) {
     // changes anywhere near the Earth.)
     s.mag = ill.mag + (above ? 5 * Math.log10(s.dist / ill.geo_dist) : 0);
     s.phaseFraction = ill.phase_fraction;
+    if (above) {
+      // (Its phase, though, as it's lit seen from here: on the way to it, close up, it's
+      // lit from another side than from the Earth.)
+      const toSun = sun.vecAU.clone().sub(s.vecAU);
+      s.phaseFraction = (1 + Math.cos(toSun.angleTo(s.vecAU.clone().negate()))) / 2;
+    }
     s.angularRadius = Math.asin(p.radiusKm / (s.dist * AU_KM));
     return s;
   });

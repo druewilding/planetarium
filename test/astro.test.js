@@ -15,7 +15,7 @@ import {
   refractionDeg,
   sunVisibleFraction,
 } from "../src/astro.js";
-import { surfaceDirection } from "../src/worlds.js";
+import { surfaceDirection, WORLDS } from "../src/worlds.js";
 import { MS, PERIHELION, skyOn } from "./fixtures/mercury.js";
 
 const oslo = { lat: 59.91, lon: 10.75, tz: "Europe/Oslo" };
@@ -219,6 +219,30 @@ describe("brightness seen from somewhere other than the ground", () => {
     const far = computeSky(ms, oslo, above(webb));
     expect(far.moon.phaseFromEarth).toBeCloseTo(ground.moon.phaseFraction, 6);
     expect(far.moon.phaseFraction).not.toBeCloseTo(far.moon.phaseFromEarth, 1);
+  });
+
+  test("far out, a planet is where its light reaching you puts it: close to Mercury, where Mercury is", () => {
+    const c = WORLDS.mercury.centre(ms);
+    const r = Math.hypot(c.x, c.y, c.z);
+    const k = 1 - 50000 / AU_KM / r; // (50,000 km short of it, coming from the Earth)
+    const sky = computeSky(ms, oslo, above({ x: c.x * k, y: c.y * k, z: c.z * k }));
+    const m = sky.planets.find((p) => p.id === "Mercury");
+    const toIt = new THREE.Vector3(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)).normalize();
+    expect(m.trueDir.angleTo(toIt) * R2D).toBeLessThan(0.1);
+    expect(m.dist * AU_KM).toBeCloseTo(50000, -2);
+  });
+
+  test("a planet's phase is as it's lit seen from you: full from its sunny side, new from behind it", () => {
+    const time = A.MakeTime(new Date(ms));
+    const g = A.GeoVector(A.Body.Mercury, time, true);
+    const h = A.HelioVector(A.Body.Mercury, time);
+    const r = Math.hypot(h.x, h.y, h.z);
+    const near = (k) => above({ x: g.x + (h.x / r) * k, y: g.y + (h.y / r) * k, z: g.z + (h.z / r) * k });
+    const phase = (k) => computeSky(ms, oslo, near(k)).planets.find((p) => p.id === "Mercury").phaseFraction;
+    expect(phase(-0.01)).toBeGreaterThan(0.99); // (between it and the Sun)
+    expect(phase(0.01)).toBeLessThan(0.01); // (beyond it)
+    const fromEarth = A.Illumination(A.Body.Mercury, time).phase_fraction;
+    expect(computeSky(ms, oslo, above({ x: 0, y: 0, z: 0 })).planets[0].phaseFraction).toBeCloseTo(fromEarth, 2);
   });
 
   test("a planet's brightness follows its distance from you", () => {

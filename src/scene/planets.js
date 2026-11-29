@@ -38,6 +38,12 @@ export const discExtent = (def) => (def.rings ? RING_OUTER : 1);
 const FADE_FROM = 1.2;
 const FADE_TO = 2.5;
 
+/**
+ * How far a body this big on the sky (its angular radius, radians) has turned from
+ * a point of light into a disc, 0 to 1, with the screen's pixels per radian.
+ */
+export const discFade = (angR, pxPerRad) => THREE.MathUtils.smoothstep(angR * pxPerRad, FADE_FROM, FADE_TO);
+
 const VERT = (glsl) => /* glsl */ `
   ${glsl.PROJECTION}
   varying vec3 vLocal;
@@ -289,7 +295,7 @@ export function createPlanetDiscs(shared, glsl, defs) {
     return planets.map((p, i) => {
       const d = discs[i];
       const angR = p.angularRadius * k;
-      const fade = THREE.MathUtils.smoothstep(angR * pxPerRad, FADE_FROM, FADE_TO);
+      const fade = discFade(angR, pxPerRad);
       const { shown, transmit, casters = [] } = fade > 0 ? light(p) : { shown: false };
       d.globe.visible = shown;
       if (d.ring) d.ring.visible = shown;

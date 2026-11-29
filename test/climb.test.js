@@ -34,6 +34,17 @@ describe("climb", () => {
     expect(up.duration).toBeLessThan(8);
   });
 
+  test("onward, gets to the top still going, as fast as its rate", () => {
+    const on = climb(20000, { onward: true });
+    expect(on.duration).toBeCloseTo(up.duration, 6);
+    expect(on.kmAt(on.duration)).toBeCloseTo(20000, 3);
+    expect(up.rate).toBe(0);
+    expect(on.rate).toBeGreaterThan(0.3);
+    const dt = 0.001;
+    const rate = Math.log10(on.kmAt(on.duration) / on.kmAt(on.duration - dt)) / dt;
+    expect(rate).toBeCloseTo(on.rate, 2);
+  });
+
   test("a lower climb is shorter, and ends where it should", () => {
     const low = climb(50);
     expect(low.duration).toBeLessThan(up.duration);

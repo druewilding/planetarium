@@ -26,7 +26,7 @@ export function createLabels(container) {
   }
 
   /**
-   * items: [{ key, text, dir (world Vector3 unit), cls, priority, offset: [dx, dy], always, pick }]
+   * items: [{ key, text, dir (world Vector3 unit), cls, priority, offset: [dx, dy], always, pick, opacity (0…1, 1 if left out) }]
    */
   /** project(dir) → normalised device coords {x, y}, or null when not drawn. */
   let shown = new Set();
@@ -37,6 +37,7 @@ export function createLabels(container) {
     const occupied = new Map(); // cell → boxes touching it
     const used = new Set();
     for (const it of items) {
+      if (it.opacity === 0) continue; // (faded right out: not there to tap either)
       const p = project(it.dir);
       if (!p) continue;
       const x = (p.x * 0.5 + 0.5) * width + (it.offset?.[0] ?? 8);
@@ -61,7 +62,7 @@ export function createLabels(container) {
       if (!rec) {
         const el = document.createElement("div");
         container.appendChild(el);
-        rec = { el, text: null, cls: null, pick: null };
+        rec = { el, text: null, cls: null, pick: null, opacity: 1 };
         elements.set(it.key, rec);
       }
       if (rec.text !== it.text) {
@@ -72,6 +73,11 @@ export function createLabels(container) {
       if (rec.cls !== cls) {
         rec.el.className = cls;
         rec.cls = cls;
+      }
+      const opacity = it.opacity ?? 1;
+      if (rec.opacity !== opacity) {
+        rec.el.style.opacity = opacity < 1 ? opacity.toFixed(2) : "";
+        rec.opacity = opacity;
       }
       rec.el.style.transform = `translate(${x.toFixed(1)}px, ${(y - 7).toFixed(1)}px)`;
       rec.el.style.display = "";

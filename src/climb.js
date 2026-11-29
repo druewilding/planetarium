@@ -20,10 +20,12 @@ const KEYS = [
 const SECONDS_PER_DECADE = 1.5; // after that
 
 /**
- * A climb from the ground to `topKm`: { duration (s), kmAt(seconds) }. To come
- * down, run it backwards: kmAt(duration − seconds).
+ * A climb from the ground to `topKm`: { duration (s), kmAt(seconds), rate }. To
+ * come down, run it backwards: kmAt(duration − seconds). It eases to a stop at
+ * the top, or with `onward`, gets there still going (on to somewhere else), at
+ * `rate` powers of ten a second.
  */
-export function climb(topKm) {
+export function climb(topKm, { onward = false } = {}) {
   const top = Math.log10(Math.max(topKm, GROUND_KM));
   const keys = [KEYS[0]];
   for (const [t, v] of KEYS.slice(1)) {
@@ -36,15 +38,17 @@ export function climb(topKm) {
   }
   const [lt, lv] = keys[keys.length - 1];
   if (lv < top) keys.push([lt + SECONDS_PER_DECADE * (top - lv), top]);
-  if (keys.length < 2 || keys[keys.length - 1][0] <= 0) return { duration: 0, kmAt: () => 10 ** top };
+  if (keys.length < 2 || keys[keys.length - 1][0] <= 0) return { duration: 0, kmAt: () => 10 ** top, rate: 0 };
 
   // A smooth curve through the keys that never overshoots (Fritsch–Carlson): off
-  // at full speed, easing to a stop at the top.
+  // at full speed, easing to a stop at the top (or not, onward).
   const n = keys.length;
   const slope = [];
   for (let i = 0; i < n - 1; i++) slope.push((keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0]));
   // (Off the ground faster still: you're tens of metres up in a tenth of a second.)
-  const tangent = keys.map((_, i) => (i === 0 ? 2 * slope[0] : i === n - 1 ? 0 : (slope[i - 1] + slope[i]) / 2));
+  const tangent = keys.map((_, i) =>
+    i === 0 ? 2 * slope[0] : i === n - 1 ? (onward ? slope[n - 2] : 0) : (slope[i - 1] + slope[i]) / 2
+  );
   for (let i = 0; i < n - 1; i++) {
     const a = tangent[i] / slope[i];
     const b = tangent[i + 1] / slope[i];
@@ -73,5 +77,5 @@ export function climb(topKm) {
       (s3 - s2) * h * tangent[i + 1];
     return 10 ** v;
   }
-  return { duration, kmAt };
+  return { duration, kmAt, rate: tangent[n - 1] };
 }
