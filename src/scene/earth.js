@@ -1,4 +1,4 @@
-// The Earth seen from above (or from the Moon), and the Moon seen from above it:
+// The Earth seen from above (or from the Moon), and the other worlds seen from above them:
 // drawn into the sky like everything else, so the stars, the labels and the
 // lines all stay where they are as you rise.
 //
@@ -11,7 +11,7 @@ import * as THREE from "three";
 
 import { EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
-import { hasAir, WORLDS } from "../worlds.js";
+import { globeRadiusKm, WORLDS } from "../worlds.js";
 import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
@@ -26,16 +26,16 @@ const SUNLIGHT = 127000; // lux at 1 AU
 const EARTHSHINE_SEEN = 400;
 
 /**
- * `world`: "earth", or "moon" or "mercury" (airless and grey, from its map: pass
- * it `map` and its `mapMean`, as for the Moon in bodies.js, or later, with
- * setMap).
+ * `world`: "earth", or another ("moon", "mercury", "venus"), drawn plainly from one
+ * map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
+ * bodies.js, or later, with setMap). Venus is drawn as the top of its clouds, the
+ * globe you see from above them.
  */
 export function createEarth(shared, glsl, { world = "earth", map = null, mapMean = 1 } = {}) {
-  const airless = !hasAir(world);
-  // (Only the Earth's air is drawn here, with its own maps: another world with air
-  // needs a look of its own.)
-  if (!airless && world !== "earth") throw new Error(`No globe for ${world} yet`);
-  const { radiusKm, companion } = WORLDS[world];
+  // (Only the Earth's air is drawn here, with its own maps.)
+  const airless = world !== "earth";
+  const { companion } = WORLDS[world];
+  const radiusKm = globeRadiusKm(world);
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon.
   // (Nothing from Mercury: it has no moon.)
   const otherKm = companion ? WORLDS[companion.toLowerCase()].radiusKm : 0;
@@ -421,10 +421,13 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     return loading;
   }
 
-  /** Its map, for an airless world, once it's loaded (see createEarth). */
-  function setMap(texture, mean) {
+  /**
+   * Its map, for another world, once it's loaded (see createEarth). `brightness`: how
+   * much more light it sends back than the Moon does (its albedo over the Moon's).
+   */
+  function setMap(texture, mean, brightness = 1) {
     uniforms.uDay.value = texture;
-    uniforms.uTexScale.value = 1 / mean;
+    uniforms.uTexScale.value = brightness / mean;
     uniforms.uMapSize.value.set(texture.image.width, texture.image.height);
     uniforms.uReady.value = 1;
   }

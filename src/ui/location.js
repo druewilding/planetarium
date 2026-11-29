@@ -144,7 +144,7 @@ export const EARTH_POINTS = [
 
 /**
  * `spot`: { getSpot, onChange } for standing on another world, and `getWorld`
- * says which world's map the location button opens ("earth", "moon" or "mercury").
+ * says which world's map the location button opens ("earth", or one in PLACES).
  */
 export function createLocation({ cities, land, onChange, getTime, spot = null, getWorld = () => "earth" }) {
   const $ = (id) => document.getElementById(id);
@@ -582,15 +582,12 @@ export function createLocation({ cities, land, onChange, getTime, spot = null, g
     $("location-title").textContent = at.name;
     $("city-search").placeholder = elsewhere() ? PLACES[mode].search : "Search for a city…";
     $("geo-btn").hidden = elsewhere();
-    $("map-hint").textContent =
-      mode === "mercury"
-        ? "Click a dot to stand at that place (craters, basins, cliffs, the hot poles), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now: a night on Mercury lasts almost three months."
-        : mode === "moon"
-          ? "Click a dot to stand at that place (landings, craters, seas, the poles), or anywhere else for that exact spot. The near side, always facing the Earth, is in the middle. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now."
-          : "Click a dot to choose that city, or anywhere else on the map for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now.";
+    $("map-hint").textContent = elsewhere()
+      ? PLACES[mode].hint
+      : "Click a dot to choose that city, or anywhere else on the map for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now.";
     canvas.setAttribute(
       "aria-label",
-      `${mode === "moon" ? "Map of the Moon" : mode === "mercury" ? "Map of Mercury" : "World map"}. Click to choose a location.`
+      `${elsewhere() ? PLACES[mode].mapName : "World map"}. Click to choose a location.`
     );
     drawNightShade(getTime());
     dialog.showModal();

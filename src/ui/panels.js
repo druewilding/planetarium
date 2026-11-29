@@ -22,10 +22,10 @@ export const LAYER_GROUPS = [
         label: "Satellites",
         hint: "The International Space Station, Tiangong and the Hubble and Webb telescopes. The orbits need a connection the first time",
       },
-      // (None on the Moon: there's nothing to turn off.)
+      // (None on the Moon: there's nothing to turn off. On Venus, it's the clouds too.)
       {
         key: "atmosphere",
-        where: ["ground", "space"],
+        where: ["ground", "space", "air"],
         label: "Atmosphere",
         hint: "Turn off to see a Moon-like black sky",
       },
@@ -239,9 +239,11 @@ export function createLayersPanel({ onChange }) {
    * Moon, or another world with no air) or "space". `other` is what hangs big in your sky
    * besides the Sun (the Moon, or the Earth; none on Mercury).
    */
-  function setPlace(place, other = "Moon") {
+  /** `air`: on a world with air ("air" rows show there, on the ground too). */
+  function setPlace(place, other = "Moon", air = place === "ground") {
+    const here = air ? [place, "air"] : [place];
     for (const r of rows) {
-      r.el.hidden = !!r.where && ![r.where].flat().includes(place);
+      r.el.hidden = !!r.where && ![r.where].flat().some((w) => here.includes(w));
       if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other, place);
       if (typeof r.item.hint === "function") r.el.title = r.item.hint(other);
     }

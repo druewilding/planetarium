@@ -2,7 +2,7 @@
 // whatever is selected. Expensive searches are cached per local day.
 
 import { A, AU_KM, Body, compassPoint, MOON_RADIUS_KM, planetPole, PLANETS, R2D, SUN_RADIUS_KM } from "../astro.js";
-import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
 import {
   constellationFacts,
   fromLatitude,
@@ -51,6 +51,7 @@ import {
   startOfLocalDay,
 } from "../timezone.js";
 import { planTonight } from "../tonight.js";
+import { VENUS_DAY_DAYS, VENUS_GROUND, VENUS_SPIN_DAYS, VENUS_YEAR_DAYS } from "../venus.js";
 import { WORLDS } from "../worlds.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\u0022": "&quot;" };
@@ -343,7 +344,7 @@ export function createInfo({
   const onMoon = (s) => s.standingOn === "moon";
   /** On any world but the Earth. */
   const offEarth = (s) => s.standingOn !== "earth";
-  /** On a planet (Mercury): the Earth's one of the lights in its sky. */
+  /** On a planet (Mercury, Venus): the Earth's one of the lights in its sky. */
   const onPlanet = (s) => !!WORLDS[s.standingOn]?.planet;
   /** The world you could stand on, for a planet's id ("Mercury"), if any. */
   const worldOf = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].planet === id) ?? null;
@@ -353,7 +354,21 @@ export function createInfo({
   // How far ahead to look for rises and sets, and how often: a month on the Moon,
   // half a year on Mercury (where the Sun takes 176 days to go round), looking back a few
   // weeks there too, for the Sun standing still now.
-  const SEARCH = { moon: { days: 30, stepHours: 3 }, mercury: { days: 180, stepHours: 12, backDays: 20 } };
+  // (On Venus, the Sun takes 117 days.)
+  const SEARCH = {
+    moon: { days: 30, stepHours: 3 },
+    mercury: { days: 180, stepHours: 12, backDays: 20 },
+    venus: { days: 120, stepHours: 12 },
+  };
+  /** The world you're on, by name: "Mercury", "Venus". */
+  const worldName = (s) => WORLDS[s.standingOn].name;
+  /** In or under Venus's clouds: nothing in the sky can be seen. */
+  const clouded = (s) => s.clouds === "in" || s.clouds === "below";
+  /** A note that it can't be seen from here, for anything in the sky, in or under Venus's clouds. */
+  const behindClouds = (s, what = "it") =>
+    clouded(s)
+      ? `<p class="note">You can’t see ${what} from ${s.clouds === "in" ? "in" : "under"} the clouds, which hide the whole sky: its place is marked all the same. ${s.clouds === "in" ? "Go up above them" : "Rise above the clouds"} to see it, or turn off Atmosphere in the layers.</p>`
+      : "";
   const RADIUS_KM = { sun: SUN_RADIUS_KM, earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM };
 
   /**
@@ -771,6 +786,7 @@ export function createInfo({
   }
 
   function sunOnPlanet(s, full) {
+    if (s.standingOn === "venus") return sunOnVenus(s, full);
     let html = `<dl>${position(s.sky.sun, null)}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
     if (!full) return html;
     const sun = fromYou(s).sun;
@@ -790,13 +806,33 @@ export function createInfo({
     return html;
   }
 
-  /** The Earth, from Mercury: one of the brightest lights in its sky, with the Moon beside it. */
+  /** The Sun from Venus: above its clouds, twice as strong as at home; below them, never seen. */
+  function sunOnVenus(s, full) {
+    let html = `<dl>${position(s.sky.sun, null)}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
+    if (!full) return html;
+    const sun = fromYou(s).sun;
+    const k = sunCloser(s);
+    html += `${behindClouds(s, "the Sun")}<div class="section"><h4>Facts</h4><dl>
+      <dt>Distance</dt><dd>${((sun.dist * AU_KM) / 1e6).toFixed(1)} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((sun.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
+      <dt>Apparent size</dt><dd>${(sun.angularRadius * 2 * R2D).toFixed(2)}° · ${k.toFixed(1)} times as wide as from the Earth</dd>
+      <dt>Sunshine</dt><dd>${(k * k).toFixed(1)} times as bright as on the Earth, above the clouds</dd>
+      <dt>A day here</dt><dd>${Math.round(VENUS_DAY_DAYS)} Earth days, sunrise to sunrise</dd>
+    </dl>
+    <p class="note">How a day works here: Venus turns very slowly, and backwards, once every ${Math.round(VENUS_SPIN_DAYS)} Earth days, longer than its year of ${Math.round(VENUS_YEAR_DAYS)}. Going round the Sun the other way brings the Sun round sooner, so from one sunrise to the next takes ${Math.round(VENUS_DAY_DAYS)} Earth days: about two months of daylight, then two months of night. And the Sun rises in the west, and sets in the east.</p>
+    <p class="note">Above the clouds, the sunshine is nearly twice as strong as at home. Down at the ground you’d never see the Sun: its light comes through the clouds as a dull orange glow, like a dark, overcast day at home, fading over several days of dusk. Day or night, the air there is ${VENUS_GROUND.celsius} °C: hot enough to melt lead.</p></div>`;
+    return html;
+  }
+
+  /** The Earth, from Mercury or Venus: one of the brightest lights in its sky, with the Moon beside it. */
   function earthFromPlanet(s, full) {
     const earth = s.sky.earth;
     let html = `<dl>${position(earth, null)}
       <dt>Phase</dt><dd>${(earth.phaseFraction * 100).toFixed(0)}% lit</dd>
       ${moonRows(s, "earth", towardsEarth, EARTH)}</dl>`;
     if (!full) return html;
+    html += behindClouds(s, "the Earth");
     const e = fromYou(s).earth;
     const km = e.dist * AU_KM;
     const lightMin = km / LIGHT_SPEED_KM_S / 60;
@@ -809,18 +845,19 @@ export function createInfo({
       <dt>The Moon</dt><dd>${moonAway.toFixed(1)}′ from it</dd>
       <dt>Home</dt><dd>${esc(s.loc.name)}</dd>
     </dl>
-    <p class="note">From Mercury, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining Venus as we see it from home. Beside it is the Moon, a fainter star never more than about a quarter of a degree away, going round it once a month.</p>
+    <p class="note">From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home. Beside it is the Moon, a fainter star never more than about ${s.standingOn === "venus" ? "half" : "a quarter"} of a degree away, going round it once a month.</p>
     <p class="note">Everything you see of home is ${lightMin.toFixed(0)} minutes old: that’s how long its light takes to get here.</p></div>`;
     return html;
   }
 
-  /** The Moon from Mercury: a faint star beside the Earth. */
+  /** The Moon from Mercury or Venus: a faint star beside the Earth. */
   function moonFromPlanet(s, full) {
     const moon = s.sky.moon;
     let html = `<dl>${position(moon, null)}
       <dt>Phase</dt><dd>${(moon.phaseFraction * 100).toFixed(0)}% lit</dd>
       ${moonRows(s, "moon", towardsOf(s, Body.Moon), MOON)}</dl>`;
     if (!full) return html;
+    html += behindClouds(s, "the Moon");
     const m = fromYou(s).moon;
     const km = m.dist * AU_KM;
     html += `<div class="section"><h4>Facts</h4><dl>
@@ -877,6 +914,56 @@ export function createInfo({
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       ${siteNote(s)}
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Mercury, or go back from the Earth’s card.</p>`,
+      foot: "",
+    };
+  }
+
+  /** Venus itself, while you're standing on it (or in or above its clouds). */
+  function venusUnderfoot(s) {
+    const { spot, sky, ms } = s;
+    const fromSun = cached(`venussun|${ms}`, () => A.HelioVector(Body.Venus, new Date(ms)).Length() * AU_KM);
+    return `<dl>
+        <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
+        <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"}</dd>
+        <dt>From the middle</dt><dd>${sig(distanceOn(VENUS_RADIUS_KM, spot, { lat: 0, lon: 0 }), 3)} km from 0° N 0° E</dd>
+      </dl>
+      ${siteNote(s)}
+      <div class="section"><h4>Facts</h4><dl>
+        <dt>Size</dt><dd>${sig(VENUS_RADIUS_KM * 2, 4)} km across, nearly as big as the Earth</dd>
+        <dt>Gravity</dt><dd>Nine tenths of the Earth’s</dd>
+        <dt>Air</dt><dd>Carbon dioxide, ${VENUS_GROUND.bar} times as thick as at home</dd>
+        <dt>At the ground</dt><dd>${VENUS_GROUND.celsius} °C, day and night</dd>
+        <dt>Clouds</dt><dd>48 to 70 km up, of sulphuric acid</dd>
+        <dt>From the Sun</dt><dd>${(fromSun / 1e6).toFixed(1)} million km now (107–109 over its year)</dd>
+        <dt>A year</dt><dd>${Math.round(VENUS_YEAR_DAYS)} Earth days round the Sun</dd>
+        <dt>Turns once in</dt><dd>${Math.round(VENUS_SPIN_DAYS)} Earth days, backwards</dd>
+        <dt>A day</dt><dd>${Math.round(VENUS_DAY_DAYS)} Earth days, sunrise to sunrise</dd>
+      </dl>
+      <p class="note">The planet nearest the Earth, and the most like it in size, but its thick air of carbon dioxide traps the Sun’s heat, so it’s the hottest planet of all, hotter even than Mercury. Standing on the ground here would feel like being 900 m under the sea.</p>
+      <p class="note">Its clouds race round it in four days, sixty times as fast as it turns, in winds of 100 m a second, while down at the ground the air barely moves.</p></div>`;
+  }
+
+  /** The overview, on Venus: what you could see, if it weren't for the clouds. */
+  function venusOverview(s) {
+    const { sky, spot } = s;
+    const visible = sky.planets
+      .filter((p) => p.alt > 0 && p.mag < 6)
+      .sort((a, b) => a.mag - b.mag)
+      .map(
+        (p) =>
+          `<dt><button class="jump" data-select="planet" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${compassPoint(p.az)}, ${p.alt.toFixed(0)}° up</dd>`
+      )
+      .join("");
+    const where = { above: "above the clouds", in: "in the clouds", below: "under the clouds" }[s.clouds] ?? "";
+    return {
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Venus · ${sunUp(sky) ? "day" : "night"}${where ? ` · ${where}` : ""}</p></div>`,
+      body: `${behindClouds(s, "the Sun, the stars or anything else in the sky")}
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}</div>
+      <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
+      <div class="section"><h4>${clouded(s) ? "Planets up now, behind the clouds" : "Planets up now"}</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
+      ${siteNote(s)}
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Venus, or go back from the Earth’s card.</p>`,
       foot: "",
     };
   }
@@ -975,7 +1062,7 @@ export function createInfo({
         <dt>Against the stars</dt><dd>${goingBackwards(p.id, ms, s.standingOn) ? "Going backwards (west)" : "Moving east, as usual"}</dd>
         ${onPlanet(s) ? "" : nextBestRow(p.id, s)}
       </dl>
-      ${elong < 15 ? `<p class="note">${esc(p.name)} is too close to the Sun to see right now.</p>` : ""}
+      ${clouded(s) ? behindClouds(s, esc(p.name)) : elong < 15 ? `<p class="note">${esc(p.name)} is too close to the Sun to see right now.</p>` : ""}
       ${planetNote(s, p)}</div>
       ${p.id in MOONS_OF ? moonsSection(s, p) : ""}`;
   }
@@ -1018,8 +1105,8 @@ export function createInfo({
   function planetNote(s, p) {
     const year = new Date(s.ms).getUTCFullYear();
     const note = (text) => `<p class="note">${text}</p>`;
-    // (From Mercury, what's said of Venus and Mars from the Earth isn't so.)
-    if (onPlanet(s) && p.id === "Venus") return venusFromMercury(s, p);
+    // (From Mercury or Venus, what's said of Venus and Mars from the Earth isn't so.)
+    if (s.standingOn === "mercury" && p.id === "Venus") return venusFromMercury(s, p);
     if (onPlanet(s) && p.id === "Mars") return "";
     switch (p.id) {
       case "Mercury":
@@ -1803,16 +1890,22 @@ export function createInfo({
       <div class="section"><h4>Facts</h4><dl>
         <dt>To the Sun</dt><dd>${km(e.sunKm)}</dd>
         ${
-          e.world === "mercury"
+          e.world === "venus"
             ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+        <dt>Size</dt><dd>${km(VENUS_RADIUS_KM * 2)} across</dd>
+        <dt>Clouds</dt><dd>${{ above: "You’re above them", in: "You’re in them", below: "You’re below them" }[e.clouds]}</dd>
+        <dt>Turns once in</dt><dd>${Math.round(VENUS_SPIN_DAYS)} days, backwards</dd>
+        <dt>A year</dt><dd>${Math.round(VENUS_YEAR_DAYS)} days round the Sun</dd>`
+            : e.world === "mercury"
+              ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(MERCURY_RADIUS_KM * 2)} across</dd>
         <dt>Turns once in</dt><dd>${MERCURY_SPIN_DAYS.toFixed(1)} days</dd>
         <dt>A year</dt><dd>${MERCURY_YEAR_DAYS.toFixed(0)} days round the Sun</dd>`
-            : e.world === "moon"
-              ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+              : e.world === "moon"
+                ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(3475)} across</dd>
         <dt>Turns once in</dt><dd>27.3 days</dd>`
-              : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
+                : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(12742)} across</dd>
         <dt>A day</dt><dd>23 h 56 min to turn once</dd>
         <dt>A year</dt><dd>365.26 days round the Sun</dd>`
@@ -1942,6 +2035,7 @@ export function createInfo({
 
   function overview(s) {
     if (onMoon(s)) return moonOverview(s);
+    if (s.standingOn === "venus") return venusOverview(s);
     if (onPlanet(s)) return mercuryOverview(s);
     const { sky, loc } = s;
     const visible = sky.planets
@@ -2042,7 +2136,7 @@ export function createInfo({
       // (The one you're on: under your feet, or below you up above it.)
       if (p.underfoot) {
         kind = s.below ? "Below you" : "Where you’re standing";
-        body = s.below ? earthDetails(s.below) : mercuryUnderfoot(s);
+        body = s.below ? earthDetails(s.below) : s.standingOn === "venus" ? venusUnderfoot(s) : mercuryUnderfoot(s);
       } else body = planetDetails(s, p);
     } else if (sel.type === "satellite") {
       kind = `Moon of <button class='jump' data-select='planet' data-id='${sel.parent}' title='Look at ${sel.parent}'>${sel.parent}</button>`;
