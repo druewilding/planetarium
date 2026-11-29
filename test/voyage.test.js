@@ -148,7 +148,7 @@ describe("glide between the planets", () => {
         expect(p.km).toBeCloseTo(km(p.pos, c) - WORLDS[p.world].radiusKm, 0);
       }
       expect(changed).toBeGreaterThan(0.55);
-      expect(km(glide(t, changed, BEYOND).pos, WORLDS[dest].centre(BEYOND))).toBeLessThan(100 * radius);
+      expect(km(glide(t, changed, BEYOND).pos, WORLDS[dest].centre(BEYOND))).toBeLessThan(20 * radius);
     }
   });
 

@@ -163,10 +163,20 @@ export function observer(loc) {
   return new A.Observer(loc.lat, loc.lon, 0);
 }
 
+// Further than this from the Earth (AU: about 300,000 km), bodies are worked out as
+// seen from where you are, not from the Earth's centre (see bodyState).
+const OUT_AU = 0.002;
+
 function bodyState(body, time, obs, toWorld, above, seen = null) {
   let vec;
   if (seen) vec = seen;
-  else if (above) {
+  else if (above && body !== Body.Moon && Math.hypot(above.posAU.x, above.posAU.y, above.posAU.z) > OUT_AU) {
+    // Far out (on the way to another planet), as its light reaches you there: the light
+    // reaching the Earth left minutes before or after, and a planet you're nearing has
+    // moved thousands of kilometres in between.
+    const e = A.HelioVector(Body.Earth, time);
+    vec = seenFrom(body, time, { x: e.x + above.posAU.x, y: e.y + above.posAU.y, z: e.z + above.posAU.z });
+  } else if (above) {
     // Seen from a point above the Earth: from its centre, less where you are.
     const g = A.GeoVector(body, time, true);
     vec = { x: g.x - above.posAU.x, y: g.y - above.posAU.y, z: g.z - above.posAU.z };

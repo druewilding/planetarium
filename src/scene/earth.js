@@ -586,5 +586,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     return (0.4 * mean + 0.6 * Math.max(...near)) * scale;
   }
 
-  return { mesh, load, setMap, update, albedoInView };
+  /** Whether its map's in (until then it's plain, or for an airless world, black). */
+  const ready = () => uniforms.uReady.value > 0;
+
+  return { mesh, load, setMap, update, albedoInView, ready };
 }

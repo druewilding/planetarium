@@ -76,8 +76,8 @@ const smooth = (x) => x * x * (3 - 2 * x);
 // as where you leave or land, taking at least this share of that half of the way.
 const TURN_WITHIN = 3;
 const TURN_SHARE = 0.4;
-// A world's globe shows (about a degree across) within this many times its radius.
-export const GLOBE_WITHIN = 100;
+// A world's globe is big in the view (about 6° across) within this many times its radius.
+export const GLOBE_WITHIN = 20;
 
 /**
  * Half the way: `u` (0…1) out from `near` (high over a world, centre `c`) to
@@ -127,9 +127,11 @@ function at({ from, to, km, toKm }, s, ms) {
   const { dir, r } = out ? leg(ca, a, mid, s * 2) : leg(cb, b, mid, 2 - s * 2);
   const pos = { x: c.x + dir.x * r, y: c.y + dir.y * r, z: c.z + dir.z * r };
   // You change over to the world you're going to halfway, or (between the planets)
-  // later, once it's near enough for its globe to show: till then it's a light in
-  // the sky, like any planet.
-  const there = !out && r * AU_KM < WORLDS[to.world].radiusKm * GLOBE_WITHIN;
+  // later, once it's near enough for its globe to be big in the view: till then
+  // it's a light in the sky, like any planet, growing into its globe (see arriving
+  // in main.js).
+  const planets = WORLDS[from.world].planet || WORLDS[to.world].planet;
+  const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * GLOBE_WITHIN);
   const world = there ? to.world : from.world;
   const off = sub(pos, there ? cb : ca);
   return { world, dir: unit(off), km: len(off) * AU_KM - WORLDS[world].radiusKm, pos };
