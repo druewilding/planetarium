@@ -3187,10 +3187,13 @@ async function main() {
     let adapt = adaptTo(average, peak);
     // With no atmosphere the sky is black, so the eye adapts to the sunlit ground
     // instead, which would otherwise glare white. It shows a mid grey, as on the Moon.
-    // (Only standing on it, or nearly: from high up it's the Earth in view that sets the eye, below.)
-    if ((!layers.atmosphere || offEarth()) && layers.ground && km < 15) {
-      const groundL = (GROUND_ALBEDO * groundE) / Math.PI;
-      adapt = Math.max(adapt, 3 * groundL);
+    // (Only standing on it, or nearly: from high up it's the world in view that sets the eye,
+    // below. It lets go gradually as you rise, so the sky doesn't flash white when it does:
+    // see the end.)
+    let groundAdapt = 0;
+    const groundHold = 1 - smooth(2, 40, km);
+    if ((!layers.atmosphere || offEarth()) && layers.ground && groundHold > 0) {
+      groundAdapt = 3 * ((GROUND_ALBEDO * groundE) / Math.PI);
     }
     // Up high, the eye adapts to the sunlit Earth as much of it as fills the view
     // (look away from it into the black, and the stars come out).
@@ -3226,8 +3229,10 @@ async function main() {
       const albedo = offEarth() ? 0.12 : near + (0.25 - near) * smooth(2000, 20000, km);
       earthLight = smooth(1, 40, km) * ((albedo * sunE) / Math.PI) * inView(aloft.belowRadius, aloft.belowDir);
       // On the way to another world, before you change over to it, the one ahead too,
-      // just as it will once you have (so the eye doesn't jump when you do).
-      const ahead = aloft.voyage?.stage === "glide" && aloft.voyage.to !== world ? aloft.voyage.to : null;
+      // just as it will once you have (so the eye doesn't jump when you do), and from
+      // the moment you set off (so it doesn't jump as the climb turns into the glide).
+      const v = aloft.voyage;
+      const ahead = v && v.stage !== "land" && v.to !== world ? v.to : null;
       if (ahead) {
         const c = WORLDS[ahead].centre(clock.ms);
         const you = youFromEarth();
@@ -3237,6 +3242,8 @@ async function main() {
       }
       adapt += earthLight;
     }
+    // (Letting go of the ground evenly in brightness, a ratio at a time, as the eye does.)
+    if (groundAdapt > adapt) adapt = (groundAdapt + 0.5) ** groundHold * (adapt + 0.5) ** (1 - groundHold) - 0.5;
     // The constant stops the eye "turning up the gain" too far on dark nights; without
     // it, faint moonlight scattered near the horizon shows as a grey glowing band.
     exposure = 0.7 / (adapt + 0.5);
