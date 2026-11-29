@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/druewilding/planetarium/compare/v2.2.0...v2.3.0) (2026-11-29)
+
+
+### Features
+
+* Load the spacecraft's orbits from planetarium-orbits, with CelesTrak as a fallback ([#95](https://github.com/druewilding/planetarium/issues/95)) ([238b8a7](https://github.com/druewilding/planetarium/commit/238b8a7aa36e2487e72d3b4aff6f0afa428a586a))
+
 ## [2.2.0](https://github.com/druewilding/planetarium/compare/v2.1.0...v2.2.0) (2026-11-29)
 
 
