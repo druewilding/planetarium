@@ -34,6 +34,9 @@ const KINDS = {
   volcano: "Volcano",
   highland: "Highland",
   channel: "Channel",
+  chasma: "Rift valley",
+  corona: "Corona",
+  patera: "Caldera",
   point: "",
 };
 

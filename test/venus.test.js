@@ -18,6 +18,20 @@ describe("places on Venus", () => {
     expect(venusSiteAt(89.99, 0).site.id).toBe("north");
   });
 
+  it("names its volcanoes, calderas, coronae and rift valleys", () => {
+    expect(venusPlaceName(22.7, -79)).toBe("Theia Mons"); // (not Beta Regio, round it)
+    expect(venusPlaceName(22, -7.6)).toBe("Sif Mons");
+    expect(venusPlaceName(64.3, -24.6)).toBe("Sacajawea Patera"); // (not Lakshmi Planum, round it)
+    expect(venusPlaceName(-35, 135)).toBe("Artemis Corona");
+    expect(venusPlaceName(-15.4, 156)).toBe("Near Diana Chasma");
+    expect(venusPlaceName(74.6, 177.3)).toBe("Dickinson");
+    expect(PLACES.venus.describe(VENUS_SITES.find((x) => x.id === "sacajawea"))).toBe("Caldera");
+  });
+
+  it("names the crater on Maxwell Montes, not the mountains round it", () => {
+    expect(venusPlaceName(65.8, 7.1)).toBe("Cleopatra");
+  });
+
   it("puts Ariadne at 0° longitude, which it sets", () => {
     expect(VENUS_SITES.find((s) => s.id === "ariadne").lon).toBe(0);
   });

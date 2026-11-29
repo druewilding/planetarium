@@ -1832,6 +1832,8 @@ async function main() {
       world,
       km: aloft.km,
       below: belowName.name,
+      lat,
+      lon,
       // (No air on the Moon or Mercury, so no twilight: day or night.)
       daylight: sunUp > 0 ? "day" : sunUp > -6 && !airless() ? "twilight" : "night",
       clouds: clouds() ? inClouds(aloft.km) : null, // (over Venus)

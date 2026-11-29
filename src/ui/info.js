@@ -1884,7 +1884,7 @@ export function createInfo({
     return `<dl>${position(f, null)}${rows}</dl><p class="note">From OpenStreetMap.</p>`;
   }
 
-  /** The world below you (the Earth, the Moon or Mercury), seen from up above it. */
+  /** The world below you (the Earth, the Moon, Mercury or Venus), seen from up above it, with the story of the place right under you. */
   function earthDetails(e) {
     if (!e) return "";
     const km = (v) => (v < 1e6 ? `${Math.round(v).toLocaleString()} km` : `${(v / 1e6).toFixed(1)} million km`);
@@ -1894,6 +1894,7 @@ export function createInfo({
         <dt>Across the sky</dt><dd>${e.across.toFixed(e.across < 10 ? 1 : 0)}°</dd>
         <dt>Lit</dt><dd>${(e.lit * 100).toFixed(0)}% of the side facing you</dd>
       </dl>
+      ${e.world !== "earth" && e.lat != null ? siteNote({ standingOn: e.world }, { lat: e.lat, lon: e.lon, name: e.below }) : ""}
       <div class="section"><h4>Facts</h4><dl>
         <dt>To the Sun</dt><dd>${km(e.sunKm)}</dd>
         ${

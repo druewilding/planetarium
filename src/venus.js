@@ -18,8 +18,10 @@ export { VENUS_DAY_DAYS } from "./constants.js";
 export const VENUS_GROUND = { bar: 92, celsius: 465 };
 
 /**
- * `kind`: landing (where a spacecraft came down), mountain, volcano, highland (a
- * continent of high ground), plain, crater, channel or point. Almost every place on
+ * `kind`: landing (where a spacecraft came down), mountain, volcano, patera (a
+ * volcano's collapsed crater), highland (a continent of high ground), corona (a great
+ * ring, where hot rock welled up and sank back), chasma (a rift valley), plain,
+ * crater, channel or point. Almost every place on
  * Venus is named after a woman, real or from myth: only Maxwell Montes and the two
  * regions first seen by radar, Alpha and Beta Regio, are not.
  */
@@ -142,6 +144,15 @@ export const VENUS_SITES = [
     note: "A deep crater high on the slopes of Maxwell Montes, its floor 2.5 km below its rim, with a channel where lava once spilt out through a gap in its side.",
   },
   {
+    id: "sacajawea",
+    name: "Sacajawea Patera",
+    kind: "patera",
+    lat: 64.3,
+    lon: -24.6,
+    km: 233,
+    note: "A great oval hollow in the high plain of Lakshmi Planum, 215 km long and up to 2 km deep, where the ground fell in as the magma below drained away. Named after Sacagawea, the Shoshone woman who guided Lewis and Clark across North America.",
+  },
+  {
     id: "lakshmi",
     name: "Lakshmi Planum",
     kind: "plain",
@@ -196,6 +207,15 @@ export const VENUS_SITES = [
     note: "A volcano 3 km high, its lava flows reaching hundreds of kilometres across the plains, with its twin, Sif Mons, about 650 km to the west.",
   },
   {
+    id: "sif",
+    name: "Sif Mons",
+    kind: "volcano",
+    lat: 22,
+    lon: -7.6,
+    km: 300,
+    note: "A broad volcano 2 km high, named after Sif, the Norse goddess with hair of gold. In 2024, scientists comparing Magellan’s radar pictures, taken months apart in the early 1990s, found new lava flows on its western side: Venus’s second caught erupting, after Maat Mons.",
+  },
+  {
     id: "beta",
     name: "Beta Regio",
     kind: "highland",
@@ -203,6 +223,15 @@ export const VENUS_SITES = [
     lon: -77.2,
     km: 2000,
     note: "A great dome of high ground split down the middle by a rift valley, with a volcano, Theia Mons, on it: probably pushed up by hot rock rising from deep below. It was one of the first places on Venus found by radar from the Earth, and named before the rule that its places be named after women.",
+  },
+  {
+    id: "theia",
+    name: "Theia Mons",
+    kind: "volcano",
+    lat: 22.7,
+    lon: -79,
+    km: 226,
+    note: "A huge volcano at the heart of Beta Regio, where three great rift valleys meet, splitting the ground apart round it. Named after Theia, the Titan who in Greek myth was mother of the Sun, the Moon and the Dawn.",
   },
   {
     id: "alpha",
@@ -214,6 +243,24 @@ export const VENUS_SITES = [
     note: "The first place on Venus picked out by radar from the Earth, in 1964: a plateau of crumpled, criss-crossed ground called tessera, some of the oldest on the planet.",
   },
   {
+    id: "artemis",
+    name: "Artemis Corona",
+    kind: "corona",
+    lat: -35,
+    lon: 135,
+    km: 2600,
+    note: "The biggest corona on Venus, 2,600 km across: a vast ring of ridges and trenches, where hot rock welled up from below and the crust round it sank back. Some think its rim is where the crust is being pulled down into the planet, as at the edges of the Earth’s plates. Diana Chasma, named after Artemis’s Roman twin, is to the north.",
+  },
+  {
+    id: "diana",
+    name: "Diana Chasma",
+    kind: "chasma",
+    lat: -15.4,
+    lon: 154.4,
+    km: 900,
+    note: "A rift valley about 900 km long, cut deep into the southern edge of Aphrodite Terra, with some of the deepest places on Venus, about 3 km below the average ground. Named after the Roman goddess of the hunt.",
+  },
+  {
     id: "mead",
     name: "Mead",
     kind: "crater",
@@ -221,6 +268,15 @@ export const VENUS_SITES = [
     lon: 57.2,
     km: 270,
     note: "The biggest crater on Venus, 270 km across, with two rings, named after Margaret Mead. Venus has only about a thousand craters, and none smaller than a few kilometres: small meteors break up in its thick air before they hit. Lava seems to have covered the whole planet about half a billion years ago, wiping out the older ones.",
+  },
+  {
+    id: "dickinson",
+    name: "Dickinson",
+    kind: "crater",
+    lat: 74.6,
+    lon: 177.3,
+    km: 69,
+    note: "A crater 69 km across with a broken ring of hills on its floor, named after the poet Emily Dickinson. What its impact threw out lies all round it except to the west, so whatever hit it probably came in low, from the west.",
   },
   {
     id: "baltis",

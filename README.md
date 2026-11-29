@@ -205,8 +205,9 @@ sky with no connection (the hills and place names need one the first time you vi
   they weren't there. From above on the night side, the clouds' top is a dim grey floor, lit by starlight. A day lasts 117 Earth days, and the Sun rises in the west: Venus turns backwards, more slowly
   than it goes round the Sun. The location button opens Magellan's radar map, which sees through the clouds,
   with its places: where every lander came down (the Veneras, the Vegas, and the one Pioneer Venus probe that
-  survived hitting the ground), Maxwell Montes, Maat Mons and other volcanoes, the highland continents of Ishtar
-  and Aphrodite, the crater Mead, Baltis Vallis and the poles. The info panel has its own overview and Venus's
+  survived hitting the ground), Maxwell Montes, Maat Mons, Sif Mons and other volcanoes, the highland continents of
+  Ishtar and Aphrodite, Artemis Corona, Diana Chasma, the craters Mead and Dickinson, Baltis Vallis and the poles,
+  each with its story (on the card for where you're standing, and on the world below you, from up above it). The info panel has its own overview and Venus's
   facts. (It's a simple model of the clouds, in `clouds.js`, not the light worked out ray by ray through them.)
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury and Venus, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
