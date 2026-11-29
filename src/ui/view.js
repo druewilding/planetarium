@@ -29,6 +29,16 @@ export function overviewZoom(fov, aloft) {
 }
 
 /**
+ * Where the view goes when what the motor drive's following goes out of sight (sets,
+ * say), so you're not left zoomed right in on nothing: on the ground, back out to the
+ * usual view, the horizon near the bottom (`horizonAlt`), still facing `az`, the way
+ * it went; up above, out as far as Reset zoom goes there, still looking the same way.
+ */
+export function outOfSightView({ az, aloft, fov, horizonAlt }) {
+  return aloft ? { fov: orbitFov(fov) } : { az, alt: horizonAlt, fov: DEFAULT_FOV };
+}
+
+/**
  * The motor drive's turn on the ground (see carry): how far something's moved in
  * height and bearing (degrees), from world direction `from` to `to`.
  */

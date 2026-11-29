@@ -88,7 +88,16 @@ import { createLocation } from "./ui/location.js";
 import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
-import { createView, DEFAULT_FOV, driveGoesOn, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
+import {
+  createView,
+  DEFAULT_FOV,
+  driveGoesOn,
+  MAX_FOV,
+  MIN_FOV,
+  orbitFov,
+  outOfSightView,
+  overviewZoom,
+} from "./ui/view.js";
 import { heightNote } from "./venus.js";
 import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
 import {
@@ -2395,7 +2404,18 @@ async function main() {
       hidden: !!d && !!(behindLand(d, 0) || hiddenBy()),
     });
     if (!goesOn) {
+      // (Gone out of sight, and not turned away from: zoom back out, facing where it went.)
+      const lost = same && d && view.turnedAt() <= drive.since && (behindLand(d, 0) || hiddenBy());
       stopDrive();
+      if (lost && !sensor.active)
+        view.lookTo(
+          outOfSightView({
+            az: altAz(d).az,
+            aloft: isAloft(),
+            fov: view.state.fov,
+            horizonAlt: horizonAltitude(DEFAULT_FOV),
+          })
+        );
       return;
     }
     // (With the eclipse glasses on, the view's already following the Sun: see followSun.)

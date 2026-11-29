@@ -1,7 +1,16 @@
 import { Quaternion, Vector3 } from "three";
 import { describe, expect, test } from "vitest";
 
-import { DEFAULT_FOV, driveGoesOn, freeCarry, MIN_FOV, orbitFov, overviewZoom, uprightCarry } from "../src/ui/view.js";
+import {
+  DEFAULT_FOV,
+  driveGoesOn,
+  freeCarry,
+  MIN_FOV,
+  orbitFov,
+  outOfSightView,
+  overviewZoom,
+  uprightCarry,
+} from "../src/ui/view.js";
 
 describe("zooming back out at the overview", () => {
   test("on the ground: back out to the usual 80°, from a planet, a star or a galaxy", () => {
@@ -72,5 +81,20 @@ describe("the motor drive", () => {
 
   test("stops when something else is moving the view or you (the sensor, a flight)", () => {
     expect(driveGoesOn({ ...going, busy: true })).toBe(false);
+  });
+});
+
+describe("when what the motor drive's following goes out of sight", () => {
+  test("on the ground, zooms back out to the usual view, facing where it set", () => {
+    expect(outOfSightView({ az: 243, aloft: false, fov: 0.1, horizonAlt: 22 })).toEqual({
+      az: 243,
+      alt: 22,
+      fov: DEFAULT_FOV,
+    });
+  });
+
+  test("up above, zooms out as Reset zoom does, still looking the same way", () => {
+    expect(outOfSightView({ az: 243, aloft: true, fov: 0.1, horizonAlt: 22 })).toEqual({ fov: 50 });
+    expect(outOfSightView({ az: 243, aloft: true, fov: 70, horizonAlt: 22 })).toEqual({ fov: 70 });
   });
 });
