@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.2.0](https://github.com/druewilding/planetarium/compare/v2.1.0...v2.2.0) (2026-11-29)
+
+
+### Features
+
+* Add a close button to messages, to dismiss them early ([#86](https://github.com/druewilding/planetarium/issues/86)) ([8436839](https://github.com/druewilding/planetarium/commit/8436839838e53744469f60a69459b7a01850d02a))
+* Fly to Mercury and stand on it ([#81](https://github.com/druewilding/planetarium/issues/81)) ([3cfe7d1](https://github.com/druewilding/planetarium/commit/3cfe7d1bdd11348f6d6b4493d2523dda10ccf892))
+* Go to Venus, down through its clouds, and follow what you look at with a motor drive ([#91](https://github.com/druewilding/planetarium/issues/91)) ([a6468bf](https://github.com/druewilding/planetarium/commit/a6468bf8165d38dd0a85aa5cdeff453780d13eff))
+* Turn to what you choose without zooming in, leaving the zoom to Look at it ([#87](https://github.com/druewilding/planetarium/issues/87)) ([46542c1](https://github.com/druewilding/planetarium/commit/46542c17996b8be1918054529f059bc499773299))
+
+
+### Bug Fixes
+
+* Adapt the eye smoothly while rising off the Moon, without flashing white ([#83](https://github.com/druewilding/planetarium/issues/83)) ([a61f26c](https://github.com/druewilding/planetarium/commit/a61f26c679f9811824a95313537708e8322c7c0a))
+* Fix the code review's findings, and keep the height and zoom controls in place ([#85](https://github.com/druewilding/planetarium/issues/85)) ([463becc](https://github.com/druewilding/planetarium/commit/463becc26a8d1e4232109cf126d0027c2f68b85a))
+* Leave the glow round the Moon behind with the air, so it doesn't come and go on the way there ([#84](https://github.com/druewilding/planetarium/issues/84)) ([e190c29](https://github.com/druewilding/planetarium/commit/e190c2995748e5cc2a0bdfbeb95311b59145cb07))
+* Let the eye adapt to a planet zoomed in from the Moon or Mercury by day, not the ground out of view ([#88](https://github.com/druewilding/planetarium/issues/88)) ([80b8744](https://github.com/druewilding/planetarium/commit/80b87448e18cef3d68acd5e72a22bbafbfa62e6b))
+* Make flights between worlds smooth, from setting off to coming in ([#82](https://github.com/druewilding/planetarium/issues/82)) ([fff6f29](https://github.com/druewilding/planetarium/commit/fff6f29590999bb66d8b428165f56d477982b475))
+
+
+### Documentation
+
+* Add a plan for faster time and going to the Sun ([#93](https://github.com/druewilding/planetarium/issues/93)) ([10618fd](https://github.com/druewilding/planetarium/commit/10618fd8403525f7cdb94f5af11cd005a6fdd1af))
+
+
+### Chores
+
+* Update eslint-config-plus-prettier to 6.0.0, which reports undefined names ([#90](https://github.com/druewilding/planetarium/issues/90)) ([2b14234](https://github.com/druewilding/planetarium/commit/2b14234e3d3cb261c12880cead18cab17ae95ff4))
+
 ## [2.1.0](https://github.com/druewilding/planetarium/compare/v2.0.1...v2.1.0) (2026-11-28)
 
 
