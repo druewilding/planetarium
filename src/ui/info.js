@@ -2,7 +2,7 @@
 // whatever is selected. Expensive searches are cached per local day.
 
 import { A, AU_KM, Body, compassPoint, MOON_RADIUS_KM, planetPole, PLANETS, R2D, SUN_RADIUS_KM } from "../astro.js";
-import { MERCURY_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, MERCURY_RADIUS_KM } from "../constants.js";
 import {
   constellationFacts,
   fromLatitude,
@@ -344,6 +344,7 @@ export function createInfo({
   // How far ahead to look for rises and sets, and how often: a month on the Moon,
   // half a year on Mercury (where the Sun takes 176 days to go round).
   const SEARCH = { moon: { days: 30, stepHours: 3 }, mercury: { days: 180, stepHours: 12 } };
+  const RADIUS_KM = { sun: SUN_RADIUS_KM, earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM };
 
   /**
    * Rises, highest and sets, seen from your place on the world you're on. `key` names
@@ -357,7 +358,9 @@ export function createInfo({
     const id = `${s.standingOn}|${key}|${spot.lat.toFixed(2)}|${spot.lon.toFixed(2)}`;
     let kept = moonTimes.get(id);
     if (!kept || ms < kept.from || ms >= kept.until) {
-      const found = riseSetOn(s.standingOn, spot, towards, ms, SEARCH[s.standingOn]);
+      // (Up when its top edge is: the Sun, the Earth and the Moon are discs.)
+      const radiusKm = RADIUS_KM[key] ?? 0;
+      const found = riseSetOn(s.standingOn, spot, towards, ms, { ...SEARCH[s.standingOn], radiusKm });
       const until = Math.min(ms + DAY, ...[found.rise, found.set, found.highest.ms].filter((v) => v != null && v > ms));
       if (moonTimes.size > 64) moonTimes.clear();
       kept = { from: ms, until, rs: found };
@@ -472,7 +475,7 @@ export function createInfo({
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatMoonLatLon(spot.lat, spot.lon)}</dd>
-        <dt>Here it’s</dt><dd>${sky.sun.alt > 0 ? "Day" : "Night"} · ${side}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"} · ${side}</dd>
         <dt>From the middle</dt><dd>${sig(fromMiddle, 3)} km from 0° N 0° E</dd>
       </dl>
       ${siteNote(s)}
@@ -497,7 +500,7 @@ export function createInfo({
       )
       .join("");
     return {
-      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sky.sun.alt > 0 ? "day" : "night"}</p></div>`,
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sunUp(sky) ? "day" : "night"}</p></div>`,
       body: `<div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthOnMoon(s, false)}</div>
       <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMoon(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
@@ -534,8 +537,13 @@ export function createInfo({
     };
   }
 
+  /** Is any of the Sun up (its top edge, as sunrise and sunset go)? */
+  const sunUp = (sky) => partlyUp(sky.sun);
+  const partlyUp = (obj) => obj.alt + (obj.angularRadius ?? 0) * R2D > 0;
+
   function position(obj, skyline) {
-    let where = obj.alt >= 0 ? "up" : "below horizon";
+    // (A disc with its middle below the horizon and its top above it: rising or setting.)
+    let where = obj.alt >= 0 ? "up" : partlyUp(obj) ? "partly up" : "below horizon";
     if (obj.alt >= 0 && skyline && obj.alt < skylineAt(skyline, obj.az)) where = "up, behind the mountains";
     return `<dt>Now</dt><dd>${obj.alt.toFixed(1)}° ${where}, ${compassPoint(obj.az)} (${obj.az.toFixed(0)}°)</dd>`;
   }
@@ -822,7 +830,7 @@ export function createInfo({
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
-        <dt>Here it’s</dt><dd>${sky.sun.alt > 0 ? "Day" : "Night"}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"}</dd>
         <dt>From the middle</dt><dd>${sig(distanceOn(MERCURY_RADIUS_KM, spot, { lat: 0, lon: 0 }), 3)} km from 0° N 0° E</dd>
       </dl>
       ${siteNote(s)}
@@ -851,7 +859,7 @@ export function createInfo({
       )
       .join("");
     return {
-      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Mercury · ${sky.sun.alt > 0 ? "day" : "night"}</p></div>`,
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Mercury · ${sunUp(sky) ? "day" : "night"}</p></div>`,
       body: `<div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}
         <p class="note">${sunCloser(s).toFixed(1)} times as wide as it looks from the Earth right now, and ${(sunCloser(s) ** 2).toFixed(1)} times as bright.</p>${sunStill(s)}</div>
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>

@@ -2,7 +2,7 @@
 // are after the landing site, crater or plain you're at, near or in, and when
 // things rise and set there, where a day lasts a month or more.
 
-import { A, D2R, seenFrom } from "./astro.js";
+import { A, AU_KM, D2R, seenFrom } from "./astro.js";
 import { positionOn, surfaceDirection, WORLDS } from "./worlds.js";
 
 /** Great-circle distance between two places on a world `radiusKm` in size, in km. */
@@ -117,10 +117,24 @@ function altitudeOf(world, dir, lat, lon, ms) {
  * when it leaves it, with `ms` in the middle, and where that is. Where the loop
  * comes at noon (near 0° and 180° longitude), it crosses the meridian three times,
  * and `highest` is the middle of them.
+ *
+ * With `radiusKm` (the Sun, the Earth, the Moon), it rises when its top edge
+ * appears and sets when its top edge goes, as sunrise and sunset do on the
+ * Earth: from Mercury the Sun is well over a degree and a half across, and can
+ * take days to come up. (`towards` must then give the real distance, in AU.)
+ * `highest` is still its middle.
  */
-export function riseSetOn(world, place, towards, start, { days = 30, stepHours = 3 } = {}) {
+export function riseSetOn(world, place, towards, start, { days = 30, stepHours = 3, radiusKm = 0 } = {}) {
   const { lat, lon } = place;
-  const altAt = (ms) => altitudeOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
+  const centreAt = (ms) => altitudeOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
+  /** How high its top edge is (its middle, for a point). */
+  const altAt = !radiusKm
+    ? centreAt
+    : (ms) => {
+        const v = towards(ms, positionOn(world, lat, lon, ms));
+        const r = Math.asin(Math.min(1, radiusKm / (Math.hypot(v.x, v.y, v.z) * AU_KM))) / D2R;
+        return altitudeOf(world, v, lat, lon, ms) + r;
+      };
   const step = stepHours * 3600000;
   const end = start + days * 86400000;
   let rise = null;
@@ -169,7 +183,7 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
       else b = m2;
     }
     const ms = (a + b) / 2;
-    return { ms, alt: altAt(ms) };
+    return { ms, alt: centreAt(ms) };
   };
 
   // The first peak above the horizon (only one above it: on Mercury, the Sun loops

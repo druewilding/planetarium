@@ -178,8 +178,8 @@ sky with no connection (the hills and place names need one the first time you vi
   both drawn as the planets are (points, and discs with phases zoomed right in); its card zooms in on the pair.
   Venus, nearly full when it's opposite the Sun, gets brighter than magnitude −7. A day lasts 176 Earth days, two
   of Mercury's years, so every rise and set is weeks apart; and as Mercury swings in close to the Sun, the Sun
-  stops in the sky and goes backwards for about a week (at the warm poles, 90° from the hot ones, it rises, sets
-  and rises again). There's no air, so no twilight. The location button opens a map of Mercury from MESSENGER's
+  stops in the sky and goes backwards for about a week (by the warm poles, 90° from the hot ones, it rises, sets
+  and rises again). Sunrise and sunset are when its top edge comes and goes, as on the Earth. There's no air, so no twilight. The location button opens a map of Mercury from MESSENGER's
   mosaic, with day and night, where the Sun and the Earth are overhead, and its places: the Caloris Basin and
   other big craters, Kuiper and Hokusai with their rays, Discovery Rupes, the icy craters by the poles, the hot
   and warm poles, Hun Kal (which sets 0° longitude) and where MESSENGER crashed. **Lift off** rises over it (to

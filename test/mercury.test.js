@@ -103,7 +103,7 @@ describe("Mercury's days", () => {
     expect(Math.abs(Math.abs(next.lon) - 180)).toBeLessThan(1);
   });
 
-  it("stops the Sun and sends it back for a while at perihelion: it sets, rises and sets again at 90° E", () => {
+  it("stops the Sun and sends it back for a while at perihelion: its middle sets, rises and sets again at 90° E", () => {
     const events = [];
     let prev = null;
     for (let h = -20 * 24; h <= 20 * 24; h += 2) {
@@ -193,5 +193,49 @@ describe("the Sun standing still", () => {
 
   it("doesn't count a stop that's partly below the horizon (the warm poles: it rises or sets again instead)", () => {
     for (const lon of [90, -90]) expect(at(0, lon).still, `${lon}`).toBeNull();
+  });
+});
+
+describe("sunrise and sunset by the Sun's top edge", () => {
+  const sun = towardsFrom(A.Body.Sun);
+  const SUN_KM = 695700;
+  const start = Date.parse("2027-01-20T00:00:00Z");
+  /** Every rise and set at a place in the 30 days from `start`. */
+  const events = (lon, radiusKm) => {
+    const out = [];
+    let t = start;
+    const end = start + 30 * 86400000;
+    for (;;) {
+      const r = riseSetOn("mercury", { lat: 0, lon }, sun, t, { days: 30, stepHours: 2, radiusKm });
+      const next = [
+        ["rise", r.rise],
+        ["set", r.set],
+      ]
+        .filter(([, v]) => v != null && v < end)
+        .sort((a, b) => a[1] - b[1])[0];
+      if (!next) return out;
+      out.push(next);
+      t = next[1] + 3600000;
+    }
+  };
+
+  it("rises at the warm pole days before its middle does, and never quite sets again", () => {
+    const edge = events(-90, SUN_KM);
+    const middle = events(-90, 0);
+    expect(edge.map(([e]) => e)).toEqual(["rise"]);
+    expect(middle.map(([e]) => e)).toEqual(["rise", "set", "rise"]);
+    expect((middle[0][1] - edge[0][1]) / 86400000).toBeGreaterThan(1);
+    expect(edge[0][1]).toBeGreaterThan(Date.parse("2027-01-28T12:00:00Z"));
+    expect(edge[0][1]).toBeLessThan(Date.parse("2027-01-29T00:00:00Z"));
+  });
+
+  it("rises, sets and rises again a degree away", () => {
+    expect(events(-91, SUN_KM).map(([e]) => e)).toEqual(["rise", "set", "rise"]);
+  });
+
+  it("gives the highest as the Sun's middle", () => {
+    const at = (radiusKm) => riseSetOn("mercury", { lat: 0, lon: 45 }, sun, MS, { days: 180, stepHours: 12, radiusKm });
+    expect(at(SUN_KM).highest.alt).toBeCloseTo(at(0).highest.alt, 1);
+    expect(at(SUN_KM).rise).toBeLessThan(at(0).rise);
   });
 });

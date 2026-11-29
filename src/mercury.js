@@ -178,7 +178,7 @@ export const MERCURY_SITES = [
     kind: "point",
     lat: 0,
     lon: 90,
-    note: "When Mercury’s nearest the Sun, the Sun is on the horizon here, and as it stops and goes back for a while, it sets, rises again a week later, and a week after that sets once more. The next time Mercury’s nearest the Sun, it’s the other way round: it rises, sets, and rises again.",
+    note: "When Mercury’s nearest the Sun, the Sun is on the horizon here, and as it stops and goes back for a while, it sinks until only a sliver’s left, and climbs back up for a week before it sets. A degree or so either side it really does set, rise again a week later, and set once more. The next time Mercury’s nearest the Sun, it’s the other way round, at sunrise.",
   },
   {
     id: "warm270",
@@ -186,7 +186,7 @@ export const MERCURY_SITES = [
     kind: "point",
     lat: 0,
     lon: -90,
-    note: "When Mercury’s nearest the Sun, the Sun is on the horizon here, and as it stops and goes back for a while, it rises, sets again a week later, and a week after that rises once more. The next time Mercury’s nearest the Sun, it’s the other way round: it sets, rises, and sets again.",
+    note: "When Mercury’s nearest the Sun, the Sun is on the horizon here, and as it stops and goes back for a while, it rises, sinks back until only a sliver’s left, and then climbs on. A degree or so either side it really does rise, set again a week later, and rise once more. The next time Mercury’s nearest the Sun, it’s the other way round, at sunset.",
   },
   {
     id: "north",
