@@ -163,9 +163,11 @@ export function observer(loc) {
   return new A.Observer(loc.lat, loc.lon, 0);
 }
 
-// Further than this from the Earth (AU: about 300,000 km), bodies are worked out as
-// seen from where you are, not from the Earth's centre (see bodyState).
-const OUT_AU = 0.002;
+// Further than this from the Earth (AU: 1.5 million km), bodies are worked out as
+// seen from where you are, not from the Earth's centre (see bodyState). (Well beyond
+// the Moon, and anywhere up over it: from there, the Earth's light is near enough, and
+// keeps the Sun's aberration, which seenFrom leaves out.)
+export const OUT_AU = 0.01;
 
 function bodyState(body, time, obs, toWorld, above, seen = null) {
   let vec;

@@ -1581,7 +1581,9 @@ async function main() {
     const c = WORLDS[v.to].centre(clock.ms);
     const you = youFromEarth();
     const radii = (Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM) / WORLDS[v.to].radiusKm;
-    const { start, end, change } = v.arrive;
+    const { end, change } = v.arrive;
+    // (Setting off nearer it than where you change over, there's no way to fade over: a little, then.)
+    const start = Math.max(v.arrive.start, 1.01 * change);
     const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, bodyScale(), end, start));
     const { smoothstep } = THREE.MathUtils;
     return {
