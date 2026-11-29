@@ -304,7 +304,7 @@ export function glowTable(sources) {
 /** glowTable, pausing as it goes so the page keeps drawing. */
 export async function glowTableSoon(sources) {
   const raw = new Float32Array(GLOW_ROWS * GLOW_AZ * 2);
-  for (const _ of glowSteps(sources, raw)) await pause(); // eslint-disable-line no-unused-vars
+  for (const _ of glowSteps(sources, raw)) await pause();
   return tableFrom(raw);
 }
 
