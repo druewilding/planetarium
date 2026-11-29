@@ -296,6 +296,13 @@ export function daySpans(spans, dayStart, dayEnd) {
   return out;
 }
 
+/**
+ * Whether Venus's clouds hide the sky: in or under them (`where`: "above", "in" or
+ * "below", or null off Venus), unless Atmosphere's turned off (`atmosphere` false),
+ * which clears them away.
+ */
+export const cloudsHide = (where, atmosphere = true) => atmosphere && (where === "in" || where === "below");
+
 /** head, body and foot: the panel's top (which stays put), middle (which scrolls) and bottom. */
 export function createInfo({
   head: headEl,
@@ -372,8 +379,7 @@ export function createInfo({
   };
   /** The world you're on, by name: "Mercury", "Venus". */
   const worldName = (s) => WORLDS[s.standingOn].name;
-  /** In or under Venus's clouds: nothing in the sky can be seen. */
-  const clouded = (s) => s.clouds === "in" || s.clouds === "below";
+  const clouded = (s) => cloudsHide(s.clouds, s.atmosphere);
   /** A note that it can't be seen from here, for anything in the sky, in or under Venus's clouds. */
   const behindClouds = (s, what = "it") =>
     clouded(s)

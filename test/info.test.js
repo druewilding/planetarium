@@ -4,7 +4,15 @@ import { describe, expect, test } from "vitest";
 
 import { orbitsFrom, pathOrbit, SPACECRAFT } from "../src/spacecraft.js";
 import { formatYearDate } from "../src/timezone.js";
-import { cantRideWhy, daySpans, lightLeftNote, linkMentions, phaseName, starDistance } from "../src/ui/info.js";
+import {
+  cantRideWhy,
+  cloudsHide,
+  daySpans,
+  lightLeftNote,
+  linkMentions,
+  phaseName,
+  starDistance,
+} from "../src/ui/info.js";
 
 const { stars } = JSON.parse(readFileSync(new URL("../data/stars.json", import.meta.url), "utf8"));
 const star = (hip) => {
@@ -249,5 +257,19 @@ describe("cantRideWhy", () => {
       /isn’t known until .*just after its launch/
     );
     expect(cantRideWhy(def("jwst"), webb, at("2021-12-25T12:00Z"), copenhagen)).toMatch(/wasn’t launched until/);
+  });
+});
+
+describe("Venus's clouds, on the cards", () => {
+  test("hide the sky in and under them, not above them or off Venus", () => {
+    expect(cloudsHide("in")).toBe(true);
+    expect(cloudsHide("below")).toBe(true);
+    expect(cloudsHide("above")).toBe(false);
+    expect(cloudsHide(null)).toBe(false);
+  });
+
+  test("hide nothing with Atmosphere turned off, which clears them away", () => {
+    expect(cloudsHide("in", false)).toBe(false);
+    expect(cloudsHide("below", false)).toBe(false);
   });
 });

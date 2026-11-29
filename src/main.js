@@ -849,6 +849,7 @@ async function main() {
       standingOn: world,
       // On Venus: "above", "in" or "below" its clouds (see clouds.js), or null.
       clouds: clouds() ? inClouds(isAloft() ? aloft.km : 0) : null,
+      atmosphere: layers.atmosphere, // (off, Venus's clouds are cleared away too)
       // On another world: where you're standing there (loc stays your place on the Earth, for its clock).
       spot: offEarth() ? worldSpot : null,
       voyaging: !!aloft.voyage,
@@ -1636,9 +1637,12 @@ async function main() {
   function arrived() {
     const v = aloft.voyage;
     aloft.voyage = null;
+    // (Hovering, as over a world's clouds: see `arrive` in worlds.js.)
     if (isAloft())
       showToast(
-        `You’re just above the clouds of ${theWorld(v.to)}, over ${worldSpot.name}. Go down into them with −, or Land to go right down to the ground. The clock still keeps the time back home in ${loc.name}.`,
+        clouds()
+          ? `You’re just above the clouds of ${theWorld(v.to)}, over ${worldSpot.name}. Go down into them with −, or Land to go right down to the ground. The clock still keeps the time back home in ${loc.name}.`
+          : `You’re high above ${theWorld(v.to)}, over ${worldSpot.name}. Go lower with −, or Land to go right down to the ground. The clock still keeps the time back home in ${loc.name}.`,
         10000
       );
     else if (v.to !== "earth")
@@ -2346,8 +2350,9 @@ async function main() {
   // Once you've turned to what you've chosen (or looked at it), the view turns with it
   // as it moves across the sky, as a telescope's motor drive keeps a star in the
   // eyepiece: at real time it's slow, but sped up, or zoomed right in, it would be gone
-  // in moments. Zooming keeps it going; it stops when you turn the view yourself, choose
-  // something else, set off somewhere or land, or it goes out of sight.
+  // in moments. Zooming keeps it going; it stops when you turn the view yourself (or a
+  // button turns it: Reset view, Look up, Face the Earth), choose something else, set off
+  // somewhere or land, or it goes out of sight.
   let drive = null; // { sel, since (performance.now()), last (its direction last frame) }
   function startDrive() {
     const d = selection && selection.type !== "feature" ? selectionDir() : null;
