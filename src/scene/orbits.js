@@ -5,7 +5,8 @@
 // worked out once and then seen from where you are every frame, as a smooth curve
 // through them. A stretch that passes close by is split finer, so it still curves
 // smoothly across the sky, and each point is drawn either just in front of the
-// Earth or behind it, so the Earth hides the parts of an orbit on its far side.
+// Earth or behind it, so the Earth hides the parts of an orbit on its far side (and
+// so does the Moon close by it, or the planet you're over).
 //
 // To show how far away each part is, the line fades with distance: strongly
 // along each orbit (the far side of Mars's is a ghost of its near side), and
@@ -23,7 +24,7 @@ const DAY = 86400000;
 const YEAR = 365.25 * DAY;
 const EARTH_RADIUS_AU = EARTH_RADIUS_KM / AU_KM;
 const MOON_RADIUS_AU = MOON_RADIUS_KM / AU_KM;
-const IN_FRONT = 870; // the Earth is drawn at 920 and the Moon below you at 910 (see earth.js)
+const IN_FRONT = 870; // the Earth is drawn at 920, and the Moon or a planet below you at 910 (see earth.js)
 const BEHIND = 960;
 const MAX_STEP = (1.5 * Math.PI) / 180; // longest piece of line, as an angle on the sky
 const MAX_BEND = (0.05 * Math.PI) / 180; // split a piece that bends more than this
@@ -203,11 +204,17 @@ export function createOrbits(shared, glsl) {
 
   /**
    * Is a point (relative to you) hidden by the Earth (centre `e`, relative to you),
-   * or by the Moon (`moonFromYou`, set by update: it hides things too, from close by it)?
+   * or by the Moon (`moonFromYou`, set by update: it hides things too, from close by it),
+   * or by the planet you're over (`planetBelow`, set by update)?
    */
   let moonFromYou = null;
+  let planetBelow = null; // { x, y, z: its centre from you (AU), radius (AU) }
   function behindEarth(x, y, z, e) {
-    return behind(x, y, z, e, EARTH_RADIUS_AU) || (!!moonFromYou && behind(x, y, z, moonFromYou, MOON_RADIUS_AU));
+    return (
+      behind(x, y, z, e, EARTH_RADIUS_AU) ||
+      (!!moonFromYou && behind(x, y, z, moonFromYou, MOON_RADIUS_AU)) ||
+      (!!planetBelow && behind(x, y, z, planetBelow, planetBelow.radius))
+    );
   }
   function behind(x, y, z, e, radius) {
     const d = Math.hypot(x, y, z);
@@ -290,7 +297,11 @@ export function createOrbits(shared, glsl) {
    * AU, from the Earth's centre) at `ms`. Each is drawn again only once you've
    * moved far enough, against the stars, to see it differently.
    */
-  function update(ms, you, on) {
+  /**
+   * `below`: up above a planet (Mercury, Venus), its centre from you (AU) and its
+   * `radius` (AU, as its globe's drawn), for it to hide what's behind it; else null.
+   */
+  function update(ms, you, on, below = null) {
     const earthNow = A.HelioVector(Body.Earth, new Date(ms));
     const o = { x: earthNow.x + you.x, y: earthNow.y + you.y, z: earthNow.z + you.z }; // you, from the Sun
     const e = { x: -you.x, y: -you.y, z: -you.z }; // the Earth's centre, from you
@@ -302,6 +313,17 @@ export function createOrbits(shared, glsl) {
     const nearMoon = Math.hypot(toMoon.x, toMoon.y, toMoon.z) < 60 * MOON_RADIUS_AU;
     if (!!moonFromYou !== nearMoon) for (const orbit of [...planets, earth, moon]) orbit.drawnFrom = null;
     moonFromYou = nearMoon ? toMoon : null;
+    // (Over a planet, as near the Moon: drawn again whenever it looks a different size or
+    // is somewhere else in your sky, as you go up or down.)
+    const reshaped =
+      !!below !== !!planetBelow ||
+      (below &&
+        Math.hypot(below.x - planetBelow.x, below.y - planetBelow.y, below.z - planetBelow.z) >
+          0.002 * Math.hypot(below.x, below.y, below.z));
+    if (reshaped) {
+      for (const orbit of [...planets, earth, moon]) orbit.drawnFrom = null;
+      planetBelow = below && { ...below };
+    }
     names = [];
     // (Switched off, it's drawn afresh when it's switched back on.)
     if (!on.planetOrbits) for (const p of planets) p.drawnFrom = null;

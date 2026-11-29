@@ -1892,7 +1892,10 @@ async function main() {
     const on = Object.fromEntries(SPACE_LINES.map((key) => [key, layers[key]]));
     on.months = layers.monthMarks && inSpace > 0.5;
     const you = youFromEarth();
-    const { o } = orbits.update(clock.ms, you, on);
+    // (Over a planet, it hides the orbits behind it, as the Earth and the Moon do.)
+    const c = onPlanet() && isAloft() ? WORLDS[world].centre(clock.ms) : null;
+    const below = c && { x: c.x - you.x, y: c.y - you.y, z: c.z - you.z, radius: globeRadiusKm(world) / AU_KM };
+    const { o } = orbits.update(clock.ms, you, on, below);
     if (on.months) monthMarks = orbits.monthMarks(o, you);
   }
 
