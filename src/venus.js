@@ -207,3 +207,21 @@ export const VENUS_SITES = [
 export const venusSiteAt = (lat, lon) => siteAt(VENUS_SITES, VENUS_RADIUS_KM, lat, lon);
 export const venusPlaceName = (lat, lon) => placeNameFrom(VENUS_SITES, VENUS_RADIUS_KM, lat, lon);
 export const formatVenusLatLon = formatLatLon;
+
+// What you find at each of the height buttons' stops over Venus (see `stops` in worlds.js).
+const HEIGHT_NOTES = {
+  75: "Just above the clouds: their tops are a bright, endless floor below you, under a pale sky.",
+  66: "Into the top of the clouds, at −30 °C: thick fog, and the Sun, if it’s high, a dim white disc.",
+  60: "In the middle of the clouds: fog all round you, and the Sun gone. Its droplets are sulphuric acid, not water.",
+  52: "Near the bottom of the clouds, where the air’s nearly as thick as at home, at about 60 °C.",
+  40: "Below the clouds: a dull, yellowish overcast, in air already at 140 °C.",
+  20: "Twenty kilometres up: the air twenty times as thick as at home, at 300 °C, and the light turning orange.",
+  5: "Nearly down: the ground through an orange haze, at over 400 °C.",
+  1: "A kilometre above the ground, in air nearly ninety times as thick as at home.",
+};
+
+/** A few words on what's round you `km` above Venus, at the nearest of the height stops. */
+export function heightNote(km) {
+  const stop = Object.keys(HEIGHT_NOTES).reduce((a, b) => (Math.abs(b - km) < Math.abs(a - km) ? b : a));
+  return HEIGHT_NOTES[stop];
+}

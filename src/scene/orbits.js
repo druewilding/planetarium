@@ -16,7 +16,7 @@
 
 import * as THREE from "three";
 
-import { A, AU_KM, Body, PLANETS } from "../astro.js";
+import { A, AU_KM, Body, OUT_AU, PLANETS } from "../astro.js";
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM } from "../constants.js";
 import { LIGHT_SPEED_KM_S } from "../space.js";
 import { lines } from "./lines.js";
@@ -57,6 +57,15 @@ const PERIOD = {
 };
 const MOON_MONTH = 27.3217; // days
 const MOON_STEP = 2 * 3600000; // between the Moon's positions
+
+/**
+ * How long ago (ms) the light you see the Earth by left it, from `heightAU` away, for
+ * drawing the Moon's orbit round it. Far off (from another planet, say) you see the
+ * Earth, and the Moon, where they were then, as computeSky places them. Close by,
+ * none: the light from the near side of the orbit is with you at once, and one shift
+ * for the whole ring would move it off the Moon.
+ */
+export const earthSeenDelayMs = (heightAU) => (heightAU > OUT_AU ? (heightAU * AU_KM * 1000) / LIGHT_SPEED_KM_S : 0);
 
 export const ORBIT_COLORS = {
   moon: "#c9d6ff",
@@ -383,9 +392,8 @@ export function createOrbits(shared, glsl) {
         moon.drawnFrom = null;
       }
       // Round the Earth where you see it: from far off (from another planet, say), where it
-      // was when the light you see left it, as the Moon is drawn too. (Nearby, a few km.)
-      const lightMs = (height * AU_KM * 1000) / LIGHT_SPEED_KM_S;
-      const then = A.HelioVector(Body.Earth, new Date(ms - lightMs));
+      // was when the light you see left it, as the Moon is drawn too (see earthSeenDelayMs).
+      const then = A.HelioVector(Body.Earth, new Date(ms - earthSeenDelayMs(height)));
       const seen = { x: you.x + earthNow.x - then.x, y: you.y + earthNow.y - then.y, z: you.z + earthNow.z - then.z };
       const eSeen = { x: -seen.x, y: -seen.y, z: -seen.z };
       if (moved(moon, seen, height * fine)) draw(moon, moon.ring, seen, eSeen);

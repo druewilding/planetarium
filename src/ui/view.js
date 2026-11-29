@@ -29,6 +29,31 @@ export function overviewZoom(fov, aloft) {
 }
 
 /**
+ * The motor drive's turn on the ground (see carry): how far something's moved in
+ * height and bearing (degrees), from world direction `from` to `to`.
+ */
+export function uprightCarry(from, to) {
+  const altOf = (d) => MathUtils.radToDeg(Math.asin(MathUtils.clamp(d.y, -1, 1)));
+  const azOf = (d) => MathUtils.radToDeg(Math.atan2(d.x, -d.z));
+  return { alt: altOf(to) - altOf(from), az: ((azOf(to) - azOf(from) + 540) % 360) - 180 };
+}
+
+/** And in space: turn `orient` (a quaternion, changed in place) as `from` turns to `to`. */
+export function freeCarry(orient, from, to) {
+  return orient.premultiply(new Quaternion().setFromUnitVectors(from, to)).normalize();
+}
+
+/**
+ * Whether the motor drive keeps going: while what it started on is still selected
+ * (`same`) and has a direction (`dir`), you haven't turned the view yourself since it
+ * started (`turnedAt`, `since`), nothing else is moving it or you (`busy`: the phone's
+ * sensor, a flight, landing), and it's still in sight (`hidden`: behind the land, the
+ * world below, or the clouds).
+ */
+export const driveGoesOn = ({ same, dir, turnedAt, since, busy, hidden }) =>
+  !!(same && dir) && turnedAt <= since && !busy && !hidden;
+
+/**
  * grab: optional { start(x, y), move(x, y, dt), end(gliding) }: while free (up in
  * space), a drag that `start` accepts (it returns true, e.g. one that begins on
  * the Earth) is handed over to it instead of turning the view.
@@ -426,13 +451,12 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
   function carry(from, to) {
     if (sensorOn()) return;
     if (!free) {
-      const altOf = (d) => MathUtils.radToDeg(Math.asin(MathUtils.clamp(d.y, -1, 1)));
-      const azOf = (d) => MathUtils.radToDeg(Math.atan2(d.x, -d.z));
-      shift(altOf(to) - altOf(from), ((azOf(to) - azOf(from) + 540) % 360) - 180);
+      const { alt, az } = uprightCarry(from, to);
+      shift(alt, az);
       return;
     }
     turn.setFromUnitVectors(from, to);
-    orient.premultiply(turn).normalize();
+    freeCarry(orient, from, to);
     if (tween?.free) {
       tween.from.premultiply(turn).normalize();
       tween.aim.premultiply(turn).normalize();

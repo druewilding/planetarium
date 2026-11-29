@@ -881,7 +881,7 @@ export function createInfo({
   /** Mercury itself, while you're standing on it. */
   function mercuryUnderfoot(s) {
     const { spot, sky, ms } = s;
-    const fromSun = cached(`mercurysun|${ms}`, () => A.HelioVector(Body.Mercury, new Date(ms)).Length() * AU_KM);
+    const fromSun = A.HelioVector(Body.Mercury, new Date(ms)).Length() * AU_KM;
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
@@ -928,7 +928,7 @@ export function createInfo({
   /** Venus itself, while you're standing on it (or in or above its clouds). */
   function venusUnderfoot(s) {
     const { spot, sky, ms } = s;
-    const fromSun = cached(`venussun|${ms}`, () => A.HelioVector(Body.Venus, new Date(ms)).Length() * AU_KM);
+    const fromSun = A.HelioVector(Body.Venus, new Date(ms)).Length() * AU_KM;
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>

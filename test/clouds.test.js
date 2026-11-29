@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { SUN_ILLUMINANCE } from "../src/astro.js";
-import { cloudAbove, cloudLight, CLOUDS, cloudTopsMap, GLOW_TINT, hotGlow, inClouds, sunShare } from "../src/clouds.js";
+import {
+  CLOUD_CREAM,
+  cloudAbove,
+  cloudLight,
+  CLOUDS,
+  cloudTopAt,
+  cloudTopsMap,
+  GLOW_TINT,
+  hotGlow,
+  inClouds,
+  sunShare,
+} from "../src/clouds.js";
 
 const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -82,5 +93,32 @@ describe("Venus's clouds", () => {
     }
     expect(hi - lo).toBeLessThan(30);
     expect(mean).toBeGreaterThan(0.6);
+  });
+});
+
+describe("the map of the clouds' top", () => {
+  // A DataTexture isn't flipped as it loads, and the globe puts the north at the top of
+  // its map (as the JPEG maps load, flipped): so its first row has to be the south.
+  it("starts with the south, so the north lands at the top as on the other maps", () => {
+    const width = 64;
+    const height = 32;
+    const { data } = cloudTopsMap(width, height);
+    const row = (j) => {
+      const lat = ((j + 0.5) / height - 0.5) * Math.PI;
+      return Array.from({ length: width }, (_, i) =>
+        Math.round(255 * Math.min(1, CLOUD_CREAM[1] * cloudTopAt(lat, ((i + 0.5) / width) * 2 * Math.PI)))
+      );
+    };
+    const green = (j) => Array.from({ length: width }, (_, i) => data[(j * width + i) * 4 + 1]);
+    expect(green(0)).toEqual(row(0));
+    expect(green(height - 1)).toEqual(row(height - 1));
+    expect(green(5)).toEqual(row(5));
+  });
+
+  it("isn't the same north and south, so a map the wrong way up would show", () => {
+    let differ = 0;
+    for (let lon = 0; lon < 6; lon += 0.1)
+      differ = Math.max(differ, Math.abs(cloudTopAt(0.5, lon) - cloudTopAt(-0.5, lon)));
+    expect(differ).toBeGreaterThan(0.01);
   });
 });

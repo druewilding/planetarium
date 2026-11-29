@@ -174,6 +174,19 @@ export const isPlanetWorld = (world) => isWorld(world) && !!WORLDS[world].planet
 export const globeRadiusKm = (world) => WORLDS[world].radiusKm + (WORLDS[world].clouds?.top ?? 0);
 
 /**
+ * Rising off a world, how far the land below has faded into its globe: 0 standing
+ * on it, 1 gone. Over most worlds it goes between 3 and 15 km up. Under clouds, the
+ * globe drawn is their top, so the land (lost in the haze, but solid, hiding what's
+ * below the horizon) stays until you're out over them.
+ */
+export function landFall(world, km) {
+  const c = WORLDS[world].clouds;
+  const [from, to] = c ? [c.top, c.top + 2] : [3, 15];
+  const t = Math.min(1, Math.max(0, (km - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
  * Where the height buttons take you next over a world, from `km` up: three times as
  * high (`up`) or a third as high, or, among its `stops`, the next one. Kept between
  * `min` and its `highest`.

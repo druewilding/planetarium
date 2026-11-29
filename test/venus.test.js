@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { PLACES } from "../src/places.js";
-import { VENUS_SITES, venusPlaceName, venusSiteAt } from "../src/venus.js";
+import { heightNote, VENUS_SITES, venusPlaceName, venusSiteAt } from "../src/venus.js";
+import { WORLDS } from "../src/worlds.js";
 
 describe("places on Venus", () => {
   it("names a spot after the place it's at, near or in", () => {
@@ -28,5 +29,20 @@ describe("places on Venus", () => {
       expect(Math.abs(s.lon), s.id).toBeLessThanOrEqual(180);
       expect(Math.abs(s.lat), s.id).toBeLessThanOrEqual(90);
     }
+  });
+});
+
+describe("the notes on the way down through the clouds", () => {
+  it("say something different at each of the height buttons' stops", () => {
+    const { stops } = WORLDS.venus.heights;
+    const notes = stops.map(heightNote);
+    for (const n of notes) expect(n).toMatch(/^[A-Z].+\.$/);
+    expect(new Set(notes).size).toBe(stops.length);
+  });
+
+  it("go by the nearest stop", () => {
+    expect(heightNote(41)).toBe(heightNote(40));
+    expect(heightNote(1.2)).toBe(heightNote(1));
+    expect(heightNote(60)).toMatch(/middle of the clouds/);
   });
 });

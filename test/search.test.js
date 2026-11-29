@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import { buildDeepSky } from "../src/deepsky.js";
 import { SPACECRAFT } from "../src/spacecraft.js";
-import { fold, searchMatches, searchRecords } from "../src/ui/panels.js";
+import { fold, LAYER_GROUPS, searchMatches, searchRecords } from "../src/ui/panels.js";
 
 // The deep-sky objects and the spacecraft as the search box has them (see main.js).
 const objects = buildDeepSky(
@@ -56,5 +56,18 @@ describe("the search box", () => {
 
   test("at most eight", () => {
     expect(find("m").length).toBe(8);
+  });
+});
+
+describe("the Atmosphere layer's hint", () => {
+  const atmosphere = LAYER_GROUPS.flatMap((g) => g.items).find((i) => i.key === "atmosphere");
+
+  test("on a world with clouds, says turning it off clears them too", () => {
+    expect(atmosphere.hint("Earth", true)).toMatch(/clouds/);
+  });
+
+  test("elsewhere, just the black sky", () => {
+    expect(atmosphere.hint("Moon", false)).toBe("Turn off to see a Moon-like black sky");
+    expect(atmosphere.hint("Moon")).not.toMatch(/clouds/);
   });
 });

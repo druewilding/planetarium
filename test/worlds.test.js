@@ -9,6 +9,7 @@ import {
   hasAir,
   isPlanetWorld,
   isWorld,
+  landFall,
   latLonOf,
   litPartInView,
   moonAxes,
@@ -346,5 +347,26 @@ describe("nextHeight", () => {
     expect(nextHeight("venus", 100, false)).toBe(75);
     expect(nextHeight("venus", 30, true)).toBe(40);
     expect(nextHeight("venus", 30, false)).toBe(20);
+  });
+});
+
+describe("the land below, rising", () => {
+  it("fades into the globe between 3 and 15 km up, over a world with no clouds", () => {
+    for (const w of ["earth", "moon", "mercury"]) {
+      expect(landFall(w, 0)).toBe(0);
+      expect(landFall(w, 3)).toBe(0);
+      expect(landFall(w, 9)).toBeCloseTo(0.5, 5);
+      expect(landFall(w, 15)).toBe(1);
+    }
+  });
+
+  it("stays, solid, all the way up through Venus's clouds, and goes once you're out over them", () => {
+    const top = WORLDS.venus.clouds.top;
+    // (At every stop below their top, it's there to hide what's below the horizon.)
+    for (const km of WORLDS.venus.heights.stops.filter((s) => s <= top))
+      expect(landFall("venus", km), `${km} km`).toBe(0);
+    expect(landFall("venus", top + 1)).toBeCloseTo(0.5, 5);
+    expect(landFall("venus", top + 2)).toBe(1);
+    expect(landFall("venus", WORLDS.venus.heights.arrive)).toBe(1);
   });
 });

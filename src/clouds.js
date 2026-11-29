@@ -107,26 +107,36 @@ export function inClouds(km) {
 }
 
 /**
+ * How bright the clouds' top is at a place on it (`lat`, `lon` in radians), as a
+ * share of their pale cream (about 1). In visible light they're almost featureless:
+ * only ultraviolet cameras show their swirls and the big sideways Y the winds draw.
+ * Here, just the faintest hint of those, banded along the latitudes and bent towards
+ * the equator, and a little darker towards the poles.
+ */
+export function cloudTopAt(lat, lon) {
+  const chevron = Math.abs(lat) * 4 + 0.8 * Math.cos(lon);
+  return 1 + 0.025 * Math.sin(chevron * 3) + 0.012 * Math.sin(lon * 5 + lat * 9) - 0.04 * Math.abs(Math.sin(lat)) ** 3;
+}
+
+/** The clouds' colour, lit full on (red, green, blue, 0…1): a pale cream. */
+export const CLOUD_CREAM = [0.95, 0.92, 0.83];
+
+/**
  * A map of the clouds' top, as the eye would see it from above (`width` × `height`
- * RGBA bytes, laid out as the other worlds' maps are, with its `mean` brightness as
- * main.js's loadTexture reckons it). In visible light they're almost featureless, a
- * pale cream: only ultraviolet cameras show their swirls and the big sideways Y the
- * winds draw. Here, just the faintest hint of those, banded along the latitudes and
- * bent towards the equator, and a little darker towards the poles.
+ * RGBA bytes, with its `mean` brightness as main.js's loadTexture reckons it). Its
+ * first row is the south: a DataTexture isn't flipped as it's loaded, as the other
+ * worlds' JPEG maps are, so this way it lands as theirs do, the north at the top.
  */
 export function cloudTopsMap(width = 256, height = 128) {
   const data = new Uint8Array(width * height * 4);
-  const CREAM = [0.95, 0.92, 0.83];
   let sum = 0;
   for (let j = 0; j < height; j++) {
-    const lat = (0.5 - (j + 0.5) / height) * Math.PI; // (the top row's the north)
+    const lat = ((j + 0.5) / height - 0.5) * Math.PI;
     for (let i = 0; i < width; i++) {
       const lon = ((i + 0.5) / width) * 2 * Math.PI;
-      const chevron = Math.abs(lat) * 4 + 0.8 * Math.cos(lon);
-      const v =
-        1 + 0.025 * Math.sin(chevron * 3) + 0.012 * Math.sin(lon * 5 + lat * 9) - 0.04 * Math.abs(Math.sin(lat)) ** 3;
+      const v = cloudTopAt(lat, lon);
       const k = (j * width + i) * 4;
-      for (let c = 0; c < 3; c++) data[k + c] = Math.round(255 * Math.min(1, CREAM[c] * v));
+      for (let c = 0; c < 3; c++) data[k + c] = Math.round(255 * Math.min(1, CLOUD_CREAM[c] * v));
       data[k + 3] = 255;
       const y = (0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2]) / 255;
       sum += y * y;

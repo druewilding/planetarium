@@ -88,7 +88,8 @@ import { createLocation } from "./ui/location.js";
 import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
-import { createView, DEFAULT_FOV, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
+import { createView, DEFAULT_FOV, driveGoesOn, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
+import { heightNote } from "./venus.js";
 import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
@@ -96,6 +97,7 @@ import {
   hasAir,
   isPlanetWorld,
   isWorld,
+  landFall,
   latLonOf,
   litPartInView,
   nextHeight,
@@ -531,12 +533,12 @@ async function main() {
   const airless = () => !hasAir(world);
   /** Venus's clouds (see clouds.js), on a world wrapped in them, or null. */
   const clouds = () => WORLDS[world].clouds ?? null;
-  /** Above the clouds, on a world with them (or anywhere, on one without): 0…1, fading over their top. */
   // Under Venus's clouds (0 out of them, 1 deep in): the sky's lines and names fade to
   // a ghost, and the stars' names go, so it feels like the overcast it is (see frame).
   let cloudVeil = 0;
   let lastVeil = -1;
   const SKY_LINES = ["ecliptic", "equator", "eqGrid"];
+  /** Above the clouds, on a world with them (or anywhere, on one without): 0…1, fading over their top. */
   const overClouds = (km = isAloft() ? aloft.km : 0) =>
     clouds() ? THREE.MathUtils.smoothstep(km, clouds().top, clouds().top + 2) : 1;
   /** On a planet (Mercury, Venus), out among them: the Earth's one of the lights in the sky. */
@@ -1001,7 +1003,12 @@ async function main() {
     riseBtn.title = up
       ? "Come back down to where you’re standing"
       : `Rise straight up from where you’re standing, high above ${name}`;
-    layersPanel.setPlace(up ? "space" : offEarth() ? "moon" : "ground", WORLDS[world].companion, hasAir(world));
+    layersPanel.setPlace(
+      up ? "space" : offEarth() ? "moon" : "ground",
+      WORLDS[world].companion,
+      hasAir(world),
+      !!clouds()
+    );
     resetBtn.querySelector("span").textContent = up ? `Face ${name}` : "Reset view";
     resetBtn.title = up
       ? `Turn to ${name}, in the middle of the view (0)`
@@ -1542,27 +1549,17 @@ async function main() {
   /** Go higher (`up`) or lower, from wherever the last change was heading (see nextHeight). */
   function changeHeight(up) {
     if (!isAloft() || aloft.tween?.landing || aloft.voyage || aloft.ride) return;
-    const to = nextHeight(world, aloft.tween?.to ?? aloft.km, up, MIN_KM);
+    const from = aloft.tween?.to ?? aloft.km;
+    const to = nextHeight(world, from, up, MIN_KM);
+    if (to === from) return; // (already as high, or as low, as you can go)
     aloft.tween = { from: aloft.km, to, t: 0, duration: 1.2 };
     // (Down through Venus's clouds: where you're heading.)
     const c = clouds();
-    if (c && to < c.top + 10) showToast(CLOUD_STOPS[nearestStop(to)] ?? "", 6000);
+    if (c && to < c.top + 10) showToast(heightNote(to), 6000);
   }
   riseBtn.addEventListener("click", () => (isAloft() ? comeDown() : riseUp()));
   $("alt-up").addEventListener("click", () => changeHeight(true));
   $("alt-down").addEventListener("click", () => changeHeight(false));
-  // What you find at each of Venus's stops (see `stops` in worlds.js).
-  const CLOUD_STOPS = {
-    75: "Just above the clouds: their tops are a bright, endless floor below you, under a pale sky.",
-    66: "Into the top of the clouds, at −30 °C: thick fog, and the Sun, if it’s high, a dim white disc.",
-    60: "In the middle of the clouds: fog all round you, and the Sun gone. Its droplets are sulphuric acid, not water.",
-    52: "Near the bottom of the clouds, where the air’s nearly as thick as at home, at about 60 °C.",
-    40: "Below the clouds: a dull, yellowish overcast, in air already at 140 °C.",
-    20: "Twenty kilometres up: the air twenty times as thick as at home, at 300 °C, and the light turning orange.",
-    5: "Nearly down: the ground through an orange haze, at over 400 °C.",
-    1: "A kilometre above the ground, in air nearly ninety times as thick as at home.",
-  };
-  const nearestStop = (km) => Object.keys(CLOUD_STOPS).reduce((a, b) => (Math.abs(b - km) < Math.abs(a - km) ? b : a));
 
   const liveFrame = new THREE.Matrix4();
   const fromTurn = new THREE.Quaternion();
@@ -2356,17 +2353,17 @@ async function main() {
   }
   function updateDrive() {
     if (!drive) return;
-    const d = selection === drive.sel ? selectionDir() : null;
-    const stop =
-      !d ||
-      view.turnedAt() > drive.since ||
-      sensor.active ||
-      aloft.voyage ||
-      aloft.tween?.landing ||
-      aloft.move ||
-      behindLand(d, 0) ||
-      hiddenBy();
-    if (stop) {
+    const same = selection === drive.sel;
+    const d = same ? selectionDir() : null;
+    const goesOn = driveGoesOn({
+      same,
+      dir: d,
+      turnedAt: view.turnedAt(),
+      since: drive.since,
+      busy: !!(sensor.active || aloft.voyage || aloft.tween?.landing || aloft.move),
+      hidden: !!d && !!(behindLand(d, 0) || hiddenBy()),
+    });
+    if (!goesOn) {
       drive = null;
       return;
     }
@@ -3553,7 +3550,7 @@ async function main() {
     const lightOn = (b, e, t) => ({ dir: b.trueDir, light: t.map((c) => c * e * overHills(b)) });
     // Rising, the hills, lakes and sea fall away below you, and once they're far
     // below, the land fades into the Earth beneath (and the other way coming down).
-    const fall = smooth(3, 15, km);
+    const fall = landFall(world, km);
     ground.mesh.visible = fall < 1;
     if (isAloft() && fall < 1) sinkLand(km);
     else if (landSunk && !isAloft()) {
@@ -3561,15 +3558,18 @@ async function main() {
       ground.setSkyline(flight ? null : skyline); // back on the ground: the land as it is
     }
     const eyeKm = Math.max(GROUND_KM, ((skyline?.ground ?? 0) + 2) / 1000);
+    const rise = isAloft() ? eyeKm / (eyeKm + km) : 1;
     ground.update(groundE, skylineFade, lightOn(sky.sun, sunE, tSun), lightOn(sky.moon, moonE, tMoon), {
       fall,
       floor: isAloft() ? -Math.PI / 2 : 0,
-      rise: isAloft() ? eyeKm / (eyeKm + km) : 1,
+      rise,
       airless: airless(),
       rock: WORLDS[world].rock ?? null,
-      // (Under Venus's clouds, lit by orange light, and lost in the haze a few km off.)
+      // (Under Venus's clouds, lit by orange light, and lost in the haze a few km off. The
+      // shader reckons the haze from eye height on the ground: higher up, it's as much
+      // thicker as you are higher, so from tens of km up it's all haze.)
       tint: venus ? venus.tint : [1, 1, 1],
-      hazeKm: venus ? 4 : 0,
+      hazeKm: venus ? 4 * rise : 0,
       emit: world === "venus" ? GLOW_TINT.map((c) => c * hotGlow(0)) : [0, 0, 0],
     });
     // Up above, nothing is hidden by the land: the Earth itself hides what's behind it
