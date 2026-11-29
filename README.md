@@ -204,10 +204,10 @@ sky with no connection (the hills and place names need one the first time you vi
   planets keep theirs, and the info panel says what the clouds hide; turn off **Atmosphere** to see the sky as if
   they weren't there. From above on the night side, the clouds' top is a dim grey floor, lit by starlight. A day lasts 117 Earth days, and the Sun rises in the west: Venus turns backwards, more slowly
   than it goes round the Sun. The location button opens Magellan's radar map, which sees through the clouds,
-  with its places: where the Venera landers came down (and Vega 2), Maxwell Montes, Maat Mons and other
-  volcanoes, the highland continents of Ishtar and Aphrodite, the crater Mead, Baltis Vallis and the poles. The
-  info panel has its own overview and Venus's facts. (It's a simple model of the clouds, in `clouds.js`, not
-  the light worked out ray by ray through them.)
+  with its places: where every lander came down (the Veneras, the Vegas, and the one Pioneer Venus probe that
+  survived hitting the ground), Maxwell Montes, Maat Mons and other volcanoes, the highland continents of Ishtar
+  and Aphrodite, the crater Mead, Baltis Vallis and the poles. The info panel has its own overview and Venus's
+  facts. (It's a simple model of the clouds, in `clouds.js`, not the light worked out ray by ray through them.)
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury and Venus, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
@@ -418,7 +418,7 @@ planetarium/
 - Venus map: Magellan's colourised radar mosaic (NASA/JPL, public domain), toned down to about two fifths of its
   colour, from the [USGS planetary map server](https://planetarymaps.usgs.gov/) (`tools/fetch-venus-map.sh`)
 - Places on Venus: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/); where the
-  Venera and Vega landers came down, from NASA's records. Its orientation (0° through the crater Ariadne) is the IAU
+  Venera, Vega and Pioneer Venus landers came down, from NASA's records. Its orientation (0° through the crater Ariadne) is the IAU
   model, via astronomy-engine. Its clouds and the light below them: the Venera 9–14 light measurements and the Venus
   International Reference Atmosphere (temperatures and pressures at each height)
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
