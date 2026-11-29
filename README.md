@@ -91,7 +91,9 @@ sky with no connection (the hills and place names need one the first time you vi
 - **The International Space Station:** a bright point gliding across the sky in a few minutes, as it does after dusk
   and before dawn, then fading out in seconds as it slips into the Earth's shadow. Tiangong (China's space station)
   and the Hubble Space Telescope too. Where each one is comes from its latest orbit, published daily by
-  [CelesTrak](https://celestrak.org) and worked forward with SGP4 (to within a few hundredths of a degree of JPL's
+  [CelesTrak](https://celestrak.org) (gathered every few hours by the sister project
+  [planetarium-orbits](https://github.com/druewilding/planetarium-orbits), with CelesTrak itself as a fallback) and
+  worked forward with SGP4 (to within a few hundredths of a degree of JPL's
   Horizons); you're placed on the Earth's true, flattened shape, which matters with something only 400 km up. Their
   cards say how high, how fast and how bright they are now, and list the passes you can see in the next three days
   (sunlit, with your sky dark): tap one to go there. The overview's **Tonight** lists them too. The orbits are kept for
@@ -395,7 +397,8 @@ planetarium/
 
 - Positions: [astronomy-engine](https://github.com/cosinekitty/astronomy) by Don Cross (MIT)
 - 3D: [three.js](https://threejs.org) (MIT)
-- Spacecraft orbits: [CelesTrak](https://celestrak.org) (from the US Space Force's tracking), worked forward with
+- Spacecraft orbits: [CelesTrak](https://celestrak.org) (from the US Space Force's tracking), via
+  [planetarium-orbits](https://github.com/druewilding/planetarium-orbits), worked forward with
   [satellite.js](https://github.com/shashwatak/satellite-js) (MIT)
 - The Webb telescope's path: [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) (from NASA Goddard's flight
   dynamics team)

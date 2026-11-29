@@ -426,10 +426,23 @@ function describePass(def, orbit, place, rise, set, crossing) {
 
 // ---- Fetching the orbits ----
 
+// The sister project planetarium-orbits fetches them all from CelesTrak every few hours
+// and publishes them together (GitHub Pages), so they come from one quick, reliable
+// place, and CelesTrak's asked once, not by every visitor. CelesTrak itself is asked
+// only for any that didn't come from there.
+export const ORBITS_URL = "https://www.druewilding.com/planetarium-orbits/orbits.tle";
 const CELESTRAK = "https://celestrak.org/NORAD/elements/gp.php";
 const STORE_KEY = "planetarium-orbits";
 // CelesTrak updates them a few times a day, and asks for no more than that.
 const FRESH_MS = 4 * 3600000;
+// How long to wait for an answer before giving up (and keeping what's saved).
+const WAIT_MS = 10000;
+
+/** When an orbit was measured, as a number to compare (the year × 1000 + the day of the year). */
+const epochOf = (t) => {
+  const yy = Number(t.line1.slice(18, 20));
+  return (yy < 57 ? 2000 + yy : 1900 + yy) * 1000 + Number(t.line1.slice(20, 32));
+};
 
 /**
  * The spacecraft's latest orbits: { [id]: orbit }. Kept in the browser between
@@ -450,14 +463,19 @@ export async function loadOrbits({ fetchText = defaultFetch, storage = safeStora
   if (saved?.fetched && !saved.fetchedBy) for (const t of parseTle(text)) fetched[t.norad] = saved.fetched;
   const due = SPACECRAFT.filter((d) => d.norad && !(now - (fetched[d.norad] ?? 0) <= FRESH_MS));
   if (due.length) {
+    // All of them from planetarium-orbits first; then any it didn't have, one by one, from CelesTrak.
+    const wanted = new Set(due.map((d) => d.norad));
+    const fromSite = parseTle(await fetchText(ORBITS_URL).catch(() => "")).filter((t) => wanted.has(t.norad));
+    const missing = due.filter((d) => !fromSite.some((t) => t.norad === d.norad));
     const got = await Promise.all(
-      due.map((d) => fetchText(`${CELESTRAK}?CATNR=${d.norad}&FORMAT=TLE`).catch(() => ""))
+      missing.map((d) => fetchText(`${CELESTRAK}?CATNR=${d.norad}&FORMAT=TLE`).catch(() => ""))
     );
     // (Only what came back as orbits: CelesTrak answers in words when it won't send them.)
-    const fresh = new Map(parseTle(got.join("\n")).map((t) => [t.norad, t]));
+    const fresh = new Map([...fromSite, ...parseTle(got.join("\n"))].map((t) => [t.norad, t]));
     const old = new Map(parseTle(text).map((t) => [t.norad, t]));
     for (const [n, t] of fresh) {
-      old.set(n, t);
+      // (An older one than what's kept, from a copy that's not caught up: keep the newer.)
+      if (!old.has(n) || epochOf(t) >= epochOf(old.get(n))) old.set(n, t);
       fetched[n] = now;
     }
     if (fresh.size) {
@@ -485,7 +503,7 @@ export function orbitsFrom(text) {
 }
 
 async function defaultFetch(url) {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(WAIT_MS) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
