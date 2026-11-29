@@ -244,6 +244,8 @@ export function phaseIcon(angle, southern, litAngle) {
  * type, id }], the first of any name winning; longer names tried first), each only
  * the first time it's mentioned. `self`
  * ({ type, id }) isn't linked to itself. Text already inside a button is left as it is.
+ * A target with no `type` is a name to leave alone: a place on a world, say, so "Vega 2"
+ * (the lander) isn't taken for the star Vega and a 2.
  */
 export function linkMentions(html, targets, self = null) {
   // (The first of any name wins.)
@@ -267,6 +269,7 @@ export function linkMentions(html, targets, self = null) {
       if (inButton) return part;
       return part.replace(re, (m, name, possessive = "") => {
         const t = byName.get(name);
+        if (!t.type) return m;
         const key = `${t.type}:${t.id}`;
         if (linked.has(key) || (self && t.type === self.type && String(t.id) === String(self.id))) return m;
         linked.add(key);
@@ -2083,6 +2086,10 @@ export function createInfo({
   let targets = null;
   function linkTargets() {
     targets ??= [
+      // Places on the worlds, not to be linked as what their names start with: Vega 1 and 2,
+      // the landers, aren't the star. (First, so they win a name they share with something
+      // in the sky too: Copernicus, on the Moon, is the crater, or the man, not the star.)
+      ...Object.values(PLACES).flatMap((p) => (p.sites ?? []).map((site) => ({ name: site.name, type: null }))),
       ...PLANETS.map((p) => ({ name: p.name, type: "planet", id: p.id })),
       ...SATELLITES.map((m) => ({ name: m.name, type: "satellite", id: m.id })),
       ...SPACECRAFT.map((d) => ({ name: d.name, type: "spacecraft", id: d.id })),

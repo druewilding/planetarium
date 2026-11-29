@@ -128,6 +128,14 @@ describe("linkMentions", () => {
     expect(link("Vega shines", { type: "star", id: 91262 })).toBe("Vega shines");
   });
 
+  test("leaves a place on a world alone, when its name starts with something in the sky, or is it", () => {
+    const withPlaces = [{ name: "Vega 2", type: null }, { name: "Copernicus", type: null }, ...targets];
+    const out = linkMentions("Like Vega 2, it dropped a balloon, long after Copernicus. Vega shines.", withPlaces);
+    expect(out).toMatch(/^Like Vega 2, it dropped a balloon, long after Copernicus\. /);
+    // (The star itself, said on its own, still links.)
+    expect(out).toMatch(/data-select="star" data-id="91262"/);
+  });
+
   test("leaves years and other numbers alone", () => {
     for (const text of [
       "Found in 1610",
