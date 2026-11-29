@@ -534,11 +534,11 @@ export function createInfo({
       .join("");
     return {
       head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On the Moon · ${sunUp(sky) ? "day" : "night"}</p></div>`,
-      body: `<div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthOnMoon(s, false)}</div>
+      body: `${siteNote(s)}
+      <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthOnMoon(s, false)}</div>
       <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMoon(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       ${moonEclipses(s)}
-      ${siteNote(s)}
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on the Moon, or go back from the Earth’s card.</p>`,
       foot: "",
     };
@@ -915,11 +915,11 @@ export function createInfo({
       .join("");
     return {
       head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Mercury · ${sunUp(sky) ? "day" : "night"}</p></div>`,
-      body: `<div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}
+      body: `${siteNote(s)}
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}
         <p class="note">${sunCloser(s).toFixed(1)} times as wide as it looks from the Earth right now, and ${(sunCloser(s) ** 2).toFixed(1)} times as bright.</p>${sunStill(s)}</div>
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
-      ${siteNote(s)}
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Mercury, or go back from the Earth’s card.</p>`,
       foot: "",
     };
@@ -965,11 +965,11 @@ export function createInfo({
     const where = { above: "above the clouds", in: "in the clouds", below: "under the clouds" }[s.clouds] ?? "";
     return {
       head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Venus · ${sunUp(sky) ? "day" : "night"}${where ? ` · ${where}` : ""}</p></div>`,
-      body: `${behindClouds(s, "the Sun, the stars or anything else in the sky")}
+      body: `${siteNote(s)}
+      ${behindClouds(s, "the Sun, the stars or anything else in the sky")}
       <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPlanet(s, false)}</div>
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
       <div class="section"><h4>${clouded(s) ? "Planets up now, behind the clouds" : "Planets up now"}</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
-      ${siteNote(s)}
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Venus, or go back from the Earth’s card.</p>`,
       foot: "",
     };
