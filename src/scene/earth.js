@@ -24,6 +24,12 @@ const SUNLIGHT = 127000; // lux at 1 AU
 // How much brighter the Moon's earthlit side looks than it is, beside its sunlit side
 // (see the shader).
 const EARTHSHINE_SEEN = 400;
+// The haze over Venus's clouds: its colour (as bright as white, a little yellow), how
+// bright it is where you see the most of it (a share of the sunlight a white surface
+// would send back), and how thick it is (km, as if it were all at its densest).
+const HAZE_GLSL = "vec3(1.0, 0.96, 0.86)";
+const HAZE_BRIGHT = 0.3;
+const HAZE_KM = 6;
 
 /**
  * `world`: "earth", or another ("moon", "mercury", "venus"), drawn plainly from one
@@ -35,6 +41,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   // (Only the Earth's air is drawn here, with its own maps.)
   const airless = world !== "earth";
   const { companion } = WORLDS[world];
+  // (Venus: its globe is the top of its clouds, with a haze over them. See the limb, below.)
+  const cloudy = !!WORLDS[world].clouds;
   const radiusKm = globeRadiusKm(world);
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon.
   // (Nothing from Mercury: it has no moon.)
@@ -149,6 +157,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       }
 
       const float PI = 3.14159265359;
+      const vec3 HAZE = ${HAZE_GLSL};
   `;
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -278,7 +287,23 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           // (By starlight, on the night side: as faint as the dark sky, whatever the eye's adapted to.)
           vec3 tone = rock / max(dot(rock, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
           vec3 N = tone * uStarlit * (1.0 - smoothstep(-0.1, 0.05, sun));
-          gl_FragColor = vec4(display(M * uLocal + N).rgb, uAlpha);
+          vec3 C = M * uLocal + N;
+          ${
+            cloudy
+              ? `// Venus: a haze of tiny droplets lies over its clouds. Towards the edge you see the
+          // clouds through more and more of it, and they fade into it (as bright as the haze
+          // just above the edge: see the limb), so the edge is soft.
+          float graze = 1.0 - smoothstep(0.0, 0.25, ce);
+          C = mix(C, HAZE * uSunE / PI * ${HAZE_BRIGHT.toFixed(2)} * smoothstep(-0.15, 0.1, sun) * uLocal, graze * graze);
+          // And close above them, the far floor fades into the haze along the horizon, as the
+          // sky's own: the more of it the line of sight crosses (all of it, low and far).
+          float dist = hit * ${radiusKm.toFixed(1)}; // km to the clouds
+          float slant = ${HAZE_KM.toFixed(1)} / max(dot(n, -d), 0.02); // km of haze above that spot, along the line of sight
+          float haze = (1.0 - exp(-min(dist, slant) / 25.0)) * uAirGlow;
+          C = mix(C, skyAt(normalize(vec3(d.x, 0.003, d.z))), haze);`
+              : ""
+          }
+          gl_FragColor = vec4(display(C).rgb, uAlpha);
           return;
         }
         // Under the Moon's shadow, less: squared, so the soft outer shadow (where the
@@ -356,6 +381,46 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   // every 8 km). Orange where the line of sight passes over the sunset, and on the
   // night side only the faint green airglow, about 95 km up. It's added over
   // whatever's behind, as light, so the stars still show through.
+  if (cloudy) {
+    // ---- The haze above Venus's clouds ----
+    // Seen from outside, a soft, bright band along the edge: right by the clouds' top the
+    // line of sight skims through so much haze that it's as bright as it gets, and it
+    // fades out within a few tens of kilometres (the haze thins by about e every 4.5 km).
+    // Warmer where it passes over the sunset; nothing on the night side.
+    const limb = new THREE.Mesh(
+      mesh.geometry,
+      new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: material.vertexShader,
+        fragmentShader: /* glsl */ `
+          ${HEAD}
+          void main() {
+            vec3 d = lineOfSight();
+            float k = 1.0 + uHeight;
+            float b = dot(d, uEarthDir) * k;
+            if (b <= 0.0 || b * b > uHeight * (2.0 + uHeight)) discard;
+            float above = (sqrt(max(k * k - b * b, 0.0)) - 1.0) * ${radiusKm.toFixed(1)}; // km over the clouds, at its lowest
+            if (above > 60.0) discard;
+            vec3 under = normalize(d * b - uEarthDir * k);
+            float sunUp = dot(under, uSunDir);
+            float tau = 20.0 * exp(-above / 4.5); // how much haze it skims through
+            vec3 colour = mix(vec3(1.0, 0.72, 0.42), HAZE, smoothstep(0.0, 0.2, sunUp));
+            vec3 L = colour * uSunE / PI * ${HAZE_BRIGHT.toFixed(2)} * (1.0 - exp(-tau)) * smoothstep(-0.15, 0.1, sunUp);
+            // (Close above the clouds, in the haze yourself, the sky's glow is all around: none of this.)
+            gl_FragColor = vec4(display(L * uLocal * (1.0 - uAirGlow)).rgb, uAlpha);
+          }
+        `,
+        side: THREE.BackSide,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    limb.material.extensions = { derivatives: true };
+    limb.renderOrder = -4.9;
+    limb.frustumCulled = false;
+    mesh.add(limb);
+  }
   if (!airless) {
     const limb = new THREE.Mesh(
       mesh.geometry,

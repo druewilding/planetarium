@@ -1794,7 +1794,7 @@ async function main() {
         { x: 0, y: 0, z: 0 },
         {
           sunE: sky.sun.illuminance,
-          airGlow: 0,
+          airGlow, // (close above the clouds, in the haze over them: see earth.js)
           local,
           starlit: STARLIT_TOPS,
         }
@@ -2194,7 +2194,7 @@ async function main() {
     if (cloudVeil > 0.5) return "clouds";
     if (!isAloft()) return null;
     const d = selectionDir();
-    return d && d.angleTo(aloft.belowDir) < aloft.belowRadius ? "world" : null;
+    return d && behindLand(d, 0) ? "world" : null; // (up above, the world's the land: see behindLand)
   }
   function canLookAtSelection() {
     if (hiddenBy()) return false;
@@ -2308,9 +2308,22 @@ async function main() {
     if (selection.type === "dso") fov = Math.min(60, Math.max(0.5, (selection.dso.major / 60) * 2.5));
     if (!zoom) fov = here;
     const { az } = altAz(d);
-    // Behind the ground or the hills: face its direction, just above the skyline.
-    if (selection.type !== "feature" && behindLand(d, 0))
+    const hidden = selection.type !== "feature" && behindLand(d, 0);
+    if (hidden && isAloft()) {
+      // Behind the world below you (up above, it's the land): face its edge, where the
+      // thing is, with room to see the edge.
+      const below = aloft.belowDir;
+      const toward = d.clone().addScaledVector(below, -d.dot(below)).normalize();
+      const out = Math.min(Math.PI - 0.01, aloft.belowRadius + 8 * D2R);
+      view.lookAt(
+        below.clone().multiplyScalar(Math.cos(out)).addScaledVector(toward, Math.sin(out)),
+        Math.max(fov, 60)
+      );
+    } else if (hidden)
+      // Behind the ground or the hills: face its direction, just above the skyline.
       view.lookTo({ alt: Math.max(12, skylineAlt(az) + 8), az, fov: zoom ? Math.max(fov, 60) : fov });
+    else if (hiddenBy() === "clouds")
+      view.lookAt(d, Math.max(fov, 60)); // (in the murk: as wide as the land's)
     else view.lookAt(d, fov);
   }
 
