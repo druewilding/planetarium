@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
-import { glide } from "../src/voyage.js";
+import { glide, GLIDE_SECONDS, leavingRate } from "../src/voyage.js";
 import { positionOn, WORLDS } from "../src/worlds.js";
 
 const MS = Date.parse("2026-11-28T20:00:00Z");
@@ -31,12 +31,15 @@ describe("glide", () => {
     expect(km(end.pos, positionOn("moon", 0, 0, MS, 5000))).toBeLessThan(0.01);
   });
 
-  it("changes over to the other world halfway, without a jump", () => {
-    const before = glide(trip, 0.5 - 1e-6, MS);
-    const after = glide(trip, 0.5 + 1e-6, MS);
+  it("changes over to the other world soon after halfway, without a jump", () => {
+    let t = 0.5;
+    while (glide(trip, t, MS).world === "earth") t += 1e-4;
+    expect(t).toBeLessThan(0.55);
+    const before = glide(trip, t - 1e-4, MS);
+    const after = glide(trip, t, MS);
     expect(before.world).toBe("earth");
     expect(after.world).toBe("moon");
-    expect(km(before.pos, after.pos)).toBeLessThan(10);
+    expect(km(before.pos, after.pos)).toBeLessThan(1000);
   });
 
   it("never goes through the Earth or the Moon, even leaving from the far side", () => {
@@ -90,6 +93,18 @@ describe("glide", () => {
     }
   });
 
+  it("can start already going, as fast as the climb up to it ended, and still ends where it should", () => {
+    const climbRate = 0.5; // powers of ten a second
+    const going = { ...trip, lead: (climbRate * GLIDE_SECONDS) / leavingRate(trip, MS) };
+    const dt = 1e-4;
+    const rate = Math.log10(glide(going, dt / GLIDE_SECONDS, MS).km / glide(going, 0, MS).km) / dt;
+    expect(rate).toBeCloseTo(climbRate, 2);
+    expect(km(glide(going, 0.5, MS).pos, glide(trip, 0.5, MS).pos)).toBeLessThan(1);
+    expect(km(glide(going, 1, MS).pos, positionOn("moon", 0, 0, MS, 5000))).toBeLessThan(0.01);
+    // (Without it, it starts from a standstill.)
+    expect(glide(trip, dt / GLIDE_SECONDS, MS).km - 20000).toBeLessThan(0.01);
+  });
+
   it("works the other way round, home from the Moon", () => {
     const home = { from: trip.to, to: trip.from, km: 5000, toKm: 20000 };
     expect(glide(home, 0, MS).world).toBe("moon");
@@ -116,6 +131,24 @@ describe("glide between the planets", () => {
       let nearest = Infinity;
       for (let i = 0; i <= 400; i++) nearest = Math.min(nearest, km(glide(t, i / 400, BEYOND).pos, sun) / AU_KM);
       expect(nearest).toBeGreaterThan(0.2);
+    }
+  });
+
+  it("changes over to the other planet only once its globe would show, and it's a light in the sky till then", () => {
+    for (const [t, dest, radius] of [
+      [there, "mercury", 2439.7],
+      [{ from: there.to, to: there.from, km: 5000, toKm: 20000 }, "earth", 6371],
+    ]) {
+      let changed = null;
+      for (let i = 0; i <= 1000; i++) {
+        const p = glide(t, i / 1000, BEYOND);
+        if (p.world === dest && changed === null) changed = i / 1000;
+        if (changed !== null) expect(p.world).toBe(dest);
+        const c = WORLDS[p.world].centre(BEYOND);
+        expect(p.km).toBeCloseTo(km(p.pos, c) - WORLDS[p.world].radiusKm, 0);
+      }
+      expect(changed).toBeGreaterThan(0.55);
+      expect(km(glide(t, changed, BEYOND).pos, WORLDS[dest].centre(BEYOND))).toBeLessThan(100 * radius);
     }
   });
 

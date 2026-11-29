@@ -79,7 +79,7 @@ import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
 import { createView, DEFAULT_FOV, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
-import { glide, GLIDE_SECONDS } from "./voyage.js";
+import { glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
   isPlanetWorld,
@@ -961,7 +961,8 @@ async function main() {
     // (Back on the Earth's ground there's no Earth to look at.)
     if (!up && world === "earth" && selection?.type === "earth") select(null);
   }
-  function riseUp(km = RISE_TO_KM[world]) {
+  /** `onward`: on to somewhere else, so still going at the top (see climb). */
+  function riseUp(km = RISE_TO_KM[world], { onward = false } = {}) {
     if (isAloft()) return;
     if (sensor.active) stopSensor();
     earth.load(loadEarthMaps, renderer);
@@ -971,7 +972,7 @@ async function main() {
     aloft.turned = false;
     aloft.spin = null;
     aloft.km = GROUND_KM;
-    aloft.tween = climbTo(km);
+    aloft.tween = climbTo(km, { onward });
     aloft.before = { alt: view.state.alt, az: view.state.az, fov: Math.min(view.state.fov, 100) };
     aloft.tipped = false;
     aloft.startedAt = performance.now();
@@ -1075,8 +1076,9 @@ async function main() {
     stepOff();
     aloft.voyage = { to, dest, stage: "rise", glide: null, ride };
     if (!isAloft()) {
-      riseUp(VOYAGE_KM[world]);
+      riseUp(VOYAGE_KM[world], { onward: true });
       aloft.tween.speed = VOYAGE_SPEED;
+      aloft.voyage.rate = aloft.tween.curve.rate * VOYAGE_SPEED; // (powers of ten a second, at the top)
     } else {
       aloft.move = aloft.spin = null;
       aloft.tween = { from: aloft.km, to: VOYAGE_KM[world], t: 0, duration: 1.2 };
@@ -1114,25 +1116,26 @@ async function main() {
   }
   function updateVoyage(dt) {
     const v = aloft.voyage;
-    if (!v || !isAloft()) return;
+    if (!v || !isAloft()) return view.follow(null);
     if (v.stage === "rise" && !aloft.tween) {
-      // High enough: glide across.
+      // High enough: glide across, carrying on as fast as the climb.
       const from = { world, ...latLonOf(world, aloft.dir, clock.ms) };
-      v.glide = { from, to: { world: v.to, lat: v.dest.lat, lon: v.dest.lon }, km: aloft.km, toKm: VOYAGE_KM[v.to] };
+      const trip = { from, to: { world: v.to, lat: v.dest.lat, lon: v.dest.lon }, km: aloft.km, toKm: VOYAGE_KM[v.to] };
+      v.glide = { ...trip, lead: ((v.rate ?? 0) * GLIDE_SECONDS) / leavingRate(trip, clock.ms) };
       v.t = 0;
       v.stage = "glide";
-      view.lookAt(towardsWorld(v.to), Math.max(40, Math.min(view.state.fov, 70)));
     }
-    if (v.stage !== "glide") return;
+    if (v.stage === "land") return view.follow(null);
+    // All the way there, keep where you're going in view.
+    if (v.stage !== "glide") return view.follow(towardsWorld(v.to), dt);
     v.t = Math.min(1, v.t + dt / GLIDE_SECONDS);
     const at = glide(v.glide, v.t, clock.ms);
     if (at.world !== world) switchWorld(at.world, v.dest);
-    // Coming in, keep the world ahead as you fly round it.
-    if (at.world === v.to) view.follow(towardsWorld(v.to), dt);
     aloft.dir.copy(at.dir);
     aloft.km = at.km;
     aloft.takeoff = clock.ms;
     aloft.turned = false;
+    view.follow(towardsWorld(v.to), dt);
     if (v.t < 1) return;
     if (v.ride) {
       // High over it: on to the spacecraft itself (see updateRide).
@@ -1450,8 +1453,8 @@ async function main() {
   }
 
   /** Taking off: up to `km` (see climb.js). */
-  function climbTo(km) {
-    const curve = climb(km);
+  function climbTo(km, opts) {
+    const curve = climb(km, opts);
     return { curve, t: 0, duration: curve.duration, to: km };
   }
   /** Go higher (factor > 1) or lower, from wherever the last change was heading. */

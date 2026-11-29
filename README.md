@@ -151,7 +151,8 @@ sky with no connection (the hills and place names need one the first time you vi
   (where the Moon's crosses Venus's on the sky, as from out by the Webb telescope, the Moon's stands out). **Back
   to the ground** brings you down over wherever your spot has turned to, turning back to the view you had.
 - **Go to the Moon:** the Moon's card has **Go there**. You lift off, turn to the Moon and fly to it, faster than
-  light: a few seconds, with the Earth falling away behind and the Moon growing ahead, then you come down on the
+  light: a few seconds, with the Earth falling away behind and the Moon growing ahead, kept in view all the way (to
+  land on its far side, you come straight in and then fly round over it), then you come down on the
   place nearest where you were, where the Earth hangs (nearly) straight overhead. The clock keeps the time back home,
   so it's "if I were there right now, what would I see?". On the Moon there's no air: the sky is black even by day,
   with the stars out beside the Sun, there's no twilight and no light pollution, and the grey, dusty ground ends in a

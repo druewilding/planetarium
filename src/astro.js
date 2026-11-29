@@ -288,6 +288,12 @@ export function computeSky(ms, loc, above = null) {
     // changes anywhere near the Earth.)
     s.mag = ill.mag + (above ? 5 * Math.log10(s.dist / ill.geo_dist) : 0);
     s.phaseFraction = ill.phase_fraction;
+    if (above) {
+      // (Its phase, though, as it's lit seen from here: on the way to it, close up, it's
+      // lit from another side than from the Earth.)
+      const toSun = sun.vecAU.clone().sub(s.vecAU);
+      s.phaseFraction = (1 + Math.cos(toSun.angleTo(s.vecAU.clone().negate()))) / 2;
+    }
     s.angularRadius = Math.asin(p.radiusKm / (s.dist * AU_KM));
     return s;
   });

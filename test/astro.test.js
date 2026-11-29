@@ -221,6 +221,19 @@ describe("brightness seen from somewhere other than the ground", () => {
     expect(far.moon.phaseFraction).not.toBeCloseTo(far.moon.phaseFromEarth, 1);
   });
 
+  test("a planet's phase is as it's lit seen from you: full from its sunny side, new from behind it", () => {
+    const time = A.MakeTime(new Date(ms));
+    const g = A.GeoVector(A.Body.Mercury, time, true);
+    const h = A.HelioVector(A.Body.Mercury, time);
+    const r = Math.hypot(h.x, h.y, h.z);
+    const near = (k) => above({ x: g.x + (h.x / r) * k, y: g.y + (h.y / r) * k, z: g.z + (h.z / r) * k });
+    const phase = (k) => computeSky(ms, oslo, near(k)).planets.find((p) => p.id === "Mercury").phaseFraction;
+    expect(phase(-0.01)).toBeGreaterThan(0.99); // (between it and the Sun)
+    expect(phase(0.01)).toBeLessThan(0.01); // (beyond it)
+    const fromEarth = A.Illumination(A.Body.Mercury, time).phase_fraction;
+    expect(computeSky(ms, oslo, above({ x: 0, y: 0, z: 0 })).planets[0].phaseFraction).toBeCloseTo(fromEarth, 2);
+  });
+
   test("a planet's brightness follows its distance from you", () => {
     const centre = computeSky(ms, oslo, above({ x: 0, y: 0, z: 0 }));
     const far = computeSky(ms, oslo, above(webb));
