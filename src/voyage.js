@@ -77,7 +77,7 @@ const smooth = (x) => x * x * (3 - 2 * x);
 const TURN_WITHIN = 3;
 const TURN_SHARE = 0.4;
 // A world's globe shows (about a degree across) within this many times its radius.
-const GLOBE_WITHIN = 100;
+export const GLOBE_WITHIN = 100;
 
 /**
  * Half the way: `u` (0…1) out from `near` (high over a world, centre `c`) to

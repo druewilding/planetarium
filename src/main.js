@@ -46,7 +46,7 @@ import { createMilkyWay } from "./scene/milkyway.js";
 import { createMoonOrbits } from "./scene/moonorbits.js";
 import { createOrbits } from "./scene/orbits.js";
 import { createOverlays } from "./scene/overlays.js";
-import { createPlanetDiscs, discExtent } from "./scene/planets.js";
+import { createPlanetDiscs, discExtent, discFade } from "./scene/planets.js";
 import { createPlanetPoints, createPointsMaterial, createStars } from "./scene/points.js";
 import { pathOn, towardsFrom } from "./sites.js";
 import {
@@ -79,7 +79,7 @@ import { createLayersPanel, createSearch } from "./ui/panels.js";
 import { createSensor, sensorSupported } from "./ui/sensor.js";
 import { createTimebar } from "./ui/timebar.js";
 import { createView, DEFAULT_FOV, MAX_FOV, MIN_FOV, orbitFov, overviewZoom } from "./ui/view.js";
-import { glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
+import { glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
   isPlanetWorld,
@@ -1546,6 +1546,29 @@ async function main() {
   /** The globe drawn for the world below you while you're up: the Earth's, the Moon's or Mercury's. */
   const globe = () => ({ earth, moon: moonGlobe, mercury: mercuryGlobe })[world];
   /**
+   * On the way to a world, before you change over to it (see glide): between the
+   * planets, it's drawn as its own globe already, at its true size, taking over
+   * from its point of light as it grows to a few pixels across, as a planet's disc
+   * does. Then there's nothing to swap when you get there: { id, globe, point }
+   * (how far each has faded in), or null. (The point lingers, fading out only as
+   * you change over: a globe a pixel or two across that's mostly night side is much
+   * dimmer than the point, which has all its light in it.)
+   * (Between the Earth and the Moon you change over halfway, with both big already.)
+   */
+  function arriving() {
+    const v = aloft.voyage;
+    if (!v || v.stage !== "glide" || world === v.to || !(isPlanetWorld(v.to) || isPlanetWorld(world))) return null;
+    const c = WORLDS[v.to].centre(clock.ms);
+    const you = youFromEarth();
+    const km = Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM;
+    const R = WORLDS[v.to].radiusKm;
+    return {
+      id: v.to,
+      globe: discFade(Math.asin(Math.min(1, R / km)), pxPerRad()),
+      point: THREE.MathUtils.smoothstep(km / R, GLOBE_WITHIN, 3 * GLOBE_WITHIN),
+    };
+  }
+  /**
    * Aim the globes, turned as they are right now: the Earth below you (or, from the
    * Moon, in the sky), and the Moon below you up above it.
    */
@@ -1559,6 +1582,8 @@ async function main() {
     const frame = sky.eqjToWorld;
     const sun = A.GeoVector(Body.Sun, time, true);
     const moonC = A.GeoMoon(time);
+    const ahead = arriving();
+    const fadingIn = (id) => ahead?.id === id && ahead.globe > 0;
     /** One globe: `centre` from the Earth's (AU), seen from you; `other`, what might shade it. */
     function aim(g, id, centre, other, extra) {
       const R = WORLDS[id].radiusKm;
@@ -1578,12 +1603,13 @@ async function main() {
         moonPos: rel(other).applyMatrix4(frame).multiplyScalar(inRadii),
         sunE,
         airGlow,
+        alpha: ahead?.id === id ? ahead.globe : 1,
         ...extra,
       });
     }
     // The Earth: below you, up above it, or in the sky, from the Moon.
     // (From Mercury it's a point of light, drawn with the planets: see farPoints.)
-    earth.mesh.visible = onMoon() || (world === "earth" && isAloft() && aloft.km > 0.005);
+    earth.mesh.visible = onMoon() || (world === "earth" && isAloft() && aloft.km > 0.005) || fadingIn("earth");
     if (earth.mesh.visible) {
       if (onMoon()) {
         // From the Moon it's a small bright disc, and the eye adapts to it, as to the
@@ -1598,7 +1624,12 @@ async function main() {
       } else {
         // (Close up, the sharp patch goes where the middle of the view meets it.)
         const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        // Far off, small in the view, it no longer sets the eye (see earthLight): then the
+        // eye adapts to it as to the Moon in the night sky, as it does from the Moon. (Close
+        // up, it's what the eye's adapted to anyway.)
+        const peak = (0.3 * sunE) / Math.PI;
         aim(earth, "earth", { x: 0, y: 0, z: 0 }, moonC, {
+          local: Math.min(1, 1.2 / (peak * exposure)),
           look,
           pxRad: 1 / pxPerRad(),
           halfFov: (view.state.fov / 2) * D2R,
@@ -1606,7 +1637,7 @@ async function main() {
       }
     }
     // The Moon below you, up above it (standing on it, it's the ground).
-    moonGlobe.mesh.visible = onMoon() && isAloft() && aloft.km > 0.005;
+    moonGlobe.mesh.visible = (onMoon() && isAloft() && aloft.km > 0.005) || fadingIn("moon");
     if (moonGlobe.mesh.visible) {
       const earthshine = earthshineLux(earthFrom(moonC, clock.ms));
       // The eye adapts to it as to the Moon from the Earth (see bodies.js), however much of
@@ -1615,7 +1646,7 @@ async function main() {
       aim(moonGlobe, "moon", moonC, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, earthshine, local });
     }
     // Mercury below you, up above it. (Nothing to shade it: the Earth's never between it and the Sun.)
-    mercuryGlobe.mesh.visible = world === "mercury" && isAloft() && aloft.km > 0.005;
+    mercuryGlobe.mesh.visible = (world === "mercury" && isAloft() && aloft.km > 0.005) || fadingIn("mercury");
     if (mercuryGlobe.mesh.visible) {
       const local = Math.min(1, 0.9 / (2500 * exposure));
       const c = WORLDS.mercury.centre(clock.ms);
@@ -3134,6 +3165,9 @@ async function main() {
         Math.max(0, (rho + corner - look.angleTo(aloft.belowDir)) / (2 * Math.min(rho, corner)))
       );
       const fills = overlap * Math.min(1, (rho / half) ** 2);
+      // (Only once it's a good part of the view: far off, a small bright globe is lit for
+      // the eye on its own, as a planet is, rather than darkening the whole sky.)
+      const sizeable = smooth(0.02, 0.1, rho / half);
       // (How much of the Earth you can see is sunlit: see litPartInView.)
       const sunAway = Math.acos(Math.max(-1, Math.min(1, -sky.sun.trueDir.dot(aloft.belowDir))));
       const sunlit = litPartInView(aloft.belowRadius, sunAway);
@@ -3147,7 +3181,10 @@ async function main() {
       const near = ground == null ? 0.25 : 0.03 + 1.4 * ground;
       const albedo = offEarth() ? 0.12 : near + (0.25 - near) * smooth(2000, 20000, km);
       earthLight =
-        smooth(1, 40, km) * ((albedo * sunE) / Math.PI) * (0.85 * Math.sqrt(overlap) + 0.15 * fills) * sunlit;
+        smooth(1, 40, km) *
+        ((albedo * sunE) / Math.PI) *
+        (0.85 * Math.sqrt(overlap) * sizeable + 0.15 * fills) *
+        sunlit;
       adapt += earthLight;
     }
     // The constant stops the eye "turning up the gain" too far on dark nights; without
@@ -3212,11 +3249,15 @@ async function main() {
     // On it, or over it (where it's drawn as the globe below you). From Mercury, it's a
     // point of light by the Earth (see farPoints).
     if (offEarth()) moon.mesh.visible = moon.glow.visible = false;
+    // (The world you're flying to: its globe takes over from its point, not its disc.)
+    const ahead = arriving();
+    const isAhead = (p) => ahead?.id === p.id.toLowerCase();
     const discs = planetDiscs.update(sky.planets, sky, {
       scale: bodyScale(),
       pxPerRad: pxPerRad(),
       exposure,
       light: (p) => {
+        if (isAhead(p)) return { shown: false };
         const through = throughEarth(p);
         return {
           shown: through || isAloft() || p.alt > -3,
@@ -3226,7 +3267,10 @@ async function main() {
         };
       },
     });
-    planetPoints.update(sky.planets, discs);
+    planetPoints.update(
+      sky.planets,
+      discs.map((f, i) => (isAhead(sky.planets[i]) ? 1 - ahead.point : f))
+    );
     // (From Mercury: the Earth and the Moon.)
     farPoints.points.visible = farDiscs.group.visible = !!sky.far && !glasses;
     if (sky.far) {
@@ -3234,9 +3278,12 @@ async function main() {
         scale: bodyScale(),
         pxPerRad: pxPerRad(),
         exposure,
-        light: (p) => ({ shown: isAloft() || p.alt > -3, transmit: [1, 1, 1] }),
+        light: (p) => (isAhead(p) ? { shown: false } : { shown: isAloft() || p.alt > -3, transmit: [1, 1, 1] }),
       });
-      farPoints.update(sky.far, far);
+      farPoints.update(
+        sky.far,
+        far.map((f, i) => (isAhead(sky.far[i]) ? 1 - ahead.point : f))
+      );
     }
     satellitesShown = updateSatellites();
     updateCraft();

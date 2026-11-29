@@ -55,6 +55,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     // The eye adapts to a bright globe in a dark sky, as to the Moon from the Earth:
     // how much to dim it by (1, when it's what the eye's adapted to anyway).
     uLocal: { value: 1 },
+    // Fading in (0…1): a world you're flying to, taking over from its point of light.
+    uAlpha: { value: 1 },
     // The sharp patch close up (see earthpatch.js): its top-left tile, how many across,
     // and how many tiles round the world at its zoom.
     uPatchDay: { value: null },
@@ -88,6 +90,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       uniform vec2 uMapSize;
       uniform float uEarthshine;
       uniform float uLocal;
+      uniform float uAlpha;
 
       // How much of the Sun shows from a point p on the Earth (in Earth radii, from
       // its centre): where the Moon covers it, that's the Moon's shadow. The
@@ -265,7 +268,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           // two separately, as it does seeing the dark side of a crescent Moon from home,
           // so it's a faint glow wherever the Moon is in the view.)
           vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(n) + uEarthshine * ce * ${EARTHSHINE_SEEN.toFixed(1)});
-          gl_FragColor = display(M * uLocal);
+          gl_FragColor = vec4(display(M * uLocal).rgb, uAlpha);
           return;
         }
         // Under the Moon's shadow, less: squared, so the soft outer shadow (where the
@@ -324,7 +327,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float slant = 8.0 / max(dot(n, -d), 0.03); // km of dense air above that spot, along the line of sight
         float haze = (1.0 - exp(-min(dist, slant) / 150.0)) * uAirGlow;
         L = mix(L, skyAt(normalize(vec3(d.x, 0.003, d.z))), haze);
-        gl_FragColor = display(L * uLocal, uScotopic * (1.0 - cityLight));
+        gl_FragColor = vec4(display(L * uLocal, uScotopic * (1.0 - cityLight)).rgb, uAlpha);
       }
     `,
     side: THREE.BackSide,
@@ -367,7 +370,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
             vec3 L = colour * uSunE / PI * 0.06 * (1.0 - exp(-air)) * lit;
             L += vec3(0.35, 1.0, 0.45) * 0.015 * exp(-pow((above - 95.0) / 6.0, 2.0)) * (1.0 - lit);
             // (In the air yourself, the sky's own glow is all around: none of this.)
-            gl_FragColor = display(L * uLocal * (1.0 - uAirGlow));
+            gl_FragColor = vec4(display(L * uLocal * (1.0 - uAirGlow)).rgb, uAlpha);
           }
         `,
         side: THREE.BackSide,
@@ -426,6 +429,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
    * radii; toEarth: Matrix3 from the world frame to its own axes; sunDir, sunE;
    * sunDist: to the Sun, and moonPos: the other one (the Moon, or the Earth) from
    * its centre (world frame), both in its radii. earthshine: on the Moon, lux.
+   * alpha: how far it's faded in (a world you're flying to: see arriving in main.js).
    * look: the middle of your view (a world direction), pxRad: how much of it a
    * pixel of the screen spans and halfFov: half the view's height (radians), for
    * the sharp patch close up (leave them out for none).
@@ -441,12 +445,16 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     moonPos,
     earthshine = 0,
     local = 1,
+    alpha = 1,
     look = null,
     pxRad = 0,
     halfFov = Math.PI / 4,
   }) {
     uniforms.uEarthshine.value = earthshine;
     uniforms.uLocal.value = local;
+    uniforms.uAlpha.value = alpha;
+    // (Only blended while it fades in: otherwise it hides what's behind it outright.)
+    material.transparent = alpha < 1;
     if (sunDist) uniforms.uSunDist.value = sunDist;
     if (moonPos) uniforms.uMoonPos.value.copy(moonPos);
     uniforms.uAirGlow.value = airGlow;

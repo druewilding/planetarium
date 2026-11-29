@@ -171,7 +171,7 @@ sky with no connection (the hills and place names need one the first time you vi
   slowly; and the Earth's card has **Go there** too, flying you back to where you left.
 - **Go to Mercury:** Mercury's card has **Go there** too, from the Earth or the Moon, and on Mercury the Earth's
   and the Moon's cards fly you back to either. Between the planets the flight swings out round the Sun if it's in
-  the way, never nearer it than 0.2 AU. You come down where the Earth (or the Moon) is straight overhead, and the
+  the way, never nearer it than 0.2 AU, and where you're going grows from a point of light into its globe. You come down where the Earth (or the Moon) is straight overhead, and the
   clock keeps the time back home. From Mercury the sky is worked out from there: where everything is as its light
   arrives (the Earth's light takes 4 to 12 minutes), and how bright the planets are, lit as they are seen from
   Mercury (checked against JPL Horizons). The Sun is two to three times as wide as from the Earth, and up to ten times as
