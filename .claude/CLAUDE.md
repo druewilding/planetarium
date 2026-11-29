@@ -107,7 +107,8 @@ first.
   area"), or leave it out. Sentence case. Curly apostrophes (’) in visible text.
 - Notes in the info panel link any planet, moon, constellation, named star or named deep-sky object they mention, by
   name (`linkMentions`), so write names out in full.
-- Speeds of time are capped at ±12 hours a second.
+- Speeds of time are capped at ±12 hours a second: anything faster on the Earth felt sickening (see `PLAN.md` for
+  letting it run faster where the sky turns more slowly).
 
 ## Other places
 
