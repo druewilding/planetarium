@@ -1895,7 +1895,8 @@ async function main() {
     // (Over a planet, it hides the orbits behind it, as the Earth and the Moon do.)
     const c = onPlanet() && isAloft() ? WORLDS[world].centre(clock.ms) : null;
     const below = c && { x: c.x - you.x, y: c.y - you.y, z: c.z - you.z, radius: globeRadiusKm(world) / AU_KM };
-    const { o } = orbits.update(clock.ms, you, on, below);
+    // (Drawn again once they'd shift by half a pixel: zoomed right in from far off, often.)
+    const { o } = orbits.update(clock.ms, you, on, below, { fine: Math.min(0.002, 0.5 / pxPerRad()) });
     if (on.months) monthMarks = orbits.monthMarks(o, you);
   }
 

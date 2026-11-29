@@ -18,6 +18,7 @@ import * as THREE from "three";
 
 import { A, AU_KM, Body, PLANETS } from "../astro.js";
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM } from "../constants.js";
+import { LIGHT_SPEED_KM_S } from "../space.js";
 import { lines } from "./lines.js";
 
 const DAY = 86400000;
@@ -300,8 +301,10 @@ export function createOrbits(shared, glsl) {
   /**
    * `below`: up above a planet (Mercury, Venus), its centre from you (AU) and its
    * `radius` (AU, as its globe's drawn), for it to hide what's behind it; else null.
+   * `fine`: how far (radians) the orbits round the Earth may shift on the sky before
+   * they're drawn again: well under a pixel, zoomed right in on them from far off.
    */
-  function update(ms, you, on, below = null) {
+  function update(ms, you, on, below = null, { fine = 0.002 } = {}) {
     const earthNow = A.HelioVector(Body.Earth, new Date(ms));
     const o = { x: earthNow.x + you.x, y: earthNow.y + you.y, z: earthNow.z + you.z }; // you, from the Sun
     const e = { x: -you.x, y: -you.y, z: -you.z }; // the Earth's centre, from you
@@ -349,7 +352,7 @@ export function createOrbits(shared, glsl) {
       if (earth.ring && Math.abs(ms - earth.ring.epoch) > 2 * YEAR) earth.ring = earth.drawnFrom = null;
       const c = (earth.ring ??= sample(ms, (PERIOD.Earth * DAY) / 366, 366, helio(Body.Earth)));
       // It passes right by you (through the Earth), so it looks different sooner.
-      if (moved(earth, o, height * 0.002)) {
+      if (moved(earth, o, height * fine)) {
         // You're right beside the Earth's orbit, so make the curve go exactly through the Earth.
         const s = indexAt(c, ms);
         const at = pointAt({ ...c, fix: null }, s, [0, 0, 0]);
@@ -379,8 +382,14 @@ export function createOrbits(shared, glsl) {
         moon.ring.centre = centre;
         moon.drawnFrom = null;
       }
-      if (moved(moon, you, height * 0.002)) draw(moon, moon.ring, you, e);
-      const dir = labelAt(moon.ring, indexAt(moon.ring, ms + 4 * DAY), you, e);
+      // Round the Earth where you see it: from far off (from another planet, say), where it
+      // was when the light you see left it, as the Moon is drawn too. (Nearby, a few km.)
+      const lightMs = (height * AU_KM * 1000) / LIGHT_SPEED_KM_S;
+      const then = A.HelioVector(Body.Earth, new Date(ms - lightMs));
+      const seen = { x: you.x + earthNow.x - then.x, y: you.y + earthNow.y - then.y, z: you.z + earthNow.z - then.z };
+      const eSeen = { x: -seen.x, y: -seen.y, z: -seen.z };
+      if (moved(moon, seen, height * fine)) draw(moon, moon.ring, seen, eSeen);
+      const dir = labelAt(moon.ring, indexAt(moon.ring, ms + 4 * DAY), seen, eSeen);
       if (dir) names.push({ key: "orbitMoon", text: "Moon’s orbit", cls: "orbit moon", dir });
     }
 
