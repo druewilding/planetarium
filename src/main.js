@@ -845,6 +845,8 @@ async function main() {
       ms: clock.ms,
       selection,
       canLook: canLookAtSelection(),
+      // (Why not, if it's the clouds or the world below you: see hiddenBy.)
+      hiddenBy: hiddenBy(),
       backTo: trail.peek()?.name ?? null,
       // Chosen while you're up above it: the world below you.
       below: isAloft() && isWorldBelow(selection) ? belowFacts() : null,
@@ -2182,7 +2184,20 @@ async function main() {
    * the Earth, always.
    */
   const lookTmp = new THREE.Vector3();
+  /**
+   * What hides the selection from you, besides the land: "clouds" (in or under Venus's,
+   * which hide the whole sky) or "world" (up above, the world below you is in the way).
+   * Null if nothing does, or for the world below you and places on the ground.
+   */
+  function hiddenBy() {
+    if (!selection || !sky || selection.type === "feature" || isWorldBelow(selection)) return null;
+    if (cloudVeil > 0.5) return "clouds";
+    if (!isAloft()) return null;
+    const d = selectionDir();
+    return d && d.angleTo(aloft.belowDir) < aloft.belowRadius ? "world" : null;
+  }
   function canLookAtSelection() {
+    if (hiddenBy()) return false;
     if (selection?.type === "spacecraft") {
       if (aloft.ride?.id === selection.id && aloft.ride.stage === "aboard") return false;
       // (Where it is isn't known at this time: there's nowhere to turn to.)

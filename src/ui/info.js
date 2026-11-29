@@ -114,6 +114,13 @@ const FEATURE_KIND = {
   mast: "Mast",
 };
 const OUT_OF_SIGHT = "Out of sight from here: below the horizon, or behind the hills";
+/** Why you can't look at it, when it's not the land in the way (see hiddenBy in main.js). */
+const hiddenWhy = (s) =>
+  s.hiddenBy === "clouds"
+    ? "Hidden by the clouds, which hide the whole sky from here"
+    : s.hiddenBy === "world"
+      ? `Behind ${WORLDS[s.standingOn].planet ? WORLDS[s.standingOn].name : `the ${WORLDS[s.standingOn].name}`} from here`
+      : null;
 const WAYS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const NO_PLANETS = "<p class=note>None above the horizon right now.</p>";
 const STARS_TIP =
@@ -2173,7 +2180,7 @@ export function createInfo({
       head: `${backButton(s.backTo)}<div class="info-heading"><h3>${esc(title)}</h3><p class="kind">${kindHtml}</p></div>${s.backTo ? OVERVIEW_BUTTON : ""}`,
       body: linkNotes(body, sel),
       foot: `<div class="info-actions">
-        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT}"` : ""}>Look at it</button>
+        <button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : (hiddenWhy(s) ?? (sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT))}"` : ""}>Look at it</button>
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
         ${sel.type === "earth" && offEarth(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
