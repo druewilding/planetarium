@@ -125,8 +125,11 @@ function altitudeOf(world, dir, lat, lon, ms) {
  * Earth: from Mercury the Sun is well over a degree and a half across, and can
  * take days to come up. (`towards` must then give the real distance, in AU.)
  * `highest` is still its middle.
+ *
+ * `backDays` looks back that far too, so a stop or a noon going on now counts:
+ * `still.from` (and `highest.ms`, at a noon stop) can be before `start`.
  */
-export function riseSetOn(world, place, towards, start, { days = 30, stepHours = 3, radiusKm = 0 } = {}) {
+export function riseSetOn(world, place, towards, start, { days = 30, stepHours = 3, radiusKm = 0, backDays = 0 } = {}) {
   const { lat, lon } = place;
   const centreAt = (ms) => altitudeOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
   /** How high its top edge is (its middle, for a point). */
@@ -195,13 +198,20 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
     return refine(first >= 0 ? first : samples.reduce((best, x, i) => (x.alt > samples[best].alt ? i : best), 0));
   };
   if (always) return { rise, set, highest: fallback(), always };
-  // Each stretch it's up for, in turn, as [a, b] (sample indices).
+  // (Looking back `backDays` too, for a noon or a stop that's going on now: on Mercury, the
+  // Sun can be standing still overhead for a couple of weeks.)
+  const earlier = [];
+  for (let ms = start - Math.floor((backDays * 86400000) / step) * step; ms < start; ms += step) {
+    earlier.push({ ms, alt: altAt(ms) });
+  }
+  const all = [...earlier, ...samples];
+  // Each stretch it's up for, in turn, as [a, b] (indices in `all`), from the one it's in now.
   const stretches = [];
-  for (let i = 0; i < samples.length; i++) {
-    if (samples[i].alt <= 0 || (i > 0 && samples[i - 1].alt > 0)) continue;
+  for (let i = 0; i < all.length; i++) {
+    if (all[i].alt <= 0 || (i > 0 && all[i - 1].alt > 0)) continue;
     let j = i;
-    while (j < samples.length - 1 && samples[j + 1].alt > 0) j++;
-    stretches.push([i, j]);
+    while (j < all.length - 1 && all[j + 1].alt > 0) j++;
+    if (all[j].ms >= start) stretches.push([i, j]);
   }
   const local = (ms) => localOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
   const eastAt = (ms) => eastOf(world, towards(ms, positionOn(world, lat, lon, ms)), lat, lon, ms);
@@ -209,7 +219,7 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
   const noonsIn = ([a, b]) => {
     const noons = [];
     for (let i = a; i < b; i++) {
-      let [ta, tb] = [samples[i].ms, samples[i + 1].ms];
+      let [ta, tb] = [all[i].ms, all[i + 1].ms];
       const ea = eastAt(ta);
       if (Math.sign(ea) === Math.sign(eastAt(tb))) continue;
       while (tb - ta > 60000) {
@@ -224,13 +234,15 @@ export function riseSetOn(world, place, towards, start, { days = 30, stepHours =
   };
   // Highest is the next noon while it's up: in the stretch it's in, if that's still to
   // come, or else the next one's. Usually once; on Mercury, where the Sun stops and goes
-  // back for a while overhead, it crosses three times, and it's the middle of them.
+  // back for a while overhead, it crosses three times, and it's the middle of them (even
+  // if that's gone by, while it's still standing there). A stop that's over doesn't count.
   let highest = null;
   let still = null;
   for (const s of stretches) {
-    still ??= stillIn(samples.slice(s[0], s[1] + 1), (ms) => local(ms).hourAngle, local);
+    const stop = stillIn(all.slice(s[0], s[1] + 1), (ms) => local(ms).hourAngle, local);
+    if (stop && stop.to > start) still ??= stop;
     const noons = noonsIn(s);
-    if (!noons.length) continue;
+    if (!noons.length || noons[noons.length - 1] < start) continue;
     const ms = noons.length < 2 ? noons[0] : (noons[0] + noons[noons.length - 1]) / 2;
     highest = { ms, alt: Math.max(...[ms, ...noons].map(centreAt)) };
     break;

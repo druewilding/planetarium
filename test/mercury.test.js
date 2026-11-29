@@ -198,6 +198,25 @@ describe("the Sun standing still", () => {
     expect(later.still.from).toBeGreaterThan(Date.parse("2027-04-24"));
   });
 
+  it("knows when it's standing still now, looking back for when it began", () => {
+    const now = PERIHELION + 4 * 86400000;
+    const during = riseSetOn("mercury", { lat: 0, lon: 0 }, sun, now, { days: 180, stepHours: 12, backDays: 20 });
+    const before = at(0, 0);
+    expect(Math.abs(during.still.from - before.still.from)).toBeLessThan(3600000);
+    expect(Math.abs(during.still.to - before.still.to)).toBeLessThan(3600000);
+    expect(during.still.from).toBeLessThan(now);
+    // Highest is the middle of it still, gone by, not the last time it crosses overhead.
+    expect(Math.abs(during.highest.ms - before.highest.ms)).toBeLessThan(3600000);
+    // Once it's over, it's not standing still any more, and Highest is the next noon.
+    const after = riseSetOn("mercury", { lat: 0, lon: 0 }, sun, before.still.to + 86400000, {
+      days: 400,
+      stepHours: 12,
+      backDays: 20,
+    });
+    expect(after.still?.ms ?? Infinity).toBeGreaterThan(before.still.to);
+    expect((after.highest.ms - before.highest.ms) / 86400000).toBeCloseTo(175.94, -1);
+  });
+
   it("knows a stop at noon from one in the afternoon", () => {
     expect(at(0, 0).still.part).toBe("noon");
     expect(at(54.4398, -149.8795).still.part).toBe("afternoon");

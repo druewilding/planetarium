@@ -351,8 +351,9 @@ export function createInfo({
   /** Which way a body is, from where you stand: out among the planets, its light takes minutes to come. */
   const towardsOf = (s, body) => (onPlanet(s) ? towardsFrom(body) : towardsBody(body));
   // How far ahead to look for rises and sets, and how often: a month on the Moon,
-  // half a year on Mercury (where the Sun takes 176 days to go round).
-  const SEARCH = { moon: { days: 30, stepHours: 3 }, mercury: { days: 180, stepHours: 12 } };
+  // half a year on Mercury (where the Sun takes 176 days to go round), looking back a few
+  // weeks there too, for the Sun standing still now.
+  const SEARCH = { moon: { days: 30, stepHours: 3 }, mercury: { days: 180, stepHours: 12, backDays: 20 } };
   const RADIUS_KM = { sun: SUN_RADIUS_KM, earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM };
 
   /**
@@ -370,7 +371,12 @@ export function createInfo({
       // (Up when its top edge is: the Sun, the Earth and the Moon are discs.)
       const radiusKm = RADIUS_KM[key] ?? 0;
       const found = riseSetOn(s.standingOn, spot, towards, ms, { ...SEARCH[s.standingOn], radiusKm });
-      const until = Math.min(ms + DAY, ...[found.rise, found.set, found.highest.ms].filter((v) => v != null && v > ms));
+      const until = Math.min(
+        ms + DAY,
+        ...[found.rise, found.set, found.highest.ms, found.still?.from, found.still?.to].filter(
+          (v) => v != null && v > ms
+        )
+      );
       if (moonTimes.size > 64) moonTimes.clear();
       kept = { from: ms, until, rs: found };
       moonTimes.set(id, kept);
@@ -387,7 +393,11 @@ export function createInfo({
     // sky it loops over to when it leaves it, each a button. In order with the highest.)
     const still = rs.still;
     if (still) {
-      const span = spanButtons(what, still.from, still.to, loc, ms).join(" – ");
+      // (Going on now: until when.)
+      const span =
+        still.from <= ms
+          ? `Now, until ${spanButtons(what, still.from, still.to, loc, ms)[1]}`
+          : spanButtons(what, still.from, still.to, loc, ms).join(" – ");
       const where = still.alt > 89 ? "overhead" : `${Math.round(still.alt)}° up, ${compassPoint(still.az)}`;
       const row = `<dt>Stands still</dt><dd>${span} · ${where}</dd>`;
       highest = still.ms < rs.highest.ms ? row + highest : highest + row;
