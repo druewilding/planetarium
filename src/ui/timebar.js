@@ -329,7 +329,7 @@ export function createTimebar({ clock, getLocation, onEclipse }) {
     if (s.event) seasonEl.title = `${s.event} at ${formatTime(s.eventTime, loc)}: ${s.eventMeaning}.`;
     else if (s.tropical)
       seasonEl.title =
-        "Close to the equator the Sun is high all year, so there's no real summer or winter. Many places have wet and dry seasons instead.";
+        "Close to the equator the Sun is high all year, so there’s no real summer or winter. Many places have wet and dry seasons instead.";
     else
       seasonEl.title = `Astronomical ${s.name} in the ${loc.lat < 0 ? "southern" : "northern"} hemisphere: ${formatDate(s.start, loc)} – ${formatDate(s.end, loc)}`;
   }

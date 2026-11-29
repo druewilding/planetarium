@@ -217,7 +217,7 @@ export function createLayersPanel({ onChange }) {
   notes.href = `https://github.com/druewilding/planetarium/releases/tag/v${VERSION}`;
   notes.target = "_blank";
   notes.rel = "noopener";
-  notes.title = "What's new in this version";
+  notes.title = "What’s new in this version";
   notes.textContent = `Planetarium ${VERSION}`;
   version.appendChild(notes);
   document.getElementById("layers-foot").appendChild(version);
@@ -253,7 +253,8 @@ export function createLayersPanel({ onChange }) {
   return { layers, setPlace };
 }
 
-export const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// (Accents off, and either apostrophe: "st john's" finds St. John’s.)
+export const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/’/g, "'").toLowerCase();
 
 /** What the search box looks through: each item, with the names it can be found by folded for matching. */
 export function searchRecords(items) {

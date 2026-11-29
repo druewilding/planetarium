@@ -630,13 +630,13 @@ export function createInfo({
 
   function solarRow(e, loc) {
     const covered = e.kind === "Total" ? "" : ` · ${Math.round(e.covered * 100)}% covered`;
-    const title = `Go to ${formatDateTime(e.peak, loc)}, when it's at its greatest`;
+    const title = `Go to ${formatDateTime(e.peak, loc)}, when it’s at its greatest`;
     return `<dt>${eclipseButton("sun", `${e.kind} solar`, e.peak, title)}</dt><dd>${formatYearDate(e.peak, loc)}${covered}</dd>`;
   }
 
   function lunarRow(e, loc) {
     const low = e.moonAltitude < 0 ? " · Moon rising or setting" : "";
-    const title = `Go to ${formatDateTime(e.peak, loc)}, when it's at its greatest`;
+    const title = `Go to ${formatDateTime(e.peak, loc)}, when it’s at its greatest`;
     return `<dt>${eclipseButton("moon", `${e.kind} lunar`, e.peak, title)}</dt><dd>${formatYearDate(e.peak, loc)}${low}</dd>`;
   }
 

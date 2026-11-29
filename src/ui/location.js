@@ -6,14 +6,15 @@
 import { A, Body, D2R } from "../astro.js";
 import { PLACES, sunOverhead } from "../places.js";
 
-const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// (Accents off, and either apostrophe: "st john's" finds St. John’s.)
+const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/’/g, "'").toLowerCase();
 
 // Why the browser couldn't give a location, by GeolocationPositionError code: [button text, tooltip].
 const GEO_ERRORS = {
-  1: ["Location blocked", "Allow location for this site in your browser's settings"],
+  1: ["Location blocked", "Allow location for this site in your browser’s settings"],
   2: [
-    "Can't find you",
-    "Your device can't tell where it is right now. Try again, or turn location services off and on",
+    "Can’t find you",
+    "Your device can’t tell where it is right now. Try again, or turn location services off and on",
   ],
   3: ["Timed out", "Finding your location took too long. Try again"],
 };

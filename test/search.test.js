@@ -21,6 +21,12 @@ const records = searchRecords([
 const find = (typed) => searchMatches(records, fold(typed)).map((r) => r.name);
 
 describe("the search box", () => {
+  test("finds a name with a curly apostrophe typed with a straight one, or a curly one", () => {
+    const named = searchRecords([{ name: "Becklin’s Star" }, { name: "St. John’s" }]);
+    expect(searchMatches(named, fold("becklin's"))[0].name).toBe("Becklin’s Star");
+    expect(searchMatches(named, fold("St. John’s"))[0].name).toBe("St. John’s");
+  });
+
   test("a Messier number finds its own object first, not the others that start the same", () => {
     expect(find("M1")[0]).toBe("Crab Nebula");
     expect(find("m4")[0]).toBe("M4");

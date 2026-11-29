@@ -1738,7 +1738,7 @@ async function main() {
         beforeLookUp = null;
         if (lookingUp()) view.lookTo({ fov: DEFAULT_FOV });
         if (!clock.following) clock.now(); // the real sky, right now
-        showToast("Hold your phone up to the sky. If it doesn't line up, drag sideways to turn the sky into place.");
+        showToast("Hold your phone up to the sky. If it doesn’t line up, drag sideways to turn the sky into place.");
         // No readings at all usually means a desktop browser or a blocked sensor.
         setTimeout(() => {
           if (sensor.active && !sensor.orientation(new THREE.Quaternion())) {
@@ -1749,7 +1749,7 @@ async function main() {
           }
         }, 1500);
       } catch (err) {
-        showToast(err.message || "Couldn't start the motion sensor.", 12000);
+        showToast(err.message || "Couldn’t start the motion sensor.", 12000);
       }
     });
   }
@@ -1845,7 +1845,7 @@ async function main() {
     // (No body: stay on the world you're on. One that isn't here yet: the Earth.)
     const to = !l.body ? world : WORLDS[l.body] ? l.body : "earth";
     if (l.body && !WORLDS[l.body]) {
-      showToast(`Standing on ${capitalise(l.body)} isn't possible yet, so here's the sky from Earth.`, 8000);
+      showToast(`Standing on ${capitalise(l.body)} isn’t possible yet, so here’s the sky from Earth.`, 8000);
     }
     if (l.time != null) clock.set(l.time, { animate });
     if (to !== world && !l.place) {
@@ -1943,7 +1943,7 @@ async function main() {
     }
     try {
       await navigator.clipboard.writeText(url);
-      showToast("Link copied. Send it to a friend and they'll see this sky.");
+      showToast("Link copied. Send it to a friend and they’ll see this sky.");
     } catch {
       window.prompt("Copy this link to share this sky:", url);
     }
