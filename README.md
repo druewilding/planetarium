@@ -245,7 +245,7 @@ sky with no connection (the hills and place names need one the first time you vi
   moves, like a telescope's motor drive, so it stays in view with time sped up or zoomed right in (the Earth and
   Moon from Venus, say, or the ISS crossing the sky). A **Following …** button by the compass says what it's
   following, and its card's **Look at it** says **Following**; tap either to stop. Zooming keeps it going; turning the view yourself (or Reset view, Look up or Face the
-  Earth turning it), choosing something else, or it going out of sight lets it go. If something's hidden (behind the hills, the world below
+  Earth turning it), choosing something else, or it going out of sight lets it go; going out of sight, a note says why (it set, or went behind the hills, the world below or the clouds). If something's hidden (behind the hills, the world below
   you, or Venus's clouds), you face its way with the hills, the world's edge or the clouds in view, and **Look at
   it** is greyed out, its tooltip saying why.
   The back arrow at the top of a card retraces your steps: go from Saturn to Tethys, and from there to Dione, and it

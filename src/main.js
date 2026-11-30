@@ -92,6 +92,7 @@ import {
   createView,
   DEFAULT_FOV,
   driveGoesOn,
+  lostSightText,
   MAX_FOV,
   MIN_FOV,
   orbitFov,
@@ -2438,7 +2439,11 @@ async function main() {
     if (!goesOn) {
       // (Gone out of sight, and not turned away from: zoom back out, facing where it went.)
       const lost = same && d && view.turnedAt() <= drive.since && (behindLand(d, 0) || hiddenBy());
+      // (Why: on the ground, it set, unless the land rises a degree or more where it went.)
+      const why = lost && (hiddenBy() ?? (skylineAlt(altAz(d).az) >= 1 ? "hills" : "set"));
+      const sel = drive.sel;
       stopDrive();
+      if (lost) showToast(lostSightText(sel, why, theWorld(world)), 6000);
       if (lost && !sensor.active)
         view.lookTo(
           outOfSightView({
