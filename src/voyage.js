@@ -10,9 +10,11 @@
 // only close to it: to land on the far side of the Earth, say, you come in
 // towards it, and then fly round over it.
 //
-// Or it can end at a point in space that moves (a spacecraft: the trip's
-// `to.at`, its position at any instant), from the Moon to the Webb telescope,
-// say: then it heads straight for it, not for the Earth first.
+// Or it can end at a point in space (where a spacecraft is as the glide sets
+// off: the trip's `to.pos`), from the Moon to the Webb telescope, say: then it
+// heads straight for it, not for the Earth first. (A fixed point, not the craft
+// itself: with time running fast, a low orbit would whip the whole way round the
+// Earth many times over. The ride catches it up from there.)
 
 import { A, AU_KM } from "./astro.js";
 import { positionOn, slerp, WORLDS } from "./worlds.js";
@@ -95,7 +97,7 @@ export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity)
 
 /** Where the trip ends at the instant `ms` (J2000, AU, from the Earth's centre). */
 function endOf({ to, toKm }, ms) {
-  return to.at ? to.at(ms) : positionOn(to.world, to.lat, to.lon, ms, toKm);
+  return to.pos ?? positionOn(to.world, to.lat, to.lon, ms, toKm);
 }
 
 /**
@@ -134,7 +136,7 @@ function midway(trip, ms) {
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
   const a = positionOn(from.world, from.lat, from.lon, ms, km);
-  if (to.at) {
+  if (to.pos) {
     const b = endOf(trip, ms);
     return { mid: clearOfSun({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, a, b, ms), ahead: false };
   }

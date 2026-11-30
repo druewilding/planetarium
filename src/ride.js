@@ -92,10 +92,11 @@ export function approachPoint(from, to, k) {
  * How much of the longest flight across (0.35…1) the hop from `from` to `to`
  * (from the Earth's centre, any units) takes: all of it halfway round the Earth,
  * or out from near it to L2; a third of it for a short hop along an orbit, or to
- * catch up with one you've almost reached.
+ * catch up with one you've almost reached. But as long as it takes to turn the
+ * view `turn` (radians) to the ride's, at the pace of a half turn in the whole.
  */
-export function approachShare(from, to) {
+export function approachShare(from, to, turn = 0) {
   const angle = Math.acos(Math.max(-1, Math.min(1, dot(unit(from), unit(to)))));
   const out = Math.abs(Math.log10(len(to) / len(from)));
-  return Math.max(0.35, Math.min(1, Math.max(angle / Math.PI, out / 2)));
+  return Math.max(0.35, Math.min(1, Math.max(angle / Math.PI, out / 2, turn / Math.PI)));
 }

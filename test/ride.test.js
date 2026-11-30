@@ -124,6 +124,12 @@ describe("approachShare", () => {
     expect(approachShare({ x: R + 430, y: 1, z: 0 }, iss)).toBe(0.35);
   });
 
+  it("takes long enough to turn the view round to the ride's", () => {
+    expect(approachShare(iss, iss, Math.PI)).toBe(1);
+    expect(approachShare(iss, iss, Math.PI / 2)).toBeCloseTo(0.5, 6);
+    expect(approachShare(iss, iss, 0.1)).toBe(0.35);
+  });
+
   it("grows with the way round", () => {
     const at = (a) => ({ x: (R + 420) * Math.cos(a), y: (R + 420) * Math.sin(a), z: 0 });
     expect(approachShare(at(2), iss)).toBeGreaterThan(approachShare(at(1.5), iss));

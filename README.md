@@ -109,7 +109,8 @@ sky with no connection (the hills and place names need one the first time you vi
   for what it really did).
 - **Riding a spacecraft:** **Go there** on a spacecraft's card flies you up to it and catches it up wherever it's got to:
   from the ground, rising as in Lift off only as high as its orbit, then sweeping round the Earth to meet it; from the
-  Moon, Mercury or Venus, straight across to it, out to the Webb telescope without going by the Earth. On the ISS, Tiangong or Hubble you go round the Earth with it,
+  Moon, Mercury or Venus, across to high over the Earth where it is and on down to it, or, to the Webb telescope,
+  straight out to it without going by the Earth. On the ISS, Tiangong or Hubble you go round the Earth with it,
   turning with its orbit as the crew do: the Earth stays below you, the way it's flying stays ahead, and the stars
   stream past, once round every hour and a half. Out with the Webb telescope you float still against the stars, the
   Earth small below you with the Moon's orbit round it. The height buttons are off while you ride; **Land** brings you
