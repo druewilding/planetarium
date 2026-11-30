@@ -9,6 +9,7 @@ import {
   craftAt,
   craftSeen,
   groundPosition,
+  groundTrack,
   heightKm,
   knownAt,
   loadOrbits,
@@ -97,6 +98,38 @@ describe("where the ISS is", () => {
     // At the pole, the Earth's 21 km shorter radius.
     const pole = groundPosition(90, 0, 0, Date.parse("2026-11-28T12:00:00Z"));
     expect(Math.hypot(pole.x, pole.y, pole.z) * AU_KM).toBeCloseTo(6356.75, 0);
+  });
+});
+
+describe("groundTrack", () => {
+  it("puts the ISS over the point straight below it, heading the way it goes", () => {
+    // Horizons has it 34.5° north of the equator (from the Earth's centre) at noon, climbing.
+    const ms = Date.parse("2026-11-28T12:00:00Z");
+    const g = groundTrack(orbits.iss, ms);
+    expect(g.lat).toBeGreaterThan(34.5);
+    expect(g.lat).toBeLessThan(34.9);
+    // Straight up from that spot on the ground is where it is.
+    const ground = groundPosition(g.lat, g.lon, 0, ms);
+    const at = craftAt(orbits.iss, ms).pos;
+    const d = { x: at.x - ground.x, y: at.y - ground.y, z: at.z - ground.z };
+    expect(lookFrom({ lat: g.lat, lon: g.lon }, at, ms).alt).toBeGreaterThan(89.9);
+    expect(Math.hypot(d.x, d.y, d.z) * AU_KM).toBeLessThan(430);
+    // Climbing at 51.6° to the equator: north-east, a little more east for the Earth turning under it.
+    expect(g.heading).toBeGreaterThan(45);
+    expect(g.heading).toBeLessThan(60);
+  });
+
+  it("heads south-east on the way back down", () => {
+    const ms = Date.parse("2026-11-28T12:30:00Z");
+    expect(craftAt(orbits.iss, ms + 60000).pos.z).toBeLessThan(craftAt(orbits.iss, ms).pos.z);
+    const { heading } = groundTrack(orbits.iss, ms);
+    expect(heading).toBeGreaterThan(90);
+    expect(heading).toBeLessThan(180);
+  });
+
+  it("gives nothing for the Webb telescope, which isn't going round the Earth", () => {
+    expect(groundTrack({ path: [] }, 0)).toBe(null);
+    expect(groundTrack(undefined, 0)).toBe(null);
   });
 });
 

@@ -197,6 +197,32 @@ export function craftAt(orbit, ms) {
   return { pos: { x: p.x / AU_KM, y: p.y / AU_KM, z: p.z / AU_KM }, vel: v };
 }
 
+/** The point on the Earth straight below it (geodetic latitude and longitude, degrees), or null. */
+function subpoint(orbit, ms) {
+  const date = new Date(ms);
+  const pv = SGP4.propagate(orbit.satrec, date);
+  if (!pv?.position || !Number.isFinite(pv.position.x)) return null;
+  const g = SGP4.eciToGeodetic(pv.position, SGP4.gstime(date));
+  return { lat: g.latitude * R2D, lon: ((((g.longitude * R2D + 180) % 360) + 360) % 360) - 180 };
+}
+
+/**
+ * Where a spacecraft going round the Earth is over: the point straight below it
+ * ({ lat, lon }, degrees), and the compass bearing it's heading along the ground
+ * (`heading`, degrees from north, over the turning Earth). Null for one far out
+ * (the Webb telescope) or that SGP4 can't place.
+ */
+export function groundTrack(orbit, ms) {
+  if (!orbit?.satrec) return null;
+  const a = subpoint(orbit, ms);
+  const b = subpoint(orbit, ms + 10000);
+  if (!a || !b) return null;
+  const [la, lb, dl] = [a.lat * D2R, b.lat * D2R, (b.lon - a.lon) * D2R];
+  const y = Math.sin(dl) * Math.cos(lb);
+  const x = Math.cos(la) * Math.sin(lb) - Math.sin(la) * Math.cos(lb) * Math.cos(dl);
+  return { ...a, heading: (Math.atan2(y, x) * R2D + 360) % 360 };
+}
+
 /**
  * A place on the Earth's true shape (latitude and longitude in degrees, height
  * above sea level in km), from the Earth's centre (J2000, AU).

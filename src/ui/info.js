@@ -33,11 +33,12 @@ import {
   MERCURY_YEAR_DAYS,
 } from "../mercury.js";
 import { PLACES } from "../places.js";
+import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
 import { glare, moonEventsBetween, MOONS_OF, moonsOf, nextMoonEvents, SATELLITES } from "../satellites.js";
 import { seasonAt } from "../season.js";
 import { distanceOn, formatLatLon, riseSetOn, towardsFrom } from "../sites.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
-import { heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT, theName } from "../spacecraft.js";
+import { groundTrack, heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT, theName } from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
@@ -1499,6 +1500,22 @@ export function createInfo({
       : "You’re riding it: the Earth turns past below you and the stars stream by. Land to come back down.";
   }
 
+  /**
+   * What a spacecraft is flying over (a country and its continent, or a sea) and
+   * which way it's heading along the ground. The outlines are fetched the first
+   * time they're wanted; until they come, it's the latitude and longitude.
+   */
+  function overRows(orbit, ms) {
+    const g = groundTrack(orbit, ms);
+    if (!g) return "";
+    const regions = loadedRegions();
+    if (!regions) loadRegions();
+    const over = regionText(regionAt(regions, g.lat, g.lon)) ?? formatLatLon(g.lat, g.lon);
+    const heading = headingWord(g.heading);
+    return `<dt>Flying over</dt><dd title="${formatLatLon(g.lat, g.lon)}">${esc(over)}</dd>
+        <dt>Heading</dt><dd>${heading[0].toUpperCase()}${heading.slice(1)}</dd>`;
+  }
+
   /** A spacecraft going round the Earth: where it is now, and when you can see it go over. */
   function craftDetails(s, id) {
     const def = SPACECRAFT.find((d) => d.id === id);
@@ -1530,6 +1547,7 @@ export function createInfo({
         ${c.lit > 0 ? `<dt>Brightness</dt><dd>mag ${you.c.mag.toFixed(1)}</dd>` : ""}
         <dt>Distance</dt><dd>${sig(you.c.km, 3)} km from ${you.from}</dd>
         <dt>Height</dt><dd>${sig(heightKm(c.pos), 3)} km above the Earth</dd>
+        ${overRows(orbit, s.ms)}
         <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>`;
     if (offEarth(s)) return `${now}${facts}`;
     const passes = visiblePasses(s, id);

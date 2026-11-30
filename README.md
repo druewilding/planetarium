@@ -95,7 +95,8 @@ sky with no connection (the hills and place names need one the first time you vi
   [planetarium-orbits](https://github.com/druewilding/planetarium-orbits), with CelesTrak itself as a fallback) and
   worked forward with SGP4 (to within a few hundredths of a degree of JPL's
   Horizons); you're placed on the Earth's true, flattened shape, which matters with something only 400 km up. Their
-  cards say how high, how fast and how bright they are now, and list the passes you can see in the next three days
+  cards say how high, how fast and how bright they are now, which country (and continent) or sea they're over and
+  which way they're heading, and list the passes you can see in the next three days
   (sunlit, with your sky dark): tap one to go there. The overview's **Tonight** lists them too. The orbits are kept for
   offline use, and each is only trusted for ten days either side of when it was measured. **Satellites** in the
   layers turns them all off (the Webb telescope too). From far off (the Moon, or out by Webb) they're only named once you've zoomed in far enough to tell them apart from
@@ -359,6 +360,7 @@ planetarium/
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
 │   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
+│   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
 │   ├── mercury.js         # on Mercury: its places, and its days and years
 │   ├── venus.js           # on Venus: its places, and its days and years
@@ -387,7 +389,7 @@ planetarium/
 │   │   ├── moonorbits.js  # the moons' orbits round their planets, on the sky
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
-├── data/                  # stars, constellations, cities, land outlines, Webb's path (compact JSON)
+├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path (compact JSON)
 ├── textures/            # the Moon, Mercury, Venus (radar), the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
@@ -435,7 +437,7 @@ planetarium/
 - Light pollution: NASA's [Black Marble](https://earthobservatory.nasa.gov/features/NightLights) night lights (VIIRS,
   2016, public domain), as tiles from [NASA GIBS](https://www.earthdata.nasa.gov/gibs). The model is fitted to come
   out near the [World Atlas of Artificial Night Sky Brightness](https://doi.org/10.1126/sciadv.1600377) (Falchi et al. 2016)
-- Coastlines and cities: [Natural Earth](https://www.naturalearthdata.com) (public domain)
+- Coastlines, countries, seas and cities: [Natural Earth](https://www.naturalearthdata.com) (public domain)
 - Mountain, place and landmark names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL),
   from [planetarium-labels](https://github.com/druewilding/planetarium-labels) (built from
   [Geofabrik](https://download.geofabrik.de)'s extracts)
