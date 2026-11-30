@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.0](https://github.com/druewilding/planetarium/compare/v2.3.0...v2.4.0) (2026-11-30)
+
+
+### Features
+
+* Fly straight to a spacecraft, rising only to its orbit from the ground and heading directly for it from other worlds ([#101](https://github.com/druewilding/planetarium/issues/101)) ([9778074](https://github.com/druewilding/planetarium/commit/9778074325cba2b8993744c52a2baf49fe6cf68b)), closes [#97](https://github.com/druewilding/planetarium/issues/97)
+* Say which country or sea each spacecraft is over, and which way it's heading ([#100](https://github.com/druewilding/planetarium/issues/100)) ([c921158](https://github.com/druewilding/planetarium/commit/c921158e862861fc55d942f94495b5e916783238)), closes [#99](https://github.com/druewilding/planetarium/issues/99)
+* Say why the motor drive stopped following something when it goes out of sight ([#102](https://github.com/druewilding/planetarium/issues/102)) ([d1f9d1c](https://github.com/druewilding/planetarium/commit/d1f9d1c5e16209359817089bffb174346d4ceddd)), closes [#98](https://github.com/druewilding/planetarium/issues/98)
+
 ## [2.3.0](https://github.com/druewilding/planetarium/compare/v2.2.0...v2.3.0) (2026-11-29)
 
 
