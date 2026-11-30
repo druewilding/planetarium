@@ -74,7 +74,8 @@ first.
   them every few hours, `ORBITS_URL`; CelesTrak itself only for any it hasn't), run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file
   `+esm`). SGP4's frame goes through the Earth's axes to J2000, and from the ground you stand on the Earth's flattened
   shape (`groundPosition`), not the sphere `worlds.js` uses: at 400 km the difference is degrees. An orbit is only
-  trusted for `KNOWN_FOR_DAYS` either side of its date. The Webb telescope (`far`) is out at L2, where SGP4 doesn't
+  trusted for `KNOWN_FOR_DAYS` either side of its date. What each is over comes from `groundTrack` and `regions.js`
+  (Natural Earth's countries and seas, `data/regions.json`, fetched the first time a card wants it). The Webb telescope (`far`) is out at L2, where SGP4 doesn't
   work: its path is a table from Horizons (`data/jwst.json`, `pathOrbit`), with its own card (no passes). Checked against Horizons (`-170`, ask for `TIME_TYPE=UT`).
   Go there rides one (`ride.js`, `aloft.ride` in `main.js`): you're up aloft as in Lift off, but `updateRide` sets
   your place and frame from the craft every frame, and the ridden craft drops out of `sky.spacecraft` (under 1 km).
