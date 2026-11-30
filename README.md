@@ -107,8 +107,9 @@ sky with no connection (the hills and place names need one the first time you vi
   as a dimmed name; its card gives its distance and how long its light takes. Its path comes from JPL's Horizons, as
   flown and then as planned, to November 2031 (`tools/fetch-jwst.mjs`; run it again now and then to swap the forecast
   for what it really did).
-- **Riding a spacecraft:** **Go there** on a spacecraft's card flies you up to it (rising off the ground first, as in
-  Lift off; from the Moon, across to the Earth first, high over where it is) and catches it up wherever it's got to. On the ISS, Tiangong or Hubble you go round the Earth with it,
+- **Riding a spacecraft:** **Go there** on a spacecraft's card flies you up to it and catches it up wherever it's got to:
+  from the ground, rising as in Lift off only as high as its orbit, then sweeping round the Earth to meet it; from the
+  Moon, Mercury or Venus, straight across to it, out to the Webb telescope without going by the Earth. On the ISS, Tiangong or Hubble you go round the Earth with it,
   turning with its orbit as the crew do: the Earth stays below you, the way it's flying stays ahead, and the stars
   stream past, once round every hour and a half. Out with the Webb telescope you float still against the stars, the
   Earth small below you with the Moon's orbit round it. The height buttons are off while you ride; **Land** brings you

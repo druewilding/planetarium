@@ -9,6 +9,10 @@
 // straight out and straight in, and turns round a world (never through it)
 // only close to it: to land on the far side of the Earth, say, you come in
 // towards it, and then fly round over it.
+//
+// Or it can end at a point in space that moves (a spacecraft: the trip's
+// `to.at`, its position at any instant), from the Moon to the Webb telescope,
+// say: then it heads straight for it, not for the Earth first.
 
 import { A, AU_KM } from "./astro.js";
 import { positionOn, slerp, WORLDS } from "./worlds.js";
@@ -89,38 +93,58 @@ export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity)
   return scale ** (x * x * (3 - 2 * x));
 }
 
+/** Where the trip ends at the instant `ms` (J2000, AU, from the Earth's centre). */
+function endOf({ to, toKm }, ms) {
+  return to.at ? to.at(ms) : positionOn(to.world, to.lat, to.lon, ms, toKm);
+}
+
+/**
+ * Between the planets: GLOBE_WITHIN, or, for a trip that ends further out than
+ * that (out at the Webb telescope), just before the end.
+ */
+function planetChangeRadii(trip, ms) {
+  const { to } = trip;
+  const end = len(sub(endOf(trip, ms), WORLDS[to.world].centre(ms))) * AU_KM;
+  return Math.max(GLOBE_WITHIN, (1.01 * end) / WORLDS[to.world].radiusKm);
+}
+
 /**
  * How far from the centre of the world you're going to, in its radii, you change
  * over to it (see at): halfway between the Earth and the Moon, and GLOBE_WITHIN
- * between the planets.
+ * between the planets (or just before the end, if that's further out).
  */
 export function changeOverRadii(trip, ms) {
   const { from, to } = trip;
-  if (WORLDS[from.world].planet || WORLDS[to.world].planet) return GLOBE_WITHIN;
+  if (WORLDS[from.world].planet || WORLDS[to.world].planet) return planetChangeRadii(trip, ms);
   const cb = WORLDS[to.world].centre(ms);
   return (len(sub(midway(trip, ms).mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
 }
 
 /**
  * The turning point between the way out and the way in: halfway between the two
- * worlds (swung round the Sun if need be). If you set off from so high over the
+ * worlds (swung round the Sun if need be), or, to a point in space, halfway there. If you set off from so high over the
  * world you're leaving that the straight way to the other never comes nearer it
  * than that (from high over the Earth, on the Moon's side of it), it's on ahead of
  * you instead, on that straight way (evenly between you and where you're going, in
  * powers of ten), so the way out never heads away from it, nor round past it:
  * { mid, ahead }.
  */
-function midway({ from, to, km, toKm }, ms) {
+function midway(trip, ms) {
+  const { from, to, km } = trip;
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
-  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
   const a = positionOn(from.world, from.lat, from.lon, ms, km);
+  if (to.at) {
+    const b = endOf(trip, ms);
+    return { mid: clearOfSun({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, a, b, ms), ahead: false };
+  }
+  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
   const fromYou = sub(a, cb);
   // (How near the straight way from you to it comes to the world you're leaving.)
   const k = Math.max(0, Math.min(1, -dot(sub(ca, a), fromYou) / dot(fromYou, fromYou)));
   const nearest = len(sub(ca, sub(a, scale(fromYou, k))));
   if (nearest < len(sub(mid, ca))) return { mid, ahead: false };
-  const rb = len(sub(positionOn(to.world, to.lat, to.lon, ms, toKm), cb));
+  const rb = len(sub(endOf(trip, ms), cb));
   const out = scale(fromYou, Math.sqrt(rb / len(fromYou))); // (√ of your distance times rb, from it)
   return { mid: { x: cb.x + out.x, y: cb.y + out.y, z: cb.z + out.z }, ahead: true };
 }
@@ -136,7 +160,7 @@ function leg(c, near, far, u) {
   const rt = Math.min(rf, rn * TURN_WITHIN);
   const whole = Math.log(rf / rn);
   const share = whole > 1e-9 ? Math.max(TURN_SHARE, Math.log(rt / rn) / whole) : 1;
-  const r = u < share ? rn * (rt / rn) ** (u / share) : rt * (rf / rt) ** ((u - share) / (1 - share));
+  const r = u <= share ? rn * (rt / rn) ** (u / share) : rt * (rf / rt) ** ((u - share) / (1 - share));
   const dir = slerp(unit(sub(near, c)), unit(sub(far, c)), smooth(Math.min(1, u / share)));
   return { dir, r };
 }
@@ -163,9 +187,9 @@ export function leavingRate(trip, ms) {
 }
 
 function at(trip, s, ms) {
-  const { from, to, km, toKm } = trip;
+  const { from, to, km } = trip;
   const a = positionOn(from.world, from.lat, from.lon, ms, km);
-  const b = positionOn(to.world, to.lat, to.lon, ms, toKm);
+  const b = endOf(trip, ms);
   const ca = WORLDS[from.world].centre(ms);
   const cb = WORLDS[to.world].centre(ms);
   const { mid, ahead } = midway(trip, ms);
@@ -180,7 +204,7 @@ function at(trip, s, ms) {
   // it's a light in the sky, like any planet, growing into its globe (see arriving
   // in main.js).
   const planets = WORLDS[from.world].planet || WORLDS[to.world].planet;
-  const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * GLOBE_WITHIN);
+  const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * planetChangeRadii(trip, ms));
   const world = there ? to.world : from.world;
   const off = sub(pos, there ? cb : ca);
   return { world, dir: unit(off), km: len(off) * AU_KM - WORLDS[world].radiusKm, pos };

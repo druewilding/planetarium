@@ -35,7 +35,7 @@ import { readLink, writeLink } from "./link.js";
 import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
 import { PLACES } from "./places.js";
 import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
-import { approachPoint, arrivalView, rideFrame } from "./ride.js";
+import { approachPoint, approachShare, arrivalView, rideFrame } from "./ride.js";
 import { glare, MOON_REACH_KM, MOONS_OF, moonsOf, SATELLITES } from "./satellites.js";
 import {
   ATMOSPHERES,
@@ -1154,17 +1154,20 @@ async function main() {
   // `heights` in worlds.js. Any higher a rise, and from the Moon or Mercury, looking at
   // where you're going, it looks as if nothing's happening.)
   const LEAVE_SPEED = 2.5; // the rise before you set off, this much quicker than Lift off
-  /** `ride`: on the way to ride a spacecraft (see rideCraft), high `over` the place it's above. */
-  function goToWorld(to, { ride = null, over = null, def = null } = {}) {
+  /**
+   * `ride`: on the way to ride a spacecraft (see rideCraft), heading straight for
+   * it: `target` is where it is at any instant (J2000, AU, from the Earth's centre).
+   */
+  function goToWorld(to, { ride = null, target = null, def = null } = {}) {
     if (to === world || aloft.voyage || aloft.tween?.landing) return;
     if (sensor.active) stopSensor();
     if (glasses) setGlasses(false);
     earth.load(loadEarthMaps, renderer);
     if (to === "mercury") loadMercuryMap(); // (in good time: its globe takes over from its point on the way)
     if (selection?.type === "feature") select(null);
-    const dest = to !== "earth" ? arrivalSpot(to) : over ? { ...loc, lat: over.lat, lon: over.lon } : { ...loc };
+    const dest = to !== "earth" ? arrivalSpot(to) : { ...loc };
     stepOff();
-    aloft.voyage = { to, dest, stage: "rise", glide: null, ride };
+    aloft.voyage = { to, dest, stage: "rise", glide: null, ride, target };
     if (!isAloft()) {
       riseUp(heights().leave, { onward: true });
       aloft.tween.speed = LEAVE_SPEED;
@@ -1172,7 +1175,7 @@ async function main() {
     } else aloft.move = aloft.spin = aloft.tween = null; // (off from where you are: see updateVoyage)
     aloft.tipped = true; // (no tipping down: you're heading off)
     // Turn to where you're going, as you rise.
-    view.lookAt(towardsWorld(to), Math.max(40, Math.min(view.state.fov, 70)));
+    view.lookAt(towardsVoyage(aloft.voyage), Math.max(40, Math.min(view.state.fov, 70)));
     showToast(
       ride ? `Off to ${theName(def)}…` : to !== "earth" ? `Off to ${theWorld(to)}…` : `Home to ${loc.name}…`,
       4000
@@ -1183,9 +1186,16 @@ async function main() {
     const under = placeUnder(to, youFromEarth(), clock.ms);
     return { lat: under.lat, lon: under.lon, name: placeName(under.lat, under.lon, to) };
   }
+  /** The direction to where a voyage is going (a world's centre, or a spacecraft), in the view frame. */
+  function towardsVoyage(v) {
+    return v.target ? towardsPoint(v.target(clock.ms)) : towardsWorld(v.to);
+  }
   /** The direction to a world's centre from where you are, in the view frame. */
   function towardsWorld(id) {
-    const c = WORLDS[id].centre(clock.ms);
+    return towardsPoint(WORLDS[id].centre(clock.ms));
+  }
+  /** The direction to a point (J2000, AU, from the Earth's centre) from where you are, in the view frame. */
+  function towardsPoint(c) {
     const you = youFromEarth();
     return toVector3({ x: c.x - you.x, y: c.y - you.y, z: c.z - you.z })
       .applyMatrix4(sky.eqjToWorld)
@@ -1207,21 +1217,23 @@ async function main() {
     if (v.stage === "rise" && !aloft.tween) {
       // High enough: glide across, carrying on as fast as the climb.
       const from = { world, ...latLonOf(world, aloft.dir, clock.ms) };
+      const R = WORLDS[v.to].radiusKm;
+      const c = WORLDS[v.to].centre(clock.ms);
+      // (To a spacecraft: right to it, wherever it's got to.)
+      const end = v.target?.(clock.ms);
       const trip = {
         from,
-        to: { world: v.to, lat: v.dest.lat, lon: v.dest.lon },
+        to: { world: v.to, lat: v.dest.lat, lon: v.dest.lon, ...(v.target && { at: v.target }) },
         km: aloft.km,
-        toKm: WORLDS[v.to].heights.glideEnd,
+        toKm: end ? Math.hypot(end.x - c.x, end.y - c.y, end.z - c.z) * AU_KM - R : WORLDS[v.to].heights.glideEnd,
       };
       v.glide = { ...trip, lead: ((v.rate ?? 0) * GLIDE_SECONDS) / leavingRate(trip, clock.ms) };
       // How far from the world you're going to (in its radii) the glide starts and ends,
       // and you change over to it, for drawing it on the way (see arriving).
-      const R = WORLDS[v.to].radiusKm;
-      const c = WORLDS[v.to].centre(clock.ms);
       const you = youFromEarth();
       v.arrive = {
         start: (Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM) / R,
-        end: (R + WORLDS[v.to].heights.glideEnd) / R,
+        end: (R + trip.toKm) / R,
         change: changeOverRadii(trip, clock.ms),
       };
       v.t = 0;
@@ -1229,7 +1241,7 @@ async function main() {
     }
     if (v.stage === "land") return view.follow(null);
     // All the way there, keep where you're going in view.
-    if (v.stage !== "glide") return view.follow(towardsWorld(v.to), dt);
+    if (v.stage !== "glide") return view.follow(towardsVoyage(v), dt);
     v.t = Math.min(1, v.t + dt / GLIDE_SECONDS);
     const at = glide(v.glide, v.t, clock.ms);
     if (at.world !== world) switchWorld(at.world, v.dest);
@@ -1237,7 +1249,7 @@ async function main() {
     aloft.km = at.km;
     aloft.takeoff = clock.ms;
     aloft.turned = false;
-    view.follow(towardsWorld(v.to), dt);
+    view.follow(towardsVoyage(v), dt);
     if (v.t < 1) return;
     if (v.ride) {
       // High over it: on to the spacecraft itself (see updateRide).
@@ -1259,14 +1271,14 @@ async function main() {
     comeDown({ hover: heights().arrive ?? 0 });
   }
   // ---- Riding a spacecraft ----
-  // Up off the ground as in Lift off (if you're not up already), across to where
-  // it is, catching it up wherever it's got to, and then along with it: round
-  // the Earth, turning with its orbit, or out at L2, still against the stars (see
-  // ride.js). Land comes back down to your place, as ever. The height buttons are
+  // Up off the ground as in Lift off (if you're not up already: to the ISS, only as
+  // high as its orbit), across to where it is, catching it up wherever it's got to,
+  // and then along with it: round the Earth, turning with its orbit, or out at L2,
+  // still against the stars (see ride.js). From another world, it's straight there. Land comes back down to your place, as ever. The height buttons are
   // off while you ride, and anything that takes you somewhere else steps you off,
   // floating still where it left you.
-  const RIDE_SECONDS = 4; // the flight across to it
-  const RIDE_RISE_KM = { near: 3000, far: 20000 }; // how high you rise off the ground first
+  const RIDE_SECONDS = 4; // the flight across to it (the longest: a short hop is quicker)
+  const RIDE_RISE_KM = 20000; // how high you rise off the ground first, to go out to Webb
   const rideMatrix = new THREE.Matrix4();
   const rideTurn = new THREE.Quaternion();
   const rideTo = new THREE.Quaternion();
@@ -1281,10 +1293,12 @@ async function main() {
       showToast(`Where ${theName(def)} is right now isn’t known, so you can’t go there.`, 6000);
       return;
     }
-    // From the Moon or Mercury: across to the Earth as Go there on it does, high over
-    // the place the spacecraft is above, and then on to it.
+    // From the Moon or Mercury: straight across to it, wherever it's got to, as Go
+    // there on a world does. (Should its orbit run out on the way, where it was last.)
     if (offEarth()) {
-      if (animate) goToWorld("earth", { ride: id, over: placeUnder("earth", at.pos, clock.ms), def });
+      let last = at.pos;
+      const target = (ms) => (last = (knownAt(orbit, ms) && craftAt(orbit, ms)?.pos) || last);
+      if (animate) goToWorld("earth", { ride: id, target, def });
       return;
     }
     if (sensor.active) stopSensor();
@@ -1309,7 +1323,7 @@ async function main() {
     const wasUp = isAloft();
     if (wasUp) aloft.move = aloft.spin = aloft.tween = null;
     else {
-      riseUp(RIDE_RISE_KM[def.far ? "far" : "near"]);
+      riseUp(def.far ? RIDE_RISE_KM : heightKm(at.pos));
       aloft.tween.speed = VOYAGE_SPEED;
     }
     aloft.tipped = true; // (no tipping down: you're heading off)
@@ -1325,7 +1339,8 @@ async function main() {
     r.from = aloft.dir.clone().multiplyScalar(worldRadius() + aloft.km);
     r.fromTurn = new THREE.Quaternion().setFromRotationMatrix(aloft.frame);
     const at = craftAt(r.orbit, clock.ms);
-    if (at) view.lookTo(arrivalView(heightKm(at.pos), r.def.far), { duration: RIDE_SECONDS * 0.9 });
+    r.seconds = at ? RIDE_SECONDS * approachShare(r.from, toVector3(at.pos).multiplyScalar(AU_KM)) : RIDE_SECONDS;
+    if (at) view.lookTo(arrivalView(heightKm(at.pos), r.def.far), { duration: r.seconds * 0.9 });
   }
   /** Off the spacecraft (somewhere else to go): floating still against the stars, where it left you. */
   function stepOff() {
@@ -1358,7 +1373,7 @@ async function main() {
     rideFrame(at, r.def.far, rideMatrix);
     const pos = toVector3(at.pos).multiplyScalar(AU_KM);
     if (r.stage === "approach") {
-      r.t = Math.min(1, r.t + dt / RIDE_SECONDS);
+      r.t = Math.min(1, r.t + dt / r.seconds);
       const k = rideEase(r.t);
       pos.copy(approachPoint(r.from, pos, k));
       rideTo.setFromRotationMatrix(rideMatrix);

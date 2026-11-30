@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { AU_KM } from "../src/astro.js";
 import { EARTH_RADIUS_KM } from "../src/constants.js";
-import { approachPoint, arrivalView, rideFrame } from "../src/ride.js";
+import { approachPoint, approachShare, arrivalView, rideFrame } from "../src/ride.js";
 import { craftAt, orbitsFrom } from "../src/spacecraft.js";
 
 // As CelesTrak sent it on 28 November 2026.
@@ -106,5 +106,27 @@ describe("on the way there", () => {
     // (In AU too: any units.)
     const au = (v) => ({ x: v.x / AU_KM, y: v.y / AU_KM, z: v.z / AU_KM });
     expect(vec(approachPoint(au(near), au(l2), 0.5)).length() * AU_KM).toBeCloseTo(mid, 3);
+  });
+});
+
+describe("approachShare", () => {
+  const R = EARTH_RADIUS_KM;
+  const iss = { x: R + 420, y: 0, z: 0 };
+
+  it("takes the whole flight halfway round the Earth, or out to L2", () => {
+    expect(approachShare({ x: -(R + 420), y: 0, z: 1 }, iss)).toBeCloseTo(1, 3);
+    expect(approachShare({ x: R + 20000, y: 0, z: 0 }, { x: 1.5e6, y: 0, z: 0 })).toBeGreaterThan(0.85);
+  });
+
+  it("is quick for a short hop along the orbit, or once you're almost there", () => {
+    const near = { x: (R + 420) * Math.cos(0.2), y: (R + 420) * Math.sin(0.2), z: 0 };
+    expect(approachShare(near, iss)).toBe(0.35);
+    expect(approachShare({ x: R + 430, y: 1, z: 0 }, iss)).toBe(0.35);
+  });
+
+  it("grows with the way round", () => {
+    const at = (a) => ({ x: (R + 420) * Math.cos(a), y: (R + 420) * Math.sin(a), z: 0 });
+    expect(approachShare(at(2), iss)).toBeGreaterThan(approachShare(at(1.5), iss));
+    expect(approachShare(at(2), iss)).toBeCloseTo(2 / Math.PI, 3);
   });
 });
