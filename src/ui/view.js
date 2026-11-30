@@ -39,6 +39,37 @@ export function outOfSightView({ az, aloft, fov, horizonAlt }) {
 }
 
 /**
+ * What's being followed, in a sentence: "the Moon", "the Pleiades", "Mars",
+ * "Ptolemy’s Cluster", "the International Space Station", "Orion".
+ */
+export function nameInSentence(sel) {
+  const { type, name } = sel;
+  if (["sun", "moon", "earth"].includes(type)) return `the ${name}`;
+  if (type === "spacecraft") return name.includes(" ") ? `the ${name}` : name;
+  // (Not for one named after someone, numbered, or named as a star is: Omega Centauri, Centaurus A.)
+  if (type === "dso") return /’s |\d| A$|^[A-Z][a-z]+ [A-Z][a-z]+i$/.test(name) ? name : `the ${name}`;
+  return name;
+}
+
+/**
+ * The note when what the motor drive's following goes out of sight, saying why:
+ * `why` is "clouds", "world" (up above, `world` below is in the way, "the Earth"), or
+ * on the ground "set" (below the horizon) or "hills" (up, but behind them).
+ */
+export function lostSightText(sel, why, world) {
+  const name = nameInSentence(sel);
+  const gone =
+    why === "clouds"
+      ? "has gone behind the clouds"
+      : why === "world"
+        ? `has gone behind ${world}`
+        : why === "hills"
+          ? "has gone behind the hills"
+          : "has set";
+  return `${name[0].toUpperCase()}${name.slice(1)} ${gone}, so you’re no longer following it.`;
+}
+
+/**
  * The motor drive's turn on the ground (see carry): how far something's moved in
  * height and bearing (degrees), from world direction `from` to `to`.
  */

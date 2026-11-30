@@ -5,7 +5,9 @@ import {
   DEFAULT_FOV,
   driveGoesOn,
   freeCarry,
+  lostSightText,
   MIN_FOV,
+  nameInSentence,
   orbitFov,
   outOfSightView,
   overviewZoom,
@@ -96,5 +98,36 @@ describe("when what the motor drive's following goes out of sight", () => {
   test("up above, zooms out as Reset zoom does, still looking the same way", () => {
     expect(outOfSightView({ az: 243, aloft: true, fov: 0.1, horizonAlt: 22 })).toEqual({ fov: 50 });
     expect(outOfSightView({ az: 243, aloft: true, fov: 70, horizonAlt: 22 })).toEqual({ fov: 70 });
+  });
+});
+
+describe("the note when what the motor drive's following goes out of sight", () => {
+  const moon = { type: "moon", name: "Moon" };
+
+  test("says why it's gone: set, behind the hills, the world below or the clouds", () => {
+    expect(lostSightText(moon, "set")).toBe("The Moon has set, so you’re no longer following it.");
+    expect(lostSightText(moon, "hills")).toBe("The Moon has gone behind the hills, so you’re no longer following it.");
+    expect(lostSightText({ type: "planet", name: "Mars" }, "world", "the Earth")).toBe(
+      "Mars has gone behind the Earth, so you’re no longer following it."
+    );
+    expect(lostSightText({ type: "sun", name: "Sun" }, "clouds", "Venus")).toBe(
+      "The Sun has gone behind the clouds, so you’re no longer following it."
+    );
+  });
+
+  test("names it as you would in a sentence", () => {
+    expect(nameInSentence({ type: "earth", name: "Earth" })).toBe("the Earth");
+    expect(nameInSentence({ type: "spacecraft", name: "International Space Station" })).toBe(
+      "the International Space Station"
+    );
+    expect(nameInSentence({ type: "spacecraft", name: "Tiangong" })).toBe("Tiangong");
+    expect(nameInSentence({ type: "dso", name: "Andromeda Galaxy" })).toBe("the Andromeda Galaxy");
+    expect(nameInSentence({ type: "dso", name: "Ptolemy’s Cluster" })).toBe("Ptolemy’s Cluster");
+    expect(nameInSentence({ type: "dso", name: "Winnecke 4" })).toBe("Winnecke 4");
+    expect(nameInSentence({ type: "dso", name: "Pleiades" })).toBe("the Pleiades");
+    expect(nameInSentence({ type: "dso", name: "Omega Centauri" })).toBe("Omega Centauri");
+    expect(nameInSentence({ type: "dso", name: "Centaurus A" })).toBe("Centaurus A");
+    expect(nameInSentence({ type: "star", name: "Sirius" })).toBe("Sirius");
+    expect(nameInSentence({ type: "constellation", name: "Orion" })).toBe("Orion");
   });
 });
