@@ -77,7 +77,7 @@ first.
   trusted for `KNOWN_FOR_DAYS` either side of its date. What each is over comes from `groundTrack` and `regions.js`
   (Natural Earth's countries and seas, `data/regions.json`, fetched the first time a card wants it). The Webb telescope (`far`) is out at L2, where SGP4 doesn't
   work: its path is a table from Horizons (`data/jwst.json`, `pathOrbit`), with its own card (no passes). Checked against Horizons (`-170`, ask for `TIME_TYPE=UT`).
-  Go there rides one (`ride.js`, `aloft.ride` in `main.js`): you're up aloft as in Lift off, but `updateRide` sets
+  Go there rides one (`ride.js`, `aloft.ride` in `main.js`; from another world, the voyage glides high over where it is, or straight out to Webb, `to.pos` in `voyage.js`): you're up aloft as in Lift off, but `updateRide` sets
   your place and frame from the craft every frame, and the ridden craft drops out of `sky.spacecraft` (under 1 km).
   Anything that takes you elsewhere calls `stepOff`.
 - **Up above the Earth or the Moon** (Lift off) the view is held still against the stars. The info panel still talks about the

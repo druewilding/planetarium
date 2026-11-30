@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
+import { craftAt, orbitsFrom, pathOrbit } from "../src/spacecraft.js";
 import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "../src/voyage.js";
 import { placeUnder, positionOn, WORLDS } from "../src/worlds.js";
 
@@ -232,5 +235,47 @@ describe("changeOverRadii", () => {
     while (glide(trip, t, MS).world === "earth") t += 1e-4;
     const moonCentre = WORLDS.moon.centre(MS);
     expect(km(glide(trip, t, MS).pos, moonCentre) / 1737.4).toBeCloseTo(change, 0);
+  });
+});
+
+describe("straight to a spacecraft", () => {
+  const jwst = pathOrbit(JSON.parse(readFileSync(new URL("../data/jwst.json", import.meta.url), "utf8")));
+  const webb = craftAt(jwst, MS).pos;
+  const iss = orbitsFrom(`ISS (ZARYA)
+1 25544U 98067A   26332.04031741  .00004674  00000+0  90938-4 0  9999
+2 25544  51.6312 209.2135 0007395  72.8625 287.3173 15.49639368597158
+`).iss;
+  const toCraft = (from, pos) => ({ from, to: { world: "earth", lat: 0, lon: 0, pos }, km: 150 });
+  const EARTH = { x: 0, y: 0, z: 0 };
+
+  it("flies from the Moon straight out to the Webb telescope, not by way of the Earth", () => {
+    const t = toCraft({ world: "moon", lat: 0, lon: 0 }, webb);
+    const end = glide(t, 1, MS);
+    expect(end.world).toBe("earth");
+    expect(km(end.pos, webb)).toBeLessThan(0.01);
+    // (The Moon is 380,000 km from the Earth, Webb 1.5 million: the old way went within 190,000.)
+    let nearest = Infinity;
+    for (let i = 0; i <= 200; i++) nearest = Math.min(nearest, km(glide(t, i / 200, MS).pos, EARTH));
+    expect(nearest).toBeGreaterThan(300000);
+  });
+
+  it("flies from Mercury to it, changing over to the Earth only at the end", () => {
+    const t = toCraft({ world: "mercury", lat: 0, lon: 0 }, webb);
+    expect(glide(t, 0.9, MS).world).toBe("mercury");
+    const end = glide(t, 1, MS);
+    expect(end.world).toBe("earth");
+    expect(km(end.pos, webb)).toBeLessThan(0.01);
+    expect(changeOverRadii(t, MS) * WORLDS.earth.radiusKm).toBeGreaterThan(km(webb, EARTH));
+  });
+
+  it("goes to where the ISS was as it set off, round the Earth and never through it", () => {
+    for (const set of [MS, MS + 45 * 60000]) {
+      const t = toCraft({ world: "moon", lat: 0, lon: 0 }, craftAt(iss, set).pos);
+      // (However fast time runs on the way: the end stays put.)
+      for (const ms of [set, set + 3 * 3600000]) {
+        expect(km(glide(t, 1, ms).pos, craftAt(iss, set).pos)).toBeLessThan(0.01);
+        for (let i = 0; i <= 200; i++) expect(km(glide(t, i / 200, ms).pos, EARTH)).toBeGreaterThan(6600);
+      }
+    }
   });
 });
