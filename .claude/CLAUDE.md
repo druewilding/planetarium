@@ -48,7 +48,8 @@ first.
   Ricco's area for extended things (`deepsky.js`).
 - **JavaScript and GLSL twins:** the same sums live in JS (for labels, picking, the info panel) and in shaders (for
   drawing): `airmass` and `limitingMag` in `deepsky.js` and `glsl.SEEING`, `seeing()` and `scene/deepsky.js`, the
-  projection in `projection.js` and `glsl.PROJECTION`. Change both together.
+  projection in `projection.js` and `glsl.PROJECTION`, the red ring round the Earth in `eclipses.js` (`ringLight`) and
+  `bentSun` in `scene/earth.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
   from any viewpoint (the Moon, Mercury and Venus now, other worlds later).
 - **Worlds:** `world` in `main.js` is "earth", "moon", "mercury" or "venus". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time

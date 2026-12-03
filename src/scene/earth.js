@@ -11,6 +11,7 @@ import * as THREE from "three";
 
 import { EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
+import { RING_AIR, RING_AUREOLE, RING_BEND, RING_GRAZING } from "../eclipses.js";
 import { globeRadiusKm, WORLDS } from "../worlds.js";
 import { createEarthPatch } from "./earthpatch.js";
 
@@ -58,6 +59,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uToEarth: { value: new THREE.Matrix3() }, // view frame → the Earth's own axes
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunE: { value: 0 }, // sunlight on the Earth, lux
+    uSunFull: { value: 0 }, // the same, with nothing in front of the Sun (for the red ring)
+    uTrueHeight: { value: 0 }, // how high you really are, in its radii (it may be drawn bigger)
     uSunDist: { value: 23455 }, // to the Sun, in Earth radii
     uMoonPos: { value: new THREE.Vector3(0, 0, 60) }, // the other one (Moon or Earth), from this one's centre, in its radii
     uAirGlow: { value: 1 }, // 1 while you're in the air and the sky glows around you, 0 in space
@@ -97,6 +100,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       uniform mat3 uToEarth;
       uniform vec3 uSunDir;
       uniform float uSunE;
+      uniform float uSunFull;
+      uniform float uTrueHeight;
       uniform float uSunDist;
       uniform vec3 uMoonPos;
       uniform float uAirless;
@@ -422,6 +427,94 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     mesh.add(limb);
   }
   if (!airless) {
+    // The red ring: sunlight bent round the Earth's edge through its air, when the
+    // Sun's behind it (from the Moon in a lunar eclipse). See eclipses.js, ringLight.
+    // Worked out at the Earth's true size (from the Moon it's drawn bigger), for the
+    // pixel at `above` km, `w` km of height across. The ring's far thinner than a pixel
+    // (a few km; from the Moon, a hundredth of one), so its light is added up and
+    // spread out as a bright star's is.
+    const f = (x) => x.toExponential(4);
+    const RING = /* glsl */ `
+      vec3 ringTransmission(float h) {
+        vec3 tau = vec3(${RING_AIR.rayleigh.map(f).join(", ")}) * ${f(RING_GRAZING)} * exp(-h / ${f(RING_AIR.scaleKm)})
+          + ${f(RING_AIR.haze)} * exp(-h / ${f(RING_AIR.hazeScaleKm)});
+        return exp(-tau);
+      }
+      // The ring's light from height h (bent by \`bend\`), per unit of bend, as a share of
+      // the Sun's face: \`dist\` km away, the Sun \`sn\`, \`st\` off the line grazing the ground
+      // (across it and along the edge), \`rs\` across.
+      vec3 ringAt(float h, float bend, float dist, float sn, float st, float rs) {
+        // Where its light comes from: this far across from the line grazing the ground.
+        float p = h / dist - bend;
+        float r2 = ((p - sn) * (p - sn) + st * st) / (rs * rs);
+        if (r2 > ${(RING_AUREOLE.reach ** 2).toFixed(1)}) return vec3(0.0);
+        // The Sun's face, darker towards its edge as it is, and the haze's glow round it.
+        float face = r2 < 1.0 ? 1.0 - 0.6 * (1.0 - sqrt(1.0 - r2)) : ${f(RING_AUREOLE.glow)} * min(1.0, ${f(RING_AIR.haze)} * exp(-h / ${f(RING_AIR.hazeScaleKm)})) / r2;
+        return ringTransmission(h) * face * ${f(RING_BEND.scaleKm)} / bend; // (dh/dbend)
+      }
+      vec3 bentSun(vec3 d, float above, float w) {
+        if (uSunFull <= 0.0) return vec3(0.0);
+        float k = 1.0 + uTrueHeight;
+        if (k <= 1.0) return vec3(0.0); // (on the ground: no edge to see past)
+        vec3 side = d - uEarthDir * dot(d, uEarthDir);
+        if (dot(side, side) < 1e-12) return vec3(0.0);
+        side = normalize(side);
+        // The line of sight just grazing the ground, at true size, and across it, away from the Earth.
+        float s = 1.0 / k;
+        float c = sqrt(1.0 - s * s);
+        vec3 dt = uEarthDir * c + side * s;
+        vec3 n = side * c - uEarthDir * s;
+        vec3 t = cross(dt, n);
+        float dist = k * c * ${EARTH_RADIUS_KM.toFixed(1)}; // km to where it grazes
+        // The Sun from you (not from the Earth's centre: from the Moon, that's half its width off).
+        vec3 toSun = uSunDir * uSunDist + uEarthDir * k;
+        float rs = ${(SUN_RADIUS_KM / EARTH_RADIUS_KM).toFixed(4)} / length(toSun);
+        toSun = normalize(toSun);
+        if (dot(toSun, dt) < cos(${f(RING_BEND.atGround)} + ${RING_AUREOLE.reach.toFixed(1)} * rs + 60.0 / dist)) return vec3(0.0);
+        float sn = dot(toSun, n);
+        float st = dot(toSun, t);
+        // (Stepping evenly through how far each height bends the light, not through the
+        // heights themselves: it all happens in the lowest few km.)
+        float bendAt0 = ${f(RING_BEND.atGround)};
+        // All the ring's light here, from the ground up to 60 km.
+        float a0 = bendAt0;
+        float a1 = bendAt0 * exp(-60.0 / ${f(RING_BEND.scaleKm)});
+        vec3 total = vec3(0.0);
+        for (int i = 0; i < 32; i++) {
+          float bend = mix(a0, a1, (float(i) + 0.5) / 32.0);
+          float h = -${f(RING_BEND.scaleKm)} * log(bend / bendAt0);
+          vec3 light = ringAt(h, bend, dist, sn, st, rs);
+          total += light;
+        }
+        // (As bright as the Sun's face: its light over its size, on average 0.8 of the middle's.)
+        float sunL = uSunFull / (PI * rs * rs * 0.8);
+        total *= (a0 - a1) / 32.0 * sunL;
+        // Spread over a core about a pixel wide, with soft tails, from where each height
+        // is: from orbit, the ring's several pixels deep. Squeezed first, by how bright the
+        // line is all told (beyond what makes a one-pixel core as bright as the screen
+        // shows), so where it's far brighter it looks a little wider, not a wide, flat band.
+        float core = 0.7 * max(w, 1e-3);
+        float most = 0.6 * PI * core / 2.0;
+        float m = max(total.r, max(total.g, total.b)) * uExposure * uLocal;
+        if (m < 1e-4 * most) return vec3(0.0); // (nothing to see)
+        float squeeze = m > most ? most * (1.0 + log(m / most)) / m : 1.0;
+        float spread = 5.0 * core;
+        float h0 = max(above - spread, 0.0);
+        float h1 = min(above + spread, 60.0);
+        if (h1 <= h0) return vec3(0.0);
+        float b0 = bendAt0 * exp(-h0 / ${f(RING_BEND.scaleKm)});
+        float b1 = bendAt0 * exp(-h1 / ${f(RING_BEND.scaleKm)});
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < 32; i++) {
+          float bend = mix(b0, b1, (float(i) + 0.5) / 32.0);
+          float h = -${f(RING_BEND.scaleKm)} * log(bend / bendAt0);
+          vec3 light = ringAt(h, bend, dist, sn, st, rs);
+          float x = (h - above) / core;
+          sum += light * 2.0 / (PI * core * (1.0 + x * x) * (1.0 + x * x));
+        }
+        return sum * (b0 - b1) / 32.0 * sunL * squeeze;
+      }
+    `;
     const limb = new THREE.Mesh(
       mesh.geometry,
       new THREE.ShaderMaterial({
@@ -429,23 +522,39 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         vertexShader: material.vertexShader,
         fragmentShader: /* glsl */ `
           ${HEAD}
+          ${RING}
           void main() {
             vec3 d = lineOfSight();
             float k = 1.0 + uHeight;
             float b = dot(d, uEarthDir) * k; // how far along the line of sight it comes closest
-            if (b <= 0.0 || b * b > uHeight * (2.0 + uHeight)) discard; // (behind you, or on the Earth itself)
+            if (b <= 0.0) discard; // (behind you)
             float above = (sqrt(max(k * k - b * b, 0.0)) - 1.0) * ${EARTH_RADIUS_KM.toFixed(1)}; // km, at its lowest
-            if (above > 140.0) discard;
-            vec3 under = normalize(d * b - uEarthDir * k);
-            float sunUp = dot(under, uSunDir);
-            float lit = smoothstep(-0.12, 0.1, sunUp) * sunShowing(under);
-            float air = 4.0 * exp(-above / 8.0); // how much air it crosses, about
-            vec3 colour = mix(vec3(0.12, 0.3, 1.0), vec3(0.85, 0.92, 1.0), 1.0 - exp(-0.4 * air));
-            colour = mix(colour, vec3(1.0, 0.45, 0.15), 1.0 - smoothstep(0.0, 0.25, sunUp));
-            vec3 L = colour * uSunE / PI * 0.06 * (1.0 - exp(-air)) * lit;
-            L += vec3(0.35, 1.0, 0.45) * 0.015 * exp(-pow((above - 95.0) / 6.0, 2.0)) * (1.0 - lit);
-            // (In the air yourself, the sky's own glow is all around: none of this.)
-            gl_FragColor = vec4(display(L * uLocal * (1.0 - uAirGlow)).rgb, uAlpha);
+            float w = fwidth(above); // (how many km of height this pixel spans)
+            // (On the Earth itself, only the red ring's glow, spilling over its edge as glare does.)
+            if (above > max(140.0, 60.0 + 5.0 * w) || above < -1.5 * w) discard;
+            vec3 ring = bentSun(d, above, w);
+            // It's as bright as the low Sun, far more than the screen can show, and the
+            // display would roll it into white, as film does. The eye sees a bright deep
+            // red light as red, though: keep it to as bright as the screen shows red.
+            float over = max(ring.r, max(ring.g, ring.b)) * uExposure * uLocal;
+            if (over > 0.6) ring *= 0.6 / over;
+            if (above < 0.0 && over <= 0.0) discard;
+            vec3 L = vec3(0.0);
+            if (above >= 0.0) {
+              vec3 under = normalize(d * b - uEarthDir * k);
+              float sunUp = dot(under, uSunDir);
+              float lit = smoothstep(-0.12, 0.1, sunUp) * sunShowing(under);
+              float air = 4.0 * exp(-above / 8.0); // how much air it crosses, about
+              vec3 colour = mix(vec3(0.12, 0.3, 1.0), vec3(0.85, 0.92, 1.0), 1.0 - exp(-0.4 * air));
+              colour = mix(colour, vec3(1.0, 0.45, 0.15), 1.0 - smoothstep(0.0, 0.25, sunUp));
+              L += colour * uSunE / PI * 0.06 * (1.0 - exp(-air)) * lit;
+              L += vec3(0.35, 1.0, 0.45) * 0.015 * exp(-pow((above - 95.0) / 6.0, 2.0)) * (1.0 - lit);
+            }
+            // (In the air yourself, the sky's own glow is all around: none of this.
+            // The ring's a bright light in the dark, so it keeps its colour.)
+            vec3 c = display(L * uLocal * (1.0 - uAirGlow)).rgb;
+            if (over > 0.0) c += display(ring * uLocal * (1.0 - uAirGlow), 0.0).rgb;
+            gl_FragColor = vec4(c, uAlpha);
           }
         `,
         side: THREE.BackSide,
@@ -505,6 +614,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   /**
    * earthDir: world direction to its centre; heightRadii: how high you are, in its
    * radii; toEarth: Matrix3 from the world frame to its own axes; sunDir, sunE;
+   * sunFull: sunE with nothing in front of the Sun, and trueHeight: how high you really
+   * are, when it's drawn bigger (both for the red ring round the Earth);
    * sunDist: to the Sun, and moonPos: the other one (the Moon, or the Earth) from
    * its centre (world frame), both in its radii. earthshine: on the Moon, lux. starlit: its
    * night side by starlight (cd/m², as seen).
@@ -519,6 +630,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     toEarth,
     sunDir,
     sunE,
+    sunFull = sunE,
+    trueHeight = heightRadii,
     airGlow = 0,
     sunDist,
     moonPos,
@@ -547,6 +660,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uniforms.uToEarth.value.copy(toEarth);
     uniforms.uSunDir.value.copy(sunDir);
     uniforms.uSunE.value = sunE;
+    uniforms.uSunFull.value = sunFull;
+    uniforms.uTrueHeight.value = trueHeight;
     if (patch) {
       if (!look) lookingAt = null;
       const w = look ? patchWanted(earthDir, heightRadii, toEarth, look, pxRad, halfFov, sunDir) : null;

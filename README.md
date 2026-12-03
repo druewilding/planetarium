@@ -169,7 +169,10 @@ sky with no connection (the hills and place names need one the first time you vi
   full Moon lights ours); the eye adapts to it, as it does to the Moon from the Earth, and your home is marked on it
   once it's big enough. From the near side it never rises or sets, only wobbling a little as the Moon rocks to and
   fro; near the edge of the near side it bobs up and down on the horizon each month, and from the far side it's never
-  seen at all. When it passes in front of the Sun (a lunar eclipse back home), the Sun goes out.
+  seen at all. When it passes in front of the Sun (a lunar eclipse back home), the Sun goes out, and the Earth's air
+  glows round its dark disc in a thin orange-red ring: every sunrise and sunset on the Earth at once, the sunlight bent
+  round it that turns the Moon red. It's brightest on the side nearest the Sun. (From high above the Earth, the same
+  bending shows the Sun squashed flat on its edge just after it's set.)
   The location button shows where you are in the Moon's own latitude and longitude, and opens a map of the Moon
   with day and night as they are now, where the Earth is overhead, and the places worth knowing: the Apollo landings
   and the robots before and since (Luna, Lunokhod, Chang'e, Chandrayaan-3), the big craters, the dark seas and the
@@ -371,7 +374,7 @@ planetarium/
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to another (round the Sun, if it's in the way)
 │   ├── stars.js           # more about the stars: names, temperatures, true brightness, pole stars
-│   ├── eclipses.js        # the Earth's shadow on the Moon, and finding eclipses
+│   ├── eclipses.js        # the Earth's shadow on the Moon, the red ring round it, and finding eclipses
 │   ├── constants.js       # sizes and distances shared by the astronomy and the drawing
 │   ├── constellations.js  # the constellations: sizes, stories, who drew them, the Sun’s real dates
 │   ├── deepsky.js         # clusters, nebulae and galaxies: names, distances, notes, and when you can see them
@@ -459,7 +462,7 @@ planetarium/
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
 6. The Martian sky, with its blue sunset
-7. ✅ Eclipses: find them and jump to them, the red Moon, the Moon's shadow on the Earth
+7. ✅ Eclipses: find them and jump to them, the red Moon, the Moon's shadow on the Earth, the red ring round the Earth from the Moon
 8. ✅ Shareable links (place, time, view in the URL)
 9. More of the night sky from the ground: ✅ light pollution, ✅ the deep-sky objects, ✅ "what's up tonight";
    still to come:
