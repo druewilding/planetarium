@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/druewilding/planetarium/compare/v2.5.0...v2.5.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* Stop the sky round the Sun on Mars turning into black blocks on phones ([#107](https://github.com/druewilding/planetarium/issues/107)) ([f32b89d](https://github.com/druewilding/planetarium/commit/f32b89d64011c022dbda8ea37351e722ed7b1d6f))
+
 ## [2.5.0](https://github.com/druewilding/planetarium/compare/v2.4.0...v2.5.0) (2026-12-03)
 
 
