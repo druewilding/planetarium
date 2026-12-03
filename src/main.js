@@ -2865,11 +2865,15 @@ async function main() {
   // The moons of the world you're on (see nearDiscs): id → how far each has turned
   // from a point into a disc (0…1), for their points.
   let nearFades = {};
-  /** Draw the moons of the world you're on, if it has any, through its air (`atm`). */
+  /**
+   * Draw the moons of the world you're on, if it has any, through its air (`atm`).
+   * (Through eclipse glasses too: crossing the Sun, Phobos is a black shape on it, as
+   * Perseverance filmed it through its solar filter. Their points, though, go.)
+   */
   function updateNearMoons(atm) {
-    for (const [id, d] of Object.entries(nearDiscs)) d.group.visible = id === world && !glasses;
+    for (const [id, d] of Object.entries(nearDiscs)) d.group.visible = id === world;
     const discs = nearDiscs[world];
-    if (!discs || glasses) return {};
+    if (!discs) return {};
     const moons = moonsOf(sky, WORLDS[world].planet);
     // (Each one's long end towards its planet, and its shortest up its orbit's pole.)
     for (const m of moons)
