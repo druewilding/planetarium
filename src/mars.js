@@ -216,6 +216,15 @@ export const MARS_SITES = [
     note: "An old flood channel running north into Chryse Planitia. Mars Pathfinder landed at its mouth, where floods had swept down boulders of many different kinds, to sample rocks from all over the highlands without driving there.",
   },
   {
+    id: "mawrth",
+    name: "Mawrth Vallis",
+    kind: "channel",
+    lat: 22.6,
+    lon: -16.5,
+    km: 600,
+    note: "An old flood channel about 600 km long, cut into the edge of the highlands. Its walls are layered with clay, which forms only in water, and it was one of the last four places in the running for Curiosity’s landing. In the book The Martian, Mark Watney drives along it on his way to Schiaparelli, because its gentle slope takes him up from the low northern plains onto the highlands.",
+  },
+  {
     id: "hellas",
     name: "Hellas Basin",
     kind: "basin",

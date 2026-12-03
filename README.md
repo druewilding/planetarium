@@ -233,7 +233,7 @@ sky with no connection (the hills and place names need one the first time you vi
   location button opens a map of Mars from Viking's pictures, with its places: where every lander came down (Mars 3,
   the Vikings, Pathfinder, Spirit, Opportunity, Phoenix, Curiosity, InSight, Perseverance and Zhurong), Olympus
   Mons and the volcanoes of Tharsis, Valles Marineris, Noctis Labyrinthus, the Hellas and Argyre basins, the great
-  plains, the flood channels, Gale, Jezero, Gusev, icy Korolev, Schiaparelli, the Face on Mars, Airy-0 (which sets
+  plains, the flood channels (Mawrth Vallis among them, on Mark Watney's route in The Martian), Gale, Jezero, Gusev, icy Korolev, Schiaparelli, the Face on Mars, Airy-0 (which sets
   0° longitude) and the poles, each with its story. **Lift off** rises over it (to 10,000 km, past Phobos, and up
   to 250,000 km), and the info panel has its own overview, the Sun from there, and Mars's facts.
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus and Mars, through a whole day there,

@@ -31,6 +31,7 @@ describe("places on Mars", () => {
     expect(marsPlaceName(-42.4, 70.5)).toBe("In the Hellas Basin");
     expect(marsPlaceName(-13.9, -59.2)).toBe("Near Valles Marineris");
     expect(marsPlaceName(40.75, -9.46)).toBe("Face on Mars");
+    expect(marsPlaceName(22.6, -16.5)).toBe("Near Mawrth Vallis");
     expect(marsPlaceName(-70, 100)).toBe("70.00°S 100.00°E");
     expect(marsSiteAt(89.99, 0).site.id).toBe("north");
   });
