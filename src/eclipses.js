@@ -114,8 +114,8 @@ export function ringLight(fromEarthKm, offset) {
   for (let i = 0; i < steps; i++) {
     const phi = (i + 0.5) * dPhi;
     for (let h = dh / 2; h < 60; h += dh) {
-      // Where its light comes from: that far in from the Earth's edge.
-      const r = earthR - ringBend(h);
+      // Where its light comes from: that far in from the line of sight at that height.
+      const r = earthR + h / fromEarthKm - ringBend(h);
       const x = r * Math.cos(phi) - offset;
       const y = r * Math.sin(phi);
       const r2 = (x * x + y * y) / (sunR * sunR);

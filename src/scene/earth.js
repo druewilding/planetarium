@@ -455,6 +455,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       vec3 bentSun(vec3 d, float above, float w) {
         if (uSunFull <= 0.0) return vec3(0.0);
         float k = 1.0 + uTrueHeight;
+        if (k <= 1.0) return vec3(0.0); // (on the ground: no edge to see past)
         vec3 side = d - uEarthDir * dot(d, uEarthDir);
         if (dot(side, side) < 1e-12) return vec3(0.0);
         side = normalize(side);
@@ -479,15 +480,15 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float a0 = bendAt0;
         float a1 = bendAt0 * exp(-60.0 / ${f(RING_BEND.scaleKm)});
         vec3 total = vec3(0.0);
-        for (int i = 0; i < 16; i++) {
-          float bend = mix(a0, a1, (float(i) + 0.5) / 16.0);
+        for (int i = 0; i < 32; i++) {
+          float bend = mix(a0, a1, (float(i) + 0.5) / 32.0);
           float h = -${f(RING_BEND.scaleKm)} * log(bend / bendAt0);
           vec3 light = ringAt(h, bend, dist, sn, st, rs);
           total += light;
         }
         // (As bright as the Sun's face: its light over its size, on average 0.8 of the middle's.)
         float sunL = uSunFull / (PI * rs * rs * 0.8);
-        total *= (a0 - a1) / 16.0 * sunL;
+        total *= (a0 - a1) / 32.0 * sunL;
         // Spread over a core about a pixel wide, with soft tails, from where each height
         // is: from orbit, the ring's several pixels deep. Squeezed first, by how bright the
         // line is all told (beyond what makes a one-pixel core as bright as the screen
@@ -495,6 +496,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float core = 0.7 * max(w, 1e-3);
         float most = 0.6 * PI * core / 2.0;
         float m = max(total.r, max(total.g, total.b)) * uExposure * uLocal;
+        if (m < 1e-4 * most) return vec3(0.0); // (nothing to see)
         float squeeze = m > most ? most * (1.0 + log(m / most)) / m : 1.0;
         float spread = 5.0 * core;
         float h0 = max(above - spread, 0.0);
