@@ -2404,6 +2404,14 @@ async function main() {
         mag = m.mag + glare(m, planet);
       }
       fov = mag > FAINT_MAG ? MIN_FOV : LOOK_FOV;
+      // (A moon of the world you're on is right overhead, and big: Phobos, from Mars, is
+      // 12′ across. Look as at the Moon from home, with sky round it: Phobos fills a
+      // twenty-fifth of the view, Deimos, a dot, a little more.)
+      const planet = selection.type === "satellite" && sky.planets.find((p) => p.id === selection.parent);
+      if (planet?.underfoot) {
+        const m = moonsOf(sky, selection.parent).find((x) => x.id === selection.id);
+        fov = Math.min(here, Math.max(LOOK_FOV, 25 * 2 * m.angularRadius * R2D));
+      }
     }
     // A star is a point however close you get: look at it as through binoculars, among its
     // neighbours (fainter ones show, zoomed in: see telescopeGain).
