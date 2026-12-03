@@ -31,6 +31,12 @@ const RINGS = [
 ];
 const RING_OUTER = 2.27;
 
+/**
+ * A lumpy moon's radii over its mean radius, along its own x (towards its planet), y
+ * (its orbit's pole) and z (along its orbit); a round one's 1, 1, 1.
+ */
+const shapeOf = (def) => (def.shapeKm ? [0, 2, 1].map((i) => def.shapeKm[i] / def.radiusKm) : [1, 1, 1]);
+
 /** How far out a planet's drawing reaches, in its own radii (Saturn's rings reach well beyond its globe). */
 export const discExtent = (def) => (def.rings ? RING_OUTER : 1);
 
@@ -164,7 +170,12 @@ export function createPlanetDiscs(shared, glsl, defs) {
       uRocky: { value: def.rocky ? 1 : 0 },
       uRings: { value: def.rings ? 1 : 0 },
       uFlattening: { value: def.flattening ?? 0 },
+      // (A lumpy moon, as an ellipsoid: its radii over its mean radius, along its own x, y, z.)
+      uShape: { value: new THREE.Vector3(...shapeOf(def)) },
       uSkyExposure: { value: 1 },
+      uSunSkyExposure: { value: 1 },
+      uSunWorld: { value: new THREE.Vector3(0, 1, 0) }, // towards the Sun, and how far out its disc reaches (its cosine)
+      uSunCos: { value: 1 },
       uCasters: { value: Array.from({ length: MAX_CASTERS }, () => new THREE.Vector4()) },
       uCasterLook: { value: Array.from({ length: MAX_CASTERS }, () => new THREE.Vector4()) },
       uSunAngle: { value: 0 },
@@ -181,13 +192,17 @@ export function createPlanetDiscs(shared, glsl, defs) {
           ${RING_SHADOW}
           ${CASTERS}
           uniform float uFlattening;
+          uniform vec3 uShape;
           uniform float uBands;
           uniform float uRocky;
-          uniform float uSkyExposure; // for the sky in front of it (dimmer against the Sun)
+          uniform float uSkyExposure; // for the sky in front of it
+          uniform float uSunSkyExposure; // and where it's in front of the Sun's disc (dimmer)
+          uniform vec3 uSunWorld;
+          uniform float uSunCos;
           varying vec3 vLocal;
           varying vec3 vPos;
           void main() {
-            vec3 n = normalize(vLocal);
+            vec3 n = normalize(vLocal / uShape);
             float ci = max(dot(n, uSunLocal), 0.0);
             float ce = max(dot(n, uViewLocal), 0.0);
             // Rocky worlds look flat when full (like the Moon); cloudy ones are
@@ -207,7 +222,11 @@ export function createPlanetDiscs(shared, glsl, defs) {
             vec3 x = uSurface * tint * uTransmit * uLit * lit * uPlanetExposure;
             vec4 moon = moonInFront(p, uSunLocal, uViewLocal);
             if (moon.a > 0.0) x = moon.rgb * uTransmit * uLit * uPlanetExposure;
-            vec3 sky = skyAt(normalize(vPos)) * uSkyExposure;
+            // (Against the Sun's disc, it's seen as the disc is, so it's black. Beside it, the
+            // air in front of it glows as the sky does: a moon close by, as from Mars, is
+            // beyond all the air, so its dark side is lost in the glow round the Sun.)
+            vec3 dir = normalize(vPos);
+            vec3 sky = skyAt(dir) * (dot(dir, uSunWorld) > uSunCos ? uSunSkyExposure : uSkyExposure);
             gl_FragColor = vec4(linearToSrgb(acesFilm(x + sky)) * uFade, uFade);
           }
         `,
@@ -285,9 +304,11 @@ export function createPlanetDiscs(shared, glsl, defs) {
   const local = new THREE.Vector3();
 
   /**
-   * planets: computeSky().planets, of `sky`. scale: how much bigger than true size to draw
+   * planets: computeSky().planets, of `sky` (or anything drawn like them: a lumpy moon
+   * comes with `axes`, { x, y }, its own x and y as world directions; see shapeOf). scale: how much bigger than true size to draw
    * them (see eyeScale), pxPerRad: the screen's pixels per radian. light(p):
-   * { transmit: RGB, shown: bool, casters?: [moons] } for a planet, where each moon is
+   * { transmit: RGB, shown: bool, casters?: [moons], dim?: the share of sunlight reaching it
+   * (a moon in its planet's shadow) } for a planet, where each moon is
    * { offsetAU (from the planet, world frame), def: { radiusKm, albedo, color } }. Returns how far each one has
    * turned from a point into a disc (0 to 1), for fading the points out.
    */
@@ -296,22 +317,28 @@ export function createPlanetDiscs(shared, glsl, defs) {
       const d = discs[i];
       const angR = p.angularRadius * k;
       const fade = discFade(angR, pxPerRad);
-      const { shown, transmit, casters = [] } = fade > 0 ? light(p) : { shown: false };
+      const { shown, transmit, casters = [], dim = 1 } = fade > 0 ? light(p) : { shown: false };
       d.globe.visible = shown;
       if (d.ring) d.ring.visible = shown;
       if (!shown) return 0;
 
       // A frame with y up the planet's axis.
-      planetPole(p.id, sky, pole);
-      x.crossVectors(pole, p.dir);
-      if (x.lengthSq() < 1e-8) x.set(1, 0, 0).cross(pole);
-      x.normalize();
+      if (p.axes) {
+        x.copy(p.axes.x);
+        pole.copy(p.axes.y);
+      } else {
+        planetPole(p.id, sky, pole);
+        x.crossVectors(pole, p.dir);
+        if (x.lengthSq() < 1e-8) x.set(1, 0, 0).cross(pole);
+        x.normalize();
+      }
       z.crossVectors(x, pole);
       basis.makeBasis(x, pole, z);
       toLocal.copy(basis).transpose();
       const r = Math.tan(angR) * PLANET_DISTANCE;
       pos.copy(p.dir).multiplyScalar(PLANET_DISTANCE);
-      scale.set(r, r * (1 - (d.def.flattening ?? 0)), r);
+      const [sx, sy, sz] = shapeOf(d.def);
+      scale.set(r * sx, r * sy * (1 - (d.def.flattening ?? 0)), r * sz);
       d.globe.matrix.copy(basis).scale(scale).setPosition(pos);
       d.globe.matrixWorldNeedsUpdate = true;
       if (d.ring) {
@@ -332,7 +359,7 @@ export function createPlanetDiscs(shared, glsl, defs) {
       u.uViewLocal.value.copy(p.dir).negate().applyMatrix4(toLocal);
       // A face square-on to the Sun: albedo × sunlight there ÷ π.
       const L = (d.def.albedo * SUN_ILLUMINANCE) / (sunDist * sunDist) / Math.PI;
-      u.uLit.value = L;
+      u.uLit.value = L * dim;
       u.uTransmit.value.fromArray(transmit);
       // As with the Moon, the eye adapts to the bright disc it's looking at.
       u.uPlanetExposure.value = Math.min(exposure, 0.9 / L);
@@ -354,7 +381,10 @@ export function createPlanetDiscs(shared, glsl, defs) {
         look.set(m.def.color[0] * k, m.def.color[1] * k, m.def.color[2] * k, 1);
       }
       // In front of the Sun, it's seen against the dazzling disc (exposed as in createSun), so it's black.
-      u.uSkyExposure.value = transit ? Math.min(exposure, 4 / SUN_LUMINANCE) : exposure;
+      u.uSkyExposure.value = exposure;
+      u.uSunSkyExposure.value = transit ? Math.min(exposure, 4 / SUN_LUMINANCE) : exposure;
+      u.uSunWorld.value.copy(sky.sun.dir);
+      u.uSunCos.value = Math.cos(sky.sun.angularRadius * k);
       return fade;
     });
   }

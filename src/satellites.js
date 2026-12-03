@@ -142,6 +142,9 @@ const ORBIT_MOONS_DEFS = [
     name: "Phobos",
     parent: "Mars",
     radiusKm: 11.08,
+    // Not round: a lumpy potato, its long end always towards Mars, as the Moon's near
+    // side is towards the Earth (km: towards Mars, along its orbit, and towards its pole).
+    shapeKm: [13.0, 11.4, 9.1],
     H: 11.8,
     phaseCoef: 0.03,
     albedo: 0.071,
@@ -166,6 +169,7 @@ const ORBIT_MOONS_DEFS = [
     name: "Deimos",
     parent: "Mars",
     radiusKm: 6.2,
+    shapeKm: [7.8, 6.0, 5.1],
     H: 12.89,
     phaseCoef: 0.03,
     albedo: 0.068,
@@ -835,12 +839,14 @@ const ACROSS_WEIGHT = ACROSS.reduce((sum, [, w]) => sum + w, 0);
  * sunlight reaching it, out of the planet's shadow; entering: heading into the
  * shadow rather than out of it (given its `velocity`, in the same frame) }.
  */
-export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velocity = null) {
+export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velocity = null, underfoot = false) {
   const R = def.radiusKm / AU_KM;
   const f = def.flattening ?? 0;
   const look = planet.clone().normalize();
   const nearer = offset.dot(look) < 0;
-  const onDisc = insideDisc(offset, look, pole, R, f);
+  // (Standing on the planet, it's never in front of it, and it's behind it when it's
+  // below the horizon: when the way to it passes through the planet.)
+  const onDisc = underfoot ? throughGlobe(planet, planet.clone().add(offset), R) : insideDisc(offset, look, pole, R, f);
   const sunward = sun.clone().sub(planet).normalize();
   const shadowOnPlanet = offset.dot(sunward) > 0 && insideDisc(offset, sunward, pole, R, f);
 
@@ -868,7 +874,16 @@ export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velo
     const across = offset.clone().addScaledVector(sunward, -offset.dot(sunward));
     entering = across.dot(velocity.clone().addScaledVector(sunward, -velocity.dot(sunward))) < 0;
   }
+  if (underfoot) return { behind: onDisc, inFront: false, shadowOnPlanet: false, light, entering };
   return { behind: !nearer && onDisc, inFront: nearer && onDisc, shadowOnPlanet, light, entering };
+}
+
+/** Whether the way from you to `target` passes through a globe of `radius` at `centre` (all from you, AU). */
+function throughGlobe(centre, target, radius) {
+  const dist = target.length();
+  const along = centre.dot(target) / dist;
+  if (along <= 0 || along >= dist) return false;
+  return centre.lengthSq() - along * along < radius * radius;
 }
 
 const cache = new WeakMap();
@@ -905,7 +920,8 @@ export function moonsOf(sky, parent) {
       sky.sun.vecAU,
       pole,
       PLANET_DEF[parent],
-      velocity
+      velocity,
+      !!planet.underfoot
     );
     // Fainter lit from the side (for the dark little moons of Mars, seen from far round).
     const phase = m.phaseCoef ? m.phaseCoef * toSun.angleTo(trueDir.clone().negate()) * (180 / Math.PI) : 0;
@@ -932,6 +948,35 @@ export function moonsOf(sky, parent) {
   });
   bySky.set(parent, moons);
   return moons;
+}
+
+/**
+ * Standing on (or over) a planet with moons, how much of the Sun's disc they leave
+ * showing (0…1): from Mars, Phobos crossing the Sun hides about a third of it, for
+ * half a minute. (Taken as round: near enough, for something this small on the Sun.)
+ */
+export function sunLeftByMoons(sky, parent) {
+  let left = 1;
+  for (const m of moonsOf(sky, parent)) {
+    if (m.behind) continue;
+    left *= sunVisibleFraction(sky.sun.angularRadius, m.angularRadius, m.trueDir.angleTo(sky.sun.trueDir));
+  }
+  return left;
+}
+
+/**
+ * Standing on its planet, which way a moon is from `pos` (J2000, AU, from the Earth's
+ * centre) at `ms`: for riseSetOn (sites.js). (So close, its light takes no time.)
+ */
+export function moonTowards(id) {
+  const def = SATELLITES.find((m) => m.id === id);
+  return (ms, pos) => {
+    const time = A.MakeTime(new Date(ms));
+    const p = A.HelioVector(A.Body[def.parent], time);
+    const e = A.HelioVector(A.Body.Earth, time);
+    const o = offsetOf(def, time).pos;
+    return { x: p.x - e.x + o.x - pos.x, y: p.y - e.y + o.y - pos.y, z: p.z - e.z + o.z - pos.z };
+  };
 }
 
 /** Jupiter's four big moons, as seen in `sky` (see moonsOf). */

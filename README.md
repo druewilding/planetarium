@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury or Venus) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus or Mars) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -217,7 +217,26 @@ sky with no connection (the hills and place names need one the first time you vi
   Ishtar and Aphrodite, Artemis Corona, Diana Chasma, the craters Mead and Dickinson, Baltis Vallis and the poles,
   each with its story (on the card for where you're standing, and on the world below you, from up above it). The info panel has its own overview and Venus's
   facts. (It's a simple model of the clouds, in `clouds.js`, not the light worked out ray by ray through them.)
-- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury and Venus, through a whole day there,
+- **Go to Mars:** Mars's card has **Go there** too, from anywhere, and you land at the place nearest where you
+  came from. Its air is a hundredth as thick as the Earth's, but always dusty, and the dust does almost all the
+  scattering: by day the sky is butterscotch (the rusty dust soaks up blue light), but the dust sends blue light on
+  forwards, so round the Sun the sky is blue, and at sunset a blue glow spreads round it as it goes down. The
+  glow round the Sun is so much brighter than the rest of the sky that it sets the eye. The Sun is about three
+  fifths as wide as from home, and a day (a sol) is 24 hours 40 minutes, so time runs as on the Earth. Mars has
+  two little moons, worked out from their orbits (see the planets' moons, above) and drawn as the lumpy potatoes
+  they are, their long ends towards Mars: **Phobos**, a third as wide as the full Moon from home, rises in the
+  west and sets in the east about four hours later, twice a day, and goes dark in Mars's shadow for up to an
+  hour on most nights; **Deimos**, a bright star, creeps the other way, up for two and a half days at a time.
+  Now and then Phobos crosses the Sun, taking a bite out of it for half a minute (as Perseverance filmed it on 2
+  April 2022): the Sun dims, and the eclipse glasses are offered. The Earth is an evening or morning star, as
+  Venus is from home. Their cards from Mars say when they rise and set and when they're next in Mars's shadow. The
+  location button opens a map of Mars from Viking's pictures, with its places: where every lander came down (Mars 3,
+  the Vikings, Pathfinder, Spirit, Opportunity, Phoenix, Curiosity, InSight, Perseverance and Zhurong), Olympus
+  Mons and the volcanoes of Tharsis, Valles Marineris, Noctis Labyrinthus, the Hellas and Argyre basins, the great
+  plains, the flood channels (Mawrth Vallis among them, on Mark Watney's route in The Martian), Gale, Jezero, Gusev, icy Korolev, Schiaparelli, the Face on Mars, Airy-0 (which sets
+  0° longitude) and the poles, each with its story. **Lift off** rises over it (to 10,000 km, past Phobos, and up
+  to 250,000 km), and the info panel has its own overview, the Sun from there, and Mars's facts.
+- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus and Mars, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -303,7 +322,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury` or `venus`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus` or `mars`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -363,12 +382,13 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
 │   ├── mercury.js         # on Mercury: its places, and its days and years
 │   ├── venus.js           # on Venus: its places, and its days and years
+│   ├── mars.js            # on Mars: its places, and its days and years
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
 │   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
@@ -395,7 +415,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -433,6 +453,14 @@ planetarium/
   Venera, Vega and Pioneer Venus landers came down, from NASA's records. Its orientation (0° through the crater Ariadne) is the IAU
   model, via astronomy-engine. Its clouds and the light below them: the Venera 9–14 light measurements and the Venus
   International Reference Atmosphere (temperatures and pressures at each height)
+- Mars map: the USGS's colour mosaic of Viking's pictures (MDIM 2.1, NASA/JPL/USGS, public domain), its blue toned
+  down for the dust's butterscotch, from the [USGS planetary map server](https://planetarymaps.usgs.gov/)
+  (`tools/fetch-mars-map.sh`)
+- Places on Mars: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/); where the
+  landers came down, from NASA's and the other missions' records. Its orientation (0° through the crater Airy-0) is
+  the IAU model, via astronomy-engine. Its dusty air: a typical optical depth of a half, with the dust's colours and
+  scattering roughly as the rovers and orbiters have measured them; the shapes of Phobos and Deimos are the IAU's
+  ellipsoids
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
   domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
@@ -456,12 +484,14 @@ planetarium/
 1. ✅ The sky from your location
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
-3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus; still to come: the other planets, orbit trails
+3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars; still to come: the other
+   planets, Phobos and Deimos, orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
-   176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day
+   176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
+   overhead
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
-6. The Martian sky, with its blue sunset
+6. ✅ The Martian sky, with its blue sunset
 7. ✅ Eclipses: find them and jump to them, the red Moon, the Moon's shadow on the Earth, the red ring round the Earth from the Moon
 8. ✅ Shareable links (place, time, view in the URL)
 9. More of the night sky from the ground: ✅ light pollution, ✅ the deep-sky objects, ✅ "what's up tonight";

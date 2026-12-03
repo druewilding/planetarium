@@ -52,13 +52,14 @@ export const LAYER_GROUPS = [
       },
       { key: "refraction", where: "ground", label: "Refraction near horizon" },
       // (Named for what hangs big in your sky, besides the Sun: the Moon on the Earth,
-      // the Earth on the Moon, nothing on Mercury. See `companion` in worlds.js.)
+      // the Earth on the Moon, nothing on Mercury, and Phobos and Deimos on Mars. See
+      // `companion` and `moons` in worlds.js.)
       {
         key: "bigBodies",
         label: (other) => (other ? `Enlarge Sun & ${other}` : "Enlarge the Sun"),
         hint: (other) =>
           other
-            ? `Zoomed out, a true-size ${other} is a speck on a screen. Zoom in to see its real size`
+            ? `Zoomed out, ${other === "moons" ? "true-size moons are specks" : `a true-size ${other} is a speck`} on a screen. Zoom in to see ${other === "moons" ? "their" : "its"} real size`
             : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
       },
     ],

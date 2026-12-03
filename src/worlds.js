@@ -1,12 +1,12 @@
-// The worlds you can stand on: the Earth, the Moon and Mercury. Each has a centre (in
+// The worlds you can stand on: the Earth, the Moon, Mercury, Venus and Mars. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
 //
 // On the Moon, latitude and longitude are its own (selenographic): 0° N 0° E is
 // the middle of the side that faces the Earth, and east is towards the Sea of
-// Crises, as on maps of the Moon since 1961. On Mercury and Venus, east longitudes
-// too, as MESSENGER's and Magellan's maps have them.
+// Crises, as on maps of the Moon since 1961. On Mercury, Venus and Mars, east
+// longitudes too, as MESSENGER's, Magellan's and Viking's maps have them.
 
 import { Matrix4 } from "three";
 
@@ -14,6 +14,8 @@ import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
 import { CLOUDS } from "./clouds.js";
 import {
   EARTH_RADIUS_KM,
+  MARS_DAY_DAYS,
+  MARS_RADIUS_KM,
   MERCURY_DAY_DAYS,
   MERCURY_RADIUS_KM,
   MOON_DAY_DAYS,
@@ -48,6 +50,7 @@ export const mercuryAxes = (ms) => bodyAxes(A.Body.Mercury, ms);
 // (Venus turns backwards: its north pole is on the same side as the Earth's, but it
 // turns clockwise round it, so the Sun rises in the west.)
 export const venusAxes = (ms) => bodyAxes(A.Body.Venus, ms);
+export const marsAxes = (ms) => bodyAxes(A.Body.Mars, ms);
 
 const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -75,8 +78,8 @@ export const WORLDS = {
     id: "earth",
     name: "Earth",
     radiusKm: EARTH_RADIUS_KM,
-    // What hangs big in its sky, besides the Sun (for "Enlarge Sun & …"). On Mars it
-    // would be "Phobos & Deimos"; on Enceladus, "Saturn".
+    // What hangs big in its sky, besides the Sun (for "Enlarge Sun & …"), and could
+    // cover it. On Mars it's Phobos and Deimos (`moons`); on Enceladus, it would be Saturn.
     companion: "Moon",
     centre: () => ({ x: 0, y: 0, z: 0 }),
     axes: earthAxes,
@@ -159,12 +162,39 @@ export const WORLDS = {
     day: { days: VENUS_DAY_DAYS, stepHours: 4, markDays: 4 },
     planet: "Venus",
   },
+  // Mars: its longitudes run east, as Viking's maps have them, from 0° set by the tiny
+  // crater Airy-0. Its air is a hundredth as thick as the Earth's, and dusty.
+  mars: {
+    id: "mars",
+    name: "Mars",
+    radiusKm: MARS_RADIUS_KM,
+    companion: null,
+    // (Its two little moons: in its sky, and close enough to cover part of the Sun.
+    // Their ids in satellites.js.)
+    moons: ["Phobos", "Deimos"],
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const m = A.HelioVector(A.Body.Mars, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
+    },
+    axes: marsAxes,
+    albedo: 0.17,
+    rock: [0.3, 0.17, 0.09], // (rusty dust, as the rovers' cameras see it)
+    // (Well short of where the Sun's pull outdoes Mars's: about a million km. Lift off
+    // takes you up past Phobos, 6,000 km up; Deimos goes round 20,000 km up.)
+    heights: { rise: 10000, highest: 250000, glideEnd: 5000, leave: 150 },
+    // (A sol is only 40 minutes longer than a day at home: the Sun's path, as on the
+    // Earth, an hour at a time.)
+    day: { days: MARS_DAY_DAYS, stepHours: 0.25, markDays: 1 },
+    planet: "Mars",
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth and Venus do; the Moon and Mercury don't). */
+/** Whether a world has air (the Earth, Venus and Mars do; the Moon and Mercury don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */

@@ -12,8 +12,8 @@
 // Earth by hand, you're over somewhere else: `over` (lat,lon, as it was at the
 // take-off moment) and `spin` (degrees the view has turned about straight down).
 //
-// `body` is the world you're standing on (earth, moon or mercury), so lat/lon
-// mean the same thing on the Moon or Mercury. There they're its own; `home` (lat,lon) is your
+// `body` is the world you're standing on (earth, moon, mercury, venus or mars), so
+// lat/lon mean the same thing on any of them. There they're its own; `home` (lat,lon) is your
 // place on the Earth, whose time zone (`tz`) the clock keeps, and where going
 // back to the Earth takes you. Up above the Moon or Mercury, `up`, `from`, `over` and `spin` work as above the
 // Earth. Riding a spacecraft (`ride`, its id: iss, tiangong, hubble, jwst), the

@@ -33,10 +33,10 @@ const HAZE_BRIGHT = 0.3;
 const HAZE_KM = 6;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus"), drawn plainly from one
- * map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars"), drawn plainly from
+ * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus is drawn as the top of its clouds, the
- * globe you see from above them.
+ * globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
  */
 export function createEarth(shared, glsl, { world = "earth", map = null, mapMean = 1 } = {}) {
   // (Only the Earth's air is drawn here, with its own maps.)

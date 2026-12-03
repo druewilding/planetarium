@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury or Venus) at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus or Mars) at any moment, or lift off above it. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -51,20 +51,25 @@ first.
   projection in `projection.js` and `glsl.PROJECTION`, the red ring round the Earth in `eclipses.js` (`ringLight`) and
   `bentSun` in `scene/earth.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
-  from any viewpoint (the Moon, Mercury and Venus now, other worlds later).
-- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury" or "venus". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
+  from any viewpoint (the Moon, Mercury, Venus and Mars now, other worlds later).
+- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus" or "mars". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
   zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
   applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
   From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet
-  (Mercury, Venus: `isPlanetWorld`) it works everything out from there (`skyFromPlanet`: light-time from where you are,
+  (Mercury, Venus, Mars: `isPlanetWorld`) it works everything out from there (`skyFromPlanet`: light-time from where you are,
   magnitudes and phases lit as seen from there), marks that planet `underfoot` in `sky.planets`, and puts the Earth
-  and the Moon in `sky.far`, drawn as planets are. Each world's settings are in its `WORLDS` entry (whether it's `airless`, its `albedo`
+  and the Moon in `sky.far`, drawn as planets are. A planet with moons of its own (Mars: `moons` in its `WORLDS`
+  entry) has them overhead: `moonsOf` treats the planet you're on (`underfoot`) as the ground, not a disc beside
+  them, `updateNearMoons` draws them as lumpy ellipsoids (`shapeKm` in `satellites.js`), and `moonsOverSun` takes
+  what they cover out of the Sun's light. Each world's settings are in its `WORLDS` entry (whether it's `airless`, its `albedo`
   from above, how high you go over it, `heights`, and how long its `day` is), so a new world is mostly one entry
   there. `airless()` in `main.js` (`hasAir` in `worlds.js`) is for anything about air: the black sky by day, twilight,
   refraction, the eye set by the ground, the haze. `offEarth()` is for whatever only makes sense on the Earth (its
   terrain, light pollution, the Sun's path today (off it, `updateDayPath` draws it through a whole day there), Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
   rest. Rise and set off the Earth come from `riseSetOn` in `sites.js`; each world's places and map are in
-  `places.js` (`lunar.js`, `mercury.js`, `venus.js`). Flights between the planets swing round the Sun (`voyage.js`). On the way, the world ahead is drawn as its own globe long before you change over to it (`arriving` in `main.js`: enlarged like a planet's disc, easing to true size slowly enough that it never shrinks on screen (`enlargedOnArrival`), cross-faded from its point, lit as it will be close up), so nothing swaps; and far from the Earth (`OUT_AU`), `computeSky` places bodies by the light reaching you there, not the Earth.
+  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`). Each world with air has its own entry in
+  `ATMOSPHERES` (`scene/atmosphere.js`): Mars's dust scatters differently in each colour (`mie`, `mieExtinction` and
+  `mieG` can each be one number or three). Flights between the planets swing round the Sun (`voyage.js`). On the way, the world ahead is drawn as its own globe long before you change over to it (`arriving` in `main.js`: enlarged like a planet's disc, easing to true size slowly enough that it never shrinks on screen (`enlargedOnArrival`), cross-faded from its point, lit as it will be close up), so nothing swaps; and far from the Earth (`OUT_AU`), `computeSky` places bodies by the light reaching you there, not the Earth.
 - **Venus's clouds** (`clouds.js`, `clouds()` in `main.js`): above them, the thin air is drawn as the Earth's is
   (`ATMOSPHERES.venus`, its ground the clouds' top, which is also its globe's radius, `globeRadiusKm`). In and
   below them, `cloudLight` gives the fog or overcast (the `overcast` term in the sky shader and `skyRadiance`), and
