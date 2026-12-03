@@ -36,7 +36,7 @@ import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
 import { PLACES } from "./places.js";
 import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
 import { approachPoint, approachShare, arrivalView, rideFrame } from "./ride.js";
-import { glare, MOON_REACH_KM, MOONS_OF, moonsOf, SATELLITES } from "./satellites.js";
+import { glare, MOON_REACH_KM, MOONS_OF, moonsOf, SATELLITES, sunLeftByMoons } from "./satellites.js";
 import {
   ATMOSPHERES,
   averageSkyLuminance,
@@ -324,6 +324,23 @@ async function main() {
   const farPoints = createPlanetPoints(FAR, planetPoints.points.material);
   const farDiscs = createPlanetDiscs(shared, glsl, FAR);
   scene.add(farPoints.points, farDiscs.group);
+  // Standing on a planet with moons of its own (Mars), they're close overhead: Phobos
+  // is a third as wide as the full Moon from home. Drawn as the lumpy potatoes they
+  // are (see shapeOf in planets.js), over their points as they grow, as a planet is.
+  const nearDiscs = Object.fromEntries(
+    Object.values(WORLDS)
+      .filter((w) => w.moons)
+      .map((w) => {
+        const defs = w.moons.map((id) => SATELLITES.find((m) => m.id === id));
+        const d = createPlanetDiscs(
+          shared,
+          glsl,
+          defs.map((m) => ({ ...m, surface: m.color, rocky: true }))
+        );
+        scene.add(d.group);
+        return [w.id, d];
+      })
+  );
   // Moons of the planets: drawn after their discs, so the ones in front show.
   const satellitePoints = createPlanetPoints(SATELLITES, planetPoints.points.material);
   satellitePoints.points.renderOrder = 5.3;
@@ -382,22 +399,28 @@ async function main() {
   // The Moon seen from above it (once you've gone there and lifted off).
   const moonGlobe = createEarth(shared, glsl, { world: "moon", map: moonTex.texture, mapMean: moonTex.mean });
   scene.add(moonGlobe.mesh);
-  // Mercury seen from above it. Its map loads the first time you go there (and is
-  // tried again next time, if it didn't come).
+  // Mercury and Mars seen from above them. Each one's map loads the first time you go
+  // there (and is tried again next time, if it didn't come).
   const mercuryGlobe = createEarth(shared, glsl, { world: "mercury" });
   scene.add(mercuryGlobe.mesh);
-  let mercuryMap = null;
-  function loadMercuryMap() {
-    mercuryMap ??= loadTexture("textures/mercury.jpg")
+  const marsGlobe = createEarth(shared, glsl, { world: "mars" });
+  scene.add(marsGlobe.mesh);
+  const worldMaps = {}; // world → the promise of its map
+  /** Load the map of a world whose map isn't in yet (Mercury's, Mars's): any other, nothing. */
+  function loadWorldMap(to) {
+    const g = { mercury: mercuryGlobe, mars: marsGlobe }[to];
+    if (!g) return;
+    worldMaps[to] ??= loadTexture(PLACES[to].map)
       .then(({ texture, mean }) => {
         texture.colorSpace = THREE.NoColorSpace;
         texture.wrapS = THREE.RepeatWrapping;
         texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        mercuryGlobe.setMap(texture, mean);
+        // (As bright next to the Moon's rock as its albedo is.)
+        g.setMap(texture, mean, WORLDS[to].albedo / WORLDS.moon.albedo);
       })
       .catch((err) => {
-        console.warn("Couldn’t load Mercury’s map", err);
-        mercuryMap = null;
+        console.warn(`Couldn’t load the map of ${WORLDS[to].name}`, err);
+        delete worldMaps[to];
       });
   }
   // Venus seen from above: the top of its clouds, almost featureless in visible light
@@ -530,7 +553,7 @@ async function main() {
   const isAloft = () => aloft.frame !== null;
 
   // ---- Which world you're on ----
-  // The Earth, the Moon, Mercury or Venus. `loc` is always your place on the Earth: the
+  // The Earth, the Moon, Mercury, Venus or Mars. `loc` is always your place on the Earth: the
   // clock keeps its time zone, and Go there on the Earth takes you back there.
   // Anywhere else, `worldSpot` is where you're standing, in that world's own
   // latitude and longitude.
@@ -553,7 +576,7 @@ async function main() {
   /** Above the clouds, on a world with them (or anywhere, on one without): 0…1, fading over their top. */
   const overClouds = (km = isAloft() ? aloft.km : 0) =>
     clouds() ? THREE.MathUtils.smoothstep(km, clouds().top, clouds().top + 2) : 1;
-  /** On a planet (Mercury, Venus), out among them: the Earth's one of the lights in the sky. */
+  /** On a planet (Mercury, Venus, Mars), out among them: the Earth's one of the lights in the sky. */
   const onPlanet = () => isPlanetWorld(world);
   /** Where you stand (or float over) on the world you're on. */
   const here = () => (offEarth() ? worldSpot : loc);
@@ -584,6 +607,12 @@ async function main() {
       : world === "moon"
         ? selectMoon()
         : selectPlanet(PLANETS.find((p) => p.id === WORLDS[world].planet));
+  /** On a world whose moons can cover part of the Sun (Mars), take that out of its light. */
+  function moonsOverSun(s) {
+    const w = WORLDS[s.world];
+    if (w?.moons) s.sun.visibleFraction *= sunLeftByMoons(s, w.planet);
+    return s;
+  }
   /** Standing on another world, for computeSky: where you are, and your horizon. */
   const worldGroundFrame = new THREE.Matrix4();
   function onWorldGround(ms = clock.ms, spot = worldSpot) {
@@ -841,7 +870,7 @@ async function main() {
     const spot = here();
     if (groundSky?.ms !== clock.ms || groundSky.spot !== spot || groundSky.craftWanted !== craftWanted()) {
       const above = offEarth() ? onWorldGround(clock.ms, spot) : null;
-      groundSky = { ...computeSky(clock.ms, loc, above), spot, craftWanted: craftWanted() };
+      groundSky = { ...moonsOverSun(computeSky(clock.ms, loc, above)), spot, craftWanted: craftWanted() };
       const { from, air } = craftViewpoint(above);
       groundSky.spacecraft = spacecraftIn(groundSky, from, air);
     }
@@ -1020,7 +1049,8 @@ async function main() {
       : `Rise straight up from where you’re standing, high above ${name}`;
     layersPanel.setPlace(
       up ? "space" : offEarth() ? "moon" : "ground",
-      WORLDS[world].companion,
+      // (On Mars, its two little moons.)
+      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : null),
       hasAir(world),
       !!clouds()
     );
@@ -1165,7 +1195,7 @@ async function main() {
     if (sensor.active) stopSensor();
     if (glasses) setGlasses(false);
     earth.load(loadEarthMaps, renderer);
-    if (to === "mercury") loadMercuryMap(); // (in good time: its globe takes over from its point on the way)
+    loadWorldMap(to); // (in good time: its globe takes over from its point on the way)
     if (selection?.type === "feature") select(null);
     const dest = to !== "earth" ? arrivalSpot(to) : over ? { ...loc, lat: over.lat, lon: over.lon } : { ...loc };
     stepOff();
@@ -1214,7 +1244,7 @@ async function main() {
   function switchWorld(to, dest) {
     world = to;
     if (to !== "earth") worldSpot = { ...dest };
-    if (to === "mercury") loadMercuryMap();
+    loadWorldMap(to);
     spotTween = locTween = null;
     landSunk = false;
     showPlace();
@@ -1302,7 +1332,7 @@ async function main() {
       showToast(`Where ${theName(def)} is right now isn’t known, so you can’t go there.`, 6000);
       return;
     }
-    // From the Moon, Mercury or Venus, as Go there on a world does: out to Webb,
+    // From the Moon or a planet, as Go there on a world does: out to Webb,
     // straight for it (should its path run out on the way, to where it was last);
     // to one going round the Earth, across to high over the place it's above, and
     // on down to it from there. (Gliding all the way down to it, you'd swing round
@@ -1703,7 +1733,7 @@ async function main() {
   const globeTurn = new THREE.Matrix4();
   const toGlobe = new THREE.Matrix3();
   /** The globe drawn for the world below you while you're up: the Earth's, the Moon's, Mercury's or Venus's. */
-  const globes = { earth, moon: moonGlobe, mercury: mercuryGlobe, venus: venusGlobe };
+  const globes = { earth, moon: moonGlobe, mercury: mercuryGlobe, venus: venusGlobe, mars: marsGlobe };
   const globe = () => globes[world];
   /**
    * The world you're flying to, all the way there (see glide), so it grows smoothly
@@ -1836,6 +1866,14 @@ async function main() {
       const local = Math.min(1, 0.9 / ((2500 * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
       const c = WORLDS.mercury.centre(clock.ms);
       aim(mercuryGlobe, "mercury", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
+    }
+    // Mars below you, up above it: as Mercury, in its weaker sunlight.
+    marsGlobe.mesh.visible = (world === "mars" && isAloft() && aloft.km > 0.005) || fadingIn("mars");
+    if (marsGlobe.mesh.visible) {
+      const bright = WORLDS.mars.albedo / WORLDS.moon.albedo;
+      const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
+      const c = WORLDS.mars.centre(clock.ms);
+      aim(marsGlobe, "mars", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
     }
     // Venus's clouds below you, up above them. (As Mercury, but they send back six times
     // the light: from close above them, the eye's adapted to them anyway; see earthLight.)
@@ -2116,10 +2154,10 @@ async function main() {
       world = to;
       spotTween = locTween = null;
       if (to === "moon") earth.load(loadEarthMaps, renderer);
-      if (to === "mercury") loadMercuryMap();
+      loadWorldMap(to);
       setAloftUi(false);
       animate = false;
-      sky = computeSky(clock.ms, loc, abovePoint()); // (the panel reads it straight away)
+      sky = moonsOverSun(computeSky(clock.ms, loc, abovePoint())); // (the panel reads it straight away)
       // A new world's usual view, unless the link says where to look.
       if (!l.view && !l.up) {
         view.lookTo(defaultView(sky));
@@ -2816,6 +2854,31 @@ async function main() {
   let lookWhenThere = false; // after jumping to a moon's next event (see onWhen)
   const HIDDEN = { mag: 99, trueDir: new THREE.Vector3(0, 1, 0) };
 
+  // The moons of the world you're on (see nearDiscs): id → how far each has turned
+  // from a point into a disc (0…1), for their points.
+  let nearFades = {};
+  /** Draw the moons of the world you're on, if it has any, through its air (`atm`). */
+  function updateNearMoons(atm) {
+    for (const [id, d] of Object.entries(nearDiscs)) d.group.visible = id === world && !glasses;
+    const discs = nearDiscs[world];
+    if (!discs || glasses) return {};
+    const moons = moonsOf(sky, WORLDS[world].planet);
+    // (Each one's long end towards its planet, and its shortest up its orbit's pole.)
+    for (const m of moons)
+      m.axes = {
+        x: m.offsetAU.clone().negate().normalize(),
+        y: m.offsetAU.clone().cross(m.velocity).normalize(),
+      };
+    const fades = discs.update(moons, sky, {
+      scale: bodyScale(),
+      pxPerRad: pxPerRad(),
+      exposure,
+      // (Dark in its planet's shadow: Phobos is, for up to an hour, on most nights.)
+      light: (m) => ({ shown: !m.behind, transmit: throughAir(atm, m.trueDir), dim: m.light }),
+    });
+    return Object.fromEntries(moons.map((m, i) => [m.id, fades[i]]));
+  }
+
   /** Place the moons' points, and return the ones you can see (for names and tapping). */
   function updateSatellites() {
     const perRad = pxPerRad();
@@ -2825,6 +2888,17 @@ async function main() {
     moonOrbits.hideAll();
     for (const [parent, defs] of Object.entries(MOONS_OF)) {
       const planet = sky.planets.find((p) => p.id === parent);
+      if (planet.underfoot) {
+        // The planet you're on: its moons are all over the sky, not by it (see updateNearMoons).
+        const moons = moonsOf(sky, parent);
+        for (const m of moons) {
+          m.glare = 0;
+          points.push({ trueDir: m.trueDir, mag: m.mag });
+          fades.push(m.behind || glasses ? 1 : (nearFades[m.id] ?? 0));
+        }
+        shown.push(...moons.filter((m) => !m.behind && m.light >= 0.5 && !glasses));
+        continue;
+      }
       // (In pixels: from wherever you are, so from nearer, as from Mars, they spread wider.)
       const reach = (MOON_REACH_KM[parent] / (planet.dist * AU_KM)) * perRad;
       const at = screenOf(planet.dir);
@@ -2865,7 +2939,7 @@ async function main() {
         moonOrbits.draw(planet, moons, pole, planetDef[parent], (m) => smooth(from, to, size(m)));
       }
     }
-    // From another planet (Mercury, Venus), the Moon's orbit round the Earth too, as the other
+    // From another planet (Mercury, Venus, Mars), the Moon's orbit round the Earth too, as the other
     // planets' moons' are: unless up above, where the Moon's orbit in space shows it already.
     if (layers.moonOrbits && sky.far && !glasses && !(layers.moonOrbit && inSpace > 0)) {
       const { earth, moon } = sky;
@@ -2942,6 +3016,8 @@ async function main() {
   // A moon's name goes on the side away from its planet, clear of the planet's own
   // (Charon is only a few pixels from Pluto, even zoomed right in).
   function awayFromPlanet(m) {
+    const p = sky.planets.find((x) => x.id === m.parent);
+    if (p.underfoot) return edgeOffset(m, 8);
     const at = screenOf(m.dir);
     const from = screenOf(sky.planets.find((p) => p.id === m.parent).dir);
     if (!at || !from) return [6, -6];
@@ -3434,7 +3510,7 @@ async function main() {
     updateAloft(dt);
     updateVoyage(dt);
     updateRide(dt);
-    sky = computeSky(clock.ms, loc, abovePoint());
+    sky = moonsOverSun(computeSky(clock.ms, loc, abovePoint()));
     const viewpoint = craftViewpoint();
     sky.spacecraft = spacecraftIn(sky, viewpoint.from, viewpoint.air);
     if (lookWhenThere) {
@@ -3460,6 +3536,8 @@ async function main() {
     // In and under Venus's clouds: how much sunlight comes straight through (none, soon),
     // and the fog or overcast all round (see clouds.js).
     const venus = deck && layers.atmosphere ? cloudLight(km) : null;
+    // (The Earth's air, or Mars's thin, dusty air: see atmosphere.js.)
+    const ownAir = ATMOSPHERES[world] ?? ATMOSPHERES.earth;
     const direct = venus ? Math.exp(-venus.depth) : 1;
     const atm = venus
       ? {
@@ -3476,12 +3554,12 @@ async function main() {
         ? { ...NONE, nightGlow: glow(0) }
         : km > 0
           ? {
-              ...ATMOSPHERES.earth,
+              ...ownAir,
               observerHeight: Math.min(Math.max(km, 0.01), 90),
               nightGlow: glow(skyFade),
               cityGlow: city,
             }
-          : { ...ATMOSPHERES.earth, cityGlow: city };
+          : { ...ownAir, cityGlow: city };
     atmosphere.setParams(atm);
     // (Refraction as the Earth's air bends light: under Venus's, you can't see the sky anyway.)
     shared.uRefract.value = layers.atmosphere && layers.refraction && km < 2 && world === "earth" ? 1 : 0;
@@ -3712,6 +3790,7 @@ async function main() {
         far.map((f, i) => (isAhead(sky.far[i]) ? ahead.fade : f))
       );
     }
+    nearFades = updateNearMoons(atm);
     satellitesShown = updateSatellites();
     updateCraft();
     overlays.updateFrames(sky);

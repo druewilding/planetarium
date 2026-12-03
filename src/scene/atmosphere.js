@@ -11,7 +11,7 @@
 import * as THREE from "three";
 
 import { CLOUDS } from "../clouds.js";
-import { EARTH_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, MARS_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
 import { BELOW_HORIZON_FADE, GLOW_AZ, GLOW_ROWS, glowAt } from "../lightpollution.js";
 
 export const ATMOSPHERES = {
@@ -25,6 +25,8 @@ export const ATMOSPHERES = {
     rayleigh: [8.97e-3, 13.558e-3, 26.5e-3],
     rayleighScale: 8.0,
     mie: [2.5e-3, 2.5e-3, 2.5e-3], // fairly clear air
+    // How much more light the haze takes out than it scatters (a number, or one for
+    // each colour), and how much it scatters forwards (the same).
     mieExtinction: 1.11,
     mieScale: 1.2,
     mieG: 0.76,
@@ -62,6 +64,34 @@ ATMOSPHERES.venus = {
   extinctionK: 0.25,
 };
 
+// Mars: carbon dioxide a hundredth as thick as the Earth's air, which hardly scatters
+// at all, and fine dust, always in the air, which does almost all of it. The dust
+// takes in blue light (it's rusty), so the sky's butterscotch, and its grains, a few
+// thousandths of a millimetre across, send blue light on forwards more than red, so
+// round the Sun, and at sunset, the sky goes blue. A typical day, when the dust's
+// optical depth is about a half (in a dust storm it can be ten times that).
+const marsThinning = 0.02; // its scattering at the ground, as a share of the Earth's at sea level
+const marsDust = { depth: 0.5, scaleKm: 11, albedo: [0.97, 0.92, 0.75], g: [0.72, 0.78, 0.88] };
+ATMOSPHERES.mars = {
+  ...ATMOSPHERES.earth,
+  planetRadius: MARS_RADIUS_KM,
+  height: 100,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * marsThinning),
+  rayleighScale: 11.1,
+  mie: marsDust.albedo.map((a) => (a * marsDust.depth) / marsDust.scaleKm),
+  mieExtinction: marsDust.albedo.map((a) => 1 / a),
+  mieScale: marsDust.scaleKm,
+  mieG: marsDust.g,
+  ozone: [0, 0, 0],
+  extinctionK: 0.55,
+  // (The glow round the Sun is so much brighter than the rest of the sky that it sets the
+  // eye: see averageSkyLuminance.)
+  sunGlowSetsEye: true,
+};
+
+/** A setting given as one number or one for each colour, as three. */
+const perColour = (v) => (Array.isArray(v) ? v : [v, v, v]);
+
 export const NONE = {
   ...ATMOSPHERES.earth,
   rayleigh: [0, 0, 0],
@@ -85,9 +115,9 @@ uniform float uH0;
 uniform vec3 uBetaR;
 uniform float uHR;
 uniform vec3 uBetaM;
-uniform float uMieExt;
+uniform vec3 uMieExt;
 uniform float uHM;
-uniform float uG;
+uniform vec3 uG;
 uniform vec3 uBetaO;
 uniform float uOzoneC;
 uniform float uOzoneW;
@@ -127,14 +157,13 @@ void main() {
   vec3 total = vec3(0.0);
   vec3 od = vec3(0.0); // optical depth so far: rayleigh, mie, ozone (as density·km)
   float prev = 0.0;
-  float muL[2];
   float phR[2];
-  float phM[2];
+  vec3 phM[2];
   for (int k = 0; k < 2; k++) {
     float c = dot(dir, uLightDir[k]);
     phR[k] = 3.0 / (16.0 * PI) * (1.0 + c * c);
-    float g2 = uG * uG;
-    phM[k] = 3.0 / (8.0 * PI) * ((1.0 - g2) * (1.0 + c * c)) / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * uG * c, 1.5));
+    vec3 g2 = uG * uG;
+    phM[k] = 3.0 / (8.0 * PI) * ((1.0 - g2) * (1.0 + c * c)) / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * uG * c, vec3(1.5)));
   }
 
   for (int i = 0; i < N; i++) {
@@ -220,9 +249,9 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     uBetaR: { value: new THREE.Vector3() },
     uHR: { value: 1 },
     uBetaM: { value: new THREE.Vector3() },
-    uMieExt: { value: 1 },
+    uMieExt: { value: new THREE.Vector3(1, 1, 1) },
     uHM: { value: 1 },
-    uG: { value: 0.8 },
+    uG: { value: new THREE.Vector3(0.8, 0.8, 0.8) },
     uBetaO: { value: new THREE.Vector3() },
     uOzoneC: { value: 25 },
     uOzoneW: { value: 15 },
@@ -266,9 +295,9 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     genUniforms.uBetaR.value.fromArray(p.rayleigh);
     genUniforms.uHR.value = p.rayleighScale;
     genUniforms.uBetaM.value.fromArray(p.mie);
-    genUniforms.uMieExt.value = p.mieExtinction;
+    genUniforms.uMieExt.value.fromArray(perColour(p.mieExtinction));
     genUniforms.uHM.value = p.mieScale;
-    genUniforms.uG.value = p.mieG;
+    genUniforms.uG.value.fromArray(perColour(p.mieG));
     genUniforms.uBetaO.value.fromArray(p.ozone);
     genUniforms.uOzoneC.value = p.ozoneCenter;
     genUniforms.uOzoneW.value = p.ozoneWidth;
@@ -371,9 +400,8 @@ export function transmittance(p, dir) {
   // Below the geometric horizon the path grazes the ground; clamp to a tiny altitude.
   const d = dir.y < -0.02 ? { x: dir.x, y: -0.02, z: dir.z } : dir;
   const od = opticalDepth(p, d);
-  return [0, 1, 2].map((i) =>
-    Math.exp(-(p.rayleigh[i] * od[0] + p.mie[i] * p.mieExtinction * od[1] + p.ozone[i] * od[2]))
-  );
+  const ext = perColour(p.mieExtinction);
+  return [0, 1, 2].map((i) => Math.exp(-(p.rayleigh[i] * od[0] + p.mie[i] * ext[i] * od[1] + p.ozone[i] * od[2])));
 }
 
 const LUMA = [0.2126, 0.7152, 0.0722];
@@ -397,13 +425,16 @@ export function skyRadiance(p, dir, lights, n = 12, m = 6, ambient = 0) {
     const city = glowAt(p.cityGlow.table, dir);
     for (let c = 0; c < 3; c++) total[c] += p.cityGlow.strength * city[c];
   }
-  const g = p.mieG;
-  const g2 = g * g;
+  const gs = perColour(p.mieG);
+  const ext = perColour(p.mieExtinction);
+  // (For each light: Rayleigh's, then the haze's for each colour.)
   const ph = lights.map((L) => {
     const c = dir.x * L.dir.x + dir.y * L.dir.y + dir.z * L.dir.z;
     return [
       (3 / (16 * Math.PI)) * (1 + c * c),
-      ((3 / (8 * Math.PI)) * ((1 - g2) * (1 + c * c))) / ((2 + g2) * (1 + g2 - 2 * g * c) ** 1.5),
+      gs.map(
+        (g) => ((3 / (8 * Math.PI)) * ((1 - g * g) * (1 + c * c))) / ((2 + g * g) * (1 + g * g - 2 * g * c) ** 1.5)
+      ),
     ];
   });
   const od = [0, 0, 0];
@@ -426,7 +457,7 @@ export function skyRadiance(p, dir, lights, n = 12, m = 6, ambient = 0) {
     od[2] += d[2];
     if (ambient > 0) {
       for (let c = 0; c < 3; c++) {
-        const tau = p.rayleigh[c] * mid[0] + p.mie[c] * p.mieExtinction * mid[1] + p.ozone[c] * mid[2];
+        const tau = p.rayleigh[c] * mid[0] + p.mie[c] * ext[c] * mid[1] + p.ozone[c] * mid[2];
         total[c] += (ambient / (4 * Math.PI)) * Math.exp(-tau) * (p.rayleigh[c] * d[0] + p.mie[c] * d[1]);
       }
     }
@@ -447,9 +478,9 @@ export function skyRadiance(p, dir, lights, n = 12, m = 6, ambient = 0) {
       for (let c = 0; c < 3; c++) {
         const tau =
           p.rayleigh[c] * (mid[0] + ol[0] * st) +
-          p.mie[c] * p.mieExtinction * (mid[1] + ol[1] * st) +
+          p.mie[c] * ext[c] * (mid[1] + ol[1] * st) +
           p.ozone[c] * (mid[2] + ol[2] * st);
-        total[c] += L.e * Math.exp(-tau) * (p.rayleigh[c] * ph[k][0] * d[0] + p.mie[c] * ph[k][1] * d[1]);
+        total[c] += L.e * Math.exp(-tau) * (p.rayleigh[c] * ph[k][0] * d[0] + p.mie[c] * ph[k][1][c] * d[1]);
       }
     });
   }
@@ -471,7 +502,12 @@ for (const [alt, w] of [
   }
 }
 
-/** Weighted average sky luminance (cd/m²), the zenith luminance and the brightest sample. */
+/**
+ * Weighted average sky luminance (cd/m²), the zenith luminance and the brightest
+ * sample. In dusty air (Mars's: `sunGlowSetsEye`), the glow a few degrees round the
+ * Sun counts for the brightest too, as it would for the eye, even with the Sun just
+ * below the horizon.
+ */
 export function averageSkyLuminance(p, lights, ambient = 0) {
   let sum = 0;
   let wsum = 0;
@@ -484,5 +520,19 @@ export function averageSkyLuminance(p, lights, ambient = 0) {
     sum += L * d.w;
     wsum += d.w;
   }
+  const sun = lights[0];
+  if (p.sunGlowSetsEye && sun?.e > 0) {
+    for (const d of nearSun(sun.dir)) peak = Math.max(peak, luminance(skyRadiance(p, d, lights, 12, 6, ambient)));
+  }
   return { average: sum / wsum, zenith, peak };
+}
+
+/** Points 5° and 10° above the Sun (above the horizon, if it's down), for averageSkyLuminance. */
+function nearSun(sun) {
+  const alt = Math.asin(Math.max(-1, Math.min(1, sun.y)));
+  const flat = Math.hypot(sun.x, sun.z) || 1;
+  return [5, 10].map((deg) => {
+    const a = Math.max(alt, 0) + (deg * Math.PI) / 180;
+    return { x: (sun.x / flat) * Math.cos(a), y: Math.sin(a), z: (sun.z / flat) * Math.cos(a) };
+  });
 }

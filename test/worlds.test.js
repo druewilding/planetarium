@@ -194,8 +194,8 @@ describe("going round to the exact opposite place", () => {
 
 describe("isWorld", () => {
   it("knows the worlds, and only them: not anything else a link might say", () => {
-    for (const id of ["earth", "moon", "mercury"]) expect(isWorld(id)).toBe(true);
-    for (const id of ["mars", "constructor", "__proto__", "toString", "", undefined, null]) {
+    for (const id of ["earth", "moon", "mercury", "venus", "mars"]) expect(isWorld(id)).toBe(true);
+    for (const id of ["jupiter", "constructor", "__proto__", "toString", "", undefined, null]) {
       expect(isWorld(id)).toBe(false);
       expect(isPlanetWorld(id)).toBe(false);
     }
@@ -259,9 +259,10 @@ describe("risenPart", () => {
 });
 
 describe("each world's settings", () => {
-  it("knows which have air: the Earth and Venus", () => {
+  it("knows which have air: the Earth, Venus and Mars", () => {
     expect(hasAir("earth")).toBe(true);
     expect(hasAir("venus")).toBe(true);
+    expect(hasAir("mars")).toBe(true);
     expect(hasAir("moon")).toBe(false);
     expect(hasAir("mercury")).toBe(false);
     expect(hasAir("constructor")).toBe(false);
@@ -301,6 +302,43 @@ describe("each world's settings", () => {
     expect(WORLDS.moon.day.days).toBeCloseTo(29.53, 2);
     expect(WORLDS.mercury.day.days).toBeCloseTo(175.94, 2);
     expect(WORLDS.venus.day.days).toBeCloseTo(116.75, 2);
+    expect(WORLDS.mars.day.days * 24).toBeCloseTo(24.66, 2);
+  });
+});
+
+describe("Mars", () => {
+  it("turns once in 24 hours 37 minutes", () => {
+    const { x } = WORLDS.mars.axes(MS);
+    expect(angle(WORLDS.mars.axes(MS + 1.025957 * 86400000).x, x)).toBeLessThan(0.01);
+    expect(angle(WORLDS.mars.axes(MS + 86400000).x, x)).toBeGreaterThan(8);
+  });
+
+  it("is tilted 25° to its orbit, its north pole on the same side as the Earth's", () => {
+    // (Its pole, against the pole of its orbit, which is near enough the ecliptic's.)
+    const z = WORLDS.mars.axes(MS).z;
+    const ecliptic = { x: 0, y: -Math.sin(23.44 * (Math.PI / 180)), z: Math.cos(23.44 * (Math.PI / 180)) };
+    expect(angle(z, ecliptic)).toBeGreaterThan(24);
+    expect(angle(z, ecliptic)).toBeLessThan(28);
+  });
+
+  it("brings the Sun back overhead after a sol, 40 minutes longer than a day at home", () => {
+    const at = (ms) => sunOverhead("mars", ms).lon;
+    const turned = ((((at(MS + WORLDS.mars.day.days * 86400000) - at(MS)) % 360) + 540) % 360) - 180;
+    expect(Math.abs(turned)).toBeLessThan(0.2);
+    // (East to west across the ground, as at home: it rises in the east.)
+    const step = ((((at(MS + 3600000) - at(MS)) % 360) + 540) % 360) - 180;
+    expect(step).toBeLessThan(-14);
+  });
+
+  it("puts the Sun where the rovers saw it", () => {
+    // Opportunity landed at 04:54 UTC on 25 January 2004 (as it happened there, not as
+    // the news reached the Earth), at about 1:15 in the afternoon by the Sun there.
+    const sun = sunOverhead("mars", Date.parse("2004-01-25T04:54:00Z"));
+    const hours = 12 + (((((-5.5266 - sun.lon) % 360) + 540) % 360) - 180) / 15;
+    expect(hours).toBeGreaterThan(13.25 - 0.4);
+    expect(hours).toBeLessThan(13.25 + 0.4);
+    // When Curiosity landed, in Mars's northern summer, the Sun was overhead 12° north.
+    expect(sunOverhead("mars", Date.parse("2012-08-06T05:18:00Z")).lat).toBeCloseTo(12, 0);
   });
 });
 

@@ -4,6 +4,7 @@
 
 import { A } from "./astro.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
+import { MARS_SITES, marsPlaceName, marsSiteAt } from "./mars.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "./mercury.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
@@ -37,6 +38,7 @@ const KINDS = {
   chasma: "Rift valley",
   corona: "Corona",
   patera: "Caldera",
+  mesa: "Hill",
   point: "",
 };
 
@@ -87,6 +89,22 @@ export const PLACES = {
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon, above the clouds", at: (ms) => sunOverhead("venus", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("venus", ms) },
+    ],
+  },
+  // (Its map is Viking's, in colour: the rusty dust, the darker rock where wind sweeps it
+  // clean, and the ice caps, as they were in the late 1970s.)
+  mars: {
+    sites: MARS_SITES,
+    siteAt: marsSiteAt,
+    placeName: marsPlaceName,
+    map: "textures/mars.jpg",
+    search: "Search Mars: Olympus Mons, Curiosity…",
+    mapName: "Map of Mars",
+    hint: "Click a dot to stand at that place (landings, volcanoes, canyons, craters, the poles), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. The shading shows where it is night right now: a day on Mars lasts 24 hours and 40 minutes.",
+    describe: (s) => (s.kind === "landing" ? `Landing · ${s.year}` : KINDS[s.kind]),
+    overhead: [
+      { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("mars", ms) },
+      { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("mars", ms) },
     ],
   },
 };

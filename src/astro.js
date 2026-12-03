@@ -9,6 +9,7 @@ import { Matrix4, Vector3 } from "three";
 import {
   AU_KM,
   EARTH_RADIUS_KM,
+  MARS_RADIUS_KM,
   MERCURY_RADIUS_KM,
   MOON_RADIUS_KM,
   SUN_RADIUS_KM,
@@ -48,7 +49,7 @@ export const PLANETS = [
   {
     id: "Mars",
     name: "Mars",
-    radiusKm: 3389.5,
+    radiusKm: MARS_RADIUS_KM,
     color: [1.0, 0.6, 0.4],
     surface: [0.85, 0.48, 0.3],
     albedo: 0.17,
