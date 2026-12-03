@@ -1,7 +1,7 @@
 // Physically based single-scattering atmosphere.
 //
 // The sky is rendered each frame into a small HDR texture (azimuth × altitude)
-// holding luminance in cd/m². Everything else samples it: the sky dome, stars
+// holding luminance in cd/m², times the atmosphere's `store` (see skyAt in glsl.js). Everything else samples it: the sky dome, stars
 // (to know how bright the sky behind them is), the Moon and the ground haze.
 //
 // The same model runs in JavaScript at a handful of points so the "eye" can
@@ -87,6 +87,9 @@ ATMOSPHERES.mars = {
   // (The glow round the Sun is so much brighter than the rest of the sky that it sets the
   // eye: see averageSkyLuminance.)
   sunGlowSetsEye: true,
+  // Stored in the sky texture as an eighth of it: the glow round the Sun reaches about
+  // 200,000 cd/m², past the most a half float holds (65,504), which drew black blocks.
+  store: 1 / 8,
 };
 
 /** A setting given as one number or one for each colour, as three. */
@@ -127,6 +130,7 @@ uniform vec3 uOvercast; // in or under cloud (see ATMOSPHERES.earth.overcast)
 uniform float uOvercastShape;
 uniform sampler2D uCity; // light pollution: the glow of towns (see lightpollution.js), in mcd/m²
 uniform float uCityScale;
+uniform float uStore; // how much of the sky the texture holds (half floats top out at 65,504)
 
 const int N = ${PRIMARY_STEPS};
 const int M = ${LIGHT_STEPS};
@@ -211,7 +215,7 @@ void main() {
       * exp(min(alt, 0.0) / ${((BELOW_HORIZON_FADE * Math.PI) / 180).toFixed(5)})
     : vec3(0.0);
   float over = mix(1.0, (1.0 + 2.0 * max(sin(alt), 0.0)) / 3.0, uOvercastShape);
-  gl_FragColor = vec4(total + uGlow + city + uOvercast * over, 1.0);
+  gl_FragColor = vec4((total + uGlow + city + uOvercast * over) * uStore, 1.0);
 }
 `;
 
@@ -261,7 +265,10 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     uOvercastShape: { value: 1 },
     uCity: { value: null },
     uCityScale: { value: 0 },
+    uStore: { value: 1 },
   };
+  // What to multiply the texture by to get the sky back: for every shader, through `shared`.
+  const unstore = { value: 1 };
   // Light pollution's glow, kept in mcd/m² so half floats hold it well.
   const city = new THREE.DataTexture(
     new Uint16Array(GLOW_AZ * GLOW_ROWS * 4),
@@ -304,6 +311,8 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     genUniforms.uGlow.value.fromArray(p.nightGlow);
     genUniforms.uOvercast.value.fromArray(p.overcast ?? [0, 0, 0]);
     genUniforms.uOvercastShape.value = p.overcastShape ?? 1;
+    genUniforms.uStore.value = p.store ?? 1;
+    unstore.value = 1 / genUniforms.uStore.value;
     genUniforms.uCityScale.value = p.cityGlow && p.cityGlow.table === cityTable ? 1e-3 * p.cityGlow.strength : 0;
   }
 
@@ -331,7 +340,7 @@ export function createAtmosphere(renderer, { coarse = false } = {}) {
     renderer.setRenderTarget(prev);
   }
 
-  return { texture: target.texture, setParams, setCityGlow, render };
+  return { texture: target.texture, unstore, setParams, setCityGlow, render };
 }
 
 /** The visible sky dome: samples the sky texture and tone maps it. */
