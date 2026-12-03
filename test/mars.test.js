@@ -137,6 +137,19 @@ describe("the sky on Mars", () => {
     }
   });
 
+  it("fits in the sky texture's half floats even round the Sun, at Mars's closest to it", () => {
+    const closest = 127000 / 1.381 ** 2;
+    let peak = 0;
+    for (const sunAlt of [2, 10, 20, 30, 45, 60, 90]) {
+      for (const d of [0, 0.5, 2]) {
+        const rgb = skyRadiance(air, dir(sunAlt + d, 270), [{ dir: dir(sunAlt, 270), e: closest }], 24, 8);
+        peak = Math.max(peak, ...rgb);
+      }
+    }
+    expect(peak).toBeGreaterThan(65504); // (which is why it's stored scaled down)
+    expect(peak * air.store).toBeLessThan(65504 / 2);
+  });
+
   it("dims the Sun by its dust, but hardly reddens it, as the Earth's air does", () => {
     const t = transmittance(air, dir(30, 0));
     expect(t[1]).toBeGreaterThan(0.25);

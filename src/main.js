@@ -270,6 +270,7 @@ async function main() {
   const shared = {
     ...projection.uniforms,
     uSky: { value: atmosphere.texture },
+    uSkyUnstore: atmosphere.unstore,
     uExposure: { value: 1 },
     uScotopic: { value: 0 },
     uRefract: { value: 1 },

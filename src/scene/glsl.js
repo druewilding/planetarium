@@ -63,6 +63,7 @@ vec4 display(vec3 luminance) {
  *  altitude packed as sign(alt)·sqrt(|alt|/90°) so the horizon gets detail. */
 export const SKY_LOOKUP = /* glsl */ `
 uniform sampler2D uSky;
+uniform float uSkyUnstore; // the texture holds the sky times its atmosphere's \`store\`
 
 vec2 skyUv(vec3 d) {
   float az = atan(d.x, -d.z);
@@ -73,7 +74,7 @@ vec2 skyUv(vec3 d) {
 }
 
 vec3 skyAt(vec3 d) {
-  return texture2D(uSky, skyUv(d)).rgb;
+  return texture2D(uSky, skyUv(d)).rgb * uSkyUnstore;
 }
 `;
 
