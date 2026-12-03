@@ -430,10 +430,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     // The red ring: sunlight bent round the Earth's edge through its air, when the
     // Sun's behind it (from the Moon in a lunar eclipse). See eclipses.js, ringLight.
     // Worked out at the Earth's true size (from the Moon it's drawn bigger), for the
-    // heights around this pixel's, `above`. The ring's far thinner than a pixel (a
-    // few km, from the Moon a hundredth of one), so its light is spread out (over
-    // pixels `w` km of height each) as a bright star's is: a core about a pixel wide
-    // with soft tails, so where it's brighter it looks wider, not just whiter.
+    // pixel at `above` km, `w` km of height across. The ring's far thinner than a pixel
+    // (a few km; from the Moon, a hundredth of one), so its light is added up and
+    // spread out as a bright star's is.
     const f = (x) => x.toExponential(4);
     const RING = /* glsl */ `
       vec3 ringTransmission(float h) {
@@ -441,19 +440,26 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           + ${f(RING_AIR.haze)} * exp(-h / ${f(RING_AIR.hazeScaleKm)});
         return exp(-tau);
       }
+      // The ring's light from height h (bent by \`bend\`), per unit of bend, as a share of
+      // the Sun's face: \`dist\` km away, the Sun \`sn\`, \`st\` off the line grazing the ground
+      // (across it and along the edge), \`rs\` across.
+      vec3 ringAt(float h, float bend, float dist, float sn, float st, float rs) {
+        // Where its light comes from: this far across from the line grazing the ground.
+        float p = h / dist - bend;
+        float r2 = ((p - sn) * (p - sn) + st * st) / (rs * rs);
+        if (r2 > ${(RING_AUREOLE.reach ** 2).toFixed(1)}) return vec3(0.0);
+        // The Sun's face, darker towards its edge as it is, and the haze's glow round it.
+        float face = r2 < 1.0 ? 1.0 - 0.6 * (1.0 - sqrt(1.0 - r2)) : ${f(RING_AUREOLE.glow)} * min(1.0, ${f(RING_AIR.haze)} * exp(-h / ${f(RING_AIR.hazeScaleKm)})) / r2;
+        return ringTransmission(h) * face * ${f(RING_BEND.scaleKm)} / bend; // (dh/dbend)
+      }
       vec3 bentSun(vec3 d, float above, float w) {
-        float core = 0.7 * max(w, 1e-3);
-        float spread = 5.0 * max(w, 1e-3); // (half the width it's spread over)
-        float h0 = max(above - spread, 0.0);
-        float h1 = min(above + spread, 60.0);
-        if (h1 <= h0 || uSunFull <= 0.0) return vec3(0.0);
+        if (uSunFull <= 0.0) return vec3(0.0);
         float k = 1.0 + uTrueHeight;
         vec3 side = d - uEarthDir * dot(d, uEarthDir);
         if (dot(side, side) < 1e-12) return vec3(0.0);
         side = normalize(side);
-        // The line of sight at that height, at true size, and across it, away from the Earth.
-        float s = (1.0 + above / ${EARTH_RADIUS_KM.toFixed(1)}) / k;
-        if (s >= 1.0) return vec3(0.0);
+        // The line of sight just grazing the ground, at true size, and across it, away from the Earth.
+        float s = 1.0 / k;
         float c = sqrt(1.0 - s * s);
         vec3 dt = uEarthDir * c + side * s;
         vec3 n = side * c - uEarthDir * s;
@@ -463,31 +469,48 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         vec3 toSun = uSunDir * uSunDist + uEarthDir * k;
         float rs = ${(SUN_RADIUS_KM / EARTH_RADIUS_KM).toFixed(4)} / length(toSun);
         toSun = normalize(toSun);
-        if (dot(toSun, dt) < cos(${f(RING_BEND.atGround)} + ${RING_AUREOLE.reach.toFixed(1)} * rs + spread / dist)) return vec3(0.0);
+        if (dot(toSun, dt) < cos(${f(RING_BEND.atGround)} + ${RING_AUREOLE.reach.toFixed(1)} * rs + 60.0 / dist)) return vec3(0.0);
         float sn = dot(toSun, n);
         float st = dot(toSun, t);
-        // Stepping evenly through how far each height bends the light, not through the
-        // heights themselves: it all happens in the lowest few km.
-        float b0 = ${f(RING_BEND.atGround)} * exp(-h0 / ${f(RING_BEND.scaleKm)});
-        float b1 = ${f(RING_BEND.atGround)} * exp(-h1 / ${f(RING_BEND.scaleKm)});
+        // (Stepping evenly through how far each height bends the light, not through the
+        // heights themselves: it all happens in the lowest few km.)
+        float bendAt0 = ${f(RING_BEND.atGround)};
+        // All the ring's light here, from the ground up to 60 km.
+        float a0 = bendAt0;
+        float a1 = bendAt0 * exp(-60.0 / ${f(RING_BEND.scaleKm)});
+        vec3 total = vec3(0.0);
+        for (int i = 0; i < 16; i++) {
+          float bend = mix(a0, a1, (float(i) + 0.5) / 16.0);
+          float h = -${f(RING_BEND.scaleKm)} * log(bend / bendAt0);
+          vec3 light = ringAt(h, bend, dist, sn, st, rs);
+          total += light;
+        }
+        // (As bright as the Sun's face: its light over its size, on average 0.8 of the middle's.)
+        float sunL = uSunFull / (PI * rs * rs * 0.8);
+        total *= (a0 - a1) / 16.0 * sunL;
+        // Spread over a core about a pixel wide, with soft tails, from where each height
+        // is: from orbit, the ring's several pixels deep. Squeezed first, by how bright the
+        // line is all told (beyond what makes a one-pixel core as bright as the screen
+        // shows), so where it's far brighter it looks a little wider, not a wide, flat band.
+        float core = 0.7 * max(w, 1e-3);
+        float most = 0.6 * PI * core / 2.0;
+        float m = max(total.r, max(total.g, total.b)) * uExposure * uLocal;
+        float squeeze = m > most ? most * (1.0 + log(m / most)) / m : 1.0;
+        float spread = 5.0 * core;
+        float h0 = max(above - spread, 0.0);
+        float h1 = min(above + spread, 60.0);
+        if (h1 <= h0) return vec3(0.0);
+        float b0 = bendAt0 * exp(-h0 / ${f(RING_BEND.scaleKm)});
+        float b1 = bendAt0 * exp(-h1 / ${f(RING_BEND.scaleKm)});
         vec3 sum = vec3(0.0);
         for (int i = 0; i < 32; i++) {
           float bend = mix(b0, b1, (float(i) + 0.5) / 32.0);
-          float h = -${f(RING_BEND.scaleKm)} * log(bend / ${f(RING_BEND.atGround)});
-          // Where its light comes from: this far across from the line of sight.
-          float p = (h - above) / dist - bend;
-          float r2 = ((p - sn) * (p - sn) + st * st) / (rs * rs);
-          if (r2 > ${(RING_AUREOLE.reach ** 2).toFixed(1)}) continue;
-          // The Sun's face, darker towards its edge as it is, and the haze's glow round it.
-          float face = r2 < 1.0 ? 1.0 - 0.6 * (1.0 - sqrt(1.0 - r2)) : ${f(RING_AUREOLE.glow)} * min(1.0, ${f(RING_AIR.haze)} * exp(-h / ${f(RING_AIR.hazeScaleKm)})) / r2;
-          // (dh/dbend, and the soft line's shape.)
-          float dh = ${f(RING_BEND.scaleKm)} / bend;
+          float h = -${f(RING_BEND.scaleKm)} * log(bend / bendAt0);
+          vec3 light = ringAt(h, bend, dist, sn, st, rs);
           float x = (h - above) / core;
-          float shape = 2.0 / (PI * core * (1.0 + x * x) * (1.0 + x * x));
-          sum += ringTransmission(h) * face * dh * shape;
+          sum += light * 2.0 / (PI * core * (1.0 + x * x) * (1.0 + x * x));
         }
-        // As bright as the Sun's face (its light over its size, on average 0.8 of the middle's).
-        return sum * (b0 - b1) / 32.0 * uSunFull / (PI * rs * rs * 0.8);
+        return sum * (b0 - b1) / 32.0 * sunL * squeeze;
       }
     `;
     const limb = new THREE.Mesh(
