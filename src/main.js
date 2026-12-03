@@ -1775,11 +1775,13 @@ async function main() {
       g.update({
         earthDir: fromYou.clone().applyMatrix4(frame).normalize(),
         heightRadii: fromYou.length() * inRadii - 1,
+        trueHeight: fromYou.length() * inRadii - 1,
         toEarth: toGlobe,
         sunDir: sunPos.clone().normalize(),
         sunDist: sunPos.length(),
         moonPos: rel(other).applyMatrix4(frame).multiplyScalar(inRadii),
         sunE,
+        sunFull: sky.sun.illuminance,
         airGlow,
         alpha: ahead?.id === id ? ahead.fade : 1,
         ...extra,

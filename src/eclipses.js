@@ -61,6 +61,76 @@ export function shadowLight(d, umbraKm, penumbraKm) {
   return UMBRA_TINT.map((t) => sun + red * t * (1 - sun));
 }
 
+// ---- The red ring ----
+// Seen from behind, against the Sun (from the Moon in a lunar eclipse), the Earth's
+// air glows in a thin red ring: every sunrise and sunset at once, and the light that
+// turns the Moon red. A ray grazing the Earth at height h is bent towards it, by
+// about 70′ (both ways through the air) right by the ground and less higher up, as
+// the air thins. So the ring at each height shows a squashed image of the part of
+// the Sun that's that far behind the Earth's edge, as bright as the Sun itself, less
+// what the air takes on the way: Rayleigh scattering takes the blue, and haze and
+// cloud low down take some of everything. Their depth is set so the light reaching
+// the umbra adds up to about what the red Moon shows (UMBRA_CENTRE). A GLSL twin
+// lives in scene/earth.js (bentSun).
+
+/** How far a ray grazing the Earth at `hKm` is bent, in radians. */
+export const RING_BEND = { atGround: 0.0204, scaleKm: 7.5 };
+export const ringBend = (hKm) => RING_BEND.atGround * Math.exp(-hKm / RING_BEND.scaleKm);
+
+// The air's optical depth straight up, at sea level (red, green, blue), and how
+// much more of it a grazing ray crosses, both ways (√(2πR/H), for scale height H).
+export const RING_AIR = { rayleigh: [0.05, 0.1, 0.22], scaleKm: 8, haze: 5, hazeScaleKm: 4 };
+export const RING_GRAZING = Math.sqrt((2 * Math.PI * EARTH_RADIUS_KM) / RING_AIR.scaleKm);
+
+// Haze also scatters a little light just forwards, in a glow round the Sun (its
+// aureole): `glow` of the Sun's face at its edge for each unit of the haze's depth
+// (so only low down, where there's haze), falling off with the square of the
+// distance from the Sun's middle, out to `reach` times its radius. It keeps the ring
+// whole where the Sun's too far round for the bent light to line up with it.
+export const RING_AUREOLE = { glow: 0.005, reach: 10 };
+
+/** How much haze a ray grazing the Earth at `hKm` goes through (its optical depth). */
+export const ringHaze = (hKm) => RING_AIR.haze * Math.exp(-hKm / RING_AIR.hazeScaleKm);
+
+/** The share of sunlight getting through on a ray grazing the Earth at `hKm`, as [r, g, b]. */
+export function ringTransmission(hKm) {
+  const { rayleigh, scaleKm } = RING_AIR;
+  const grey = ringHaze(hKm);
+  return rayleigh.map((t) => Math.exp(-(t * RING_GRAZING * Math.exp(-hKm / scaleKm) + grey)));
+}
+
+/**
+ * The ring's light reaching a point behind the Earth, as [r, g, b] shares of full
+ * sunlight: `fromEarthKm` away from its centre, the Sun `offset` radians off
+ * the Earth's centre as seen from there. (For checking against the red Moon.)
+ */
+export function ringLight(fromEarthKm, offset) {
+  const earthR = Math.asin(EARTH_RADIUS_KM / fromEarthKm);
+  const sunR = SUN_RADIUS_KM / AU_KM;
+  const E = [0, 0, 0];
+  const steps = 360;
+  const dPhi = (2 * Math.PI) / steps;
+  const dh = 0.05;
+  for (let i = 0; i < steps; i++) {
+    const phi = (i + 0.5) * dPhi;
+    for (let h = dh / 2; h < 60; h += dh) {
+      // Where its light comes from: that far in from the Earth's edge.
+      const r = earthR - ringBend(h);
+      const x = r * Math.cos(phi) - offset;
+      const y = r * Math.sin(phi);
+      const r2 = (x * x + y * y) / (sunR * sunR);
+      if (r2 > RING_AUREOLE.reach ** 2) continue;
+      // (As in the shader: limb darkening, over its average of 0.8.)
+      const face =
+        r2 < 1 ? (1 - 0.6 * (1 - Math.sqrt(1 - r2))) / 0.8 : (RING_AUREOLE.glow * Math.min(1, ringHaze(h))) / r2 / 0.8;
+      const t = ringTransmission(h);
+      const share = (earthR * dPhi * (dh / fromEarthKm)) / (Math.PI * sunR * sunR);
+      for (let k = 0; k < 3; k++) E[k] += t[k] * face * share;
+    }
+  }
+  return E;
+}
+
 const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 // Points spread over the Moon's disc, in Moon radii.

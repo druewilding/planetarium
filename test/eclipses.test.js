@@ -1,11 +1,15 @@
 import * as A from "astronomy-engine";
 import { describe, expect, test } from "vitest";
 
+import { AU_KM, EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../src/constants.js";
 import {
   earthShadow,
   lunarEclipsesFrom,
   moonInShadow,
   nextTotalSolarEclipse,
+  ringBend,
+  ringLight,
+  ringTransmission,
   shadowLight,
   solarEclipsesFrom,
 } from "../src/eclipses.js";
@@ -119,5 +123,40 @@ describe("finding eclipses", () => {
     // Near Luxor, in Egypt
     expect(total.lat).toBeCloseTo(25.5, 0);
     expect(total.lon).toBeCloseTo(33.2, 0);
+  });
+});
+
+describe("the red ring round the Earth, seen from behind", () => {
+  const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const MOON_KM = 384400;
+  // How far the Sun's off the Earth's centre, seen from the Moon at the umbra's edge.
+  const umbraEdge = Math.asin(EARTH_RADIUS_KM / MOON_KM) - SUN_RADIUS_KM / AU_KM;
+
+  test("bends light grazing the ground by about 70′, twice the refraction at the horizon", () => {
+    expect((ringBend(0) * 180 * 60) / Math.PI).toBeCloseTo(70, -1);
+    expect(ringBend(30)).toBeLessThan(ringBend(0) / 40);
+  });
+
+  test("lets through red more than green, and green more than blue, and more higher up", () => {
+    const [r, g, b] = ringTransmission(3);
+    expect(r).toBeGreaterThan(5 * g);
+    expect(g).toBeGreaterThan(5 * b);
+    expect(ringTransmission(10)[0]).toBeGreaterThan(r);
+    expect(ringTransmission(50)[2]).toBeGreaterThan(0.95);
+  });
+
+  test("lights the middle of the umbra about as the red Moon is lit, and red", () => {
+    const ring = ringLight(MOON_KM, 0);
+    const moon = shadowLight(0, 4700, 8300);
+    expect(luminance(ring) / luminance(moon)).toBeGreaterThan(0.5);
+    expect(luminance(ring) / luminance(moon)).toBeLessThan(2);
+    expect(ring[0]).toBeGreaterThan(5 * ring[1]);
+  });
+
+  test("is brighter, and less red, towards the umbra's edge", () => {
+    const middle = ringLight(MOON_KM, 0);
+    const edge = ringLight(MOON_KM, 0.9 * umbraEdge);
+    expect(luminance(edge)).toBeGreaterThan(10 * luminance(middle));
+    expect(edge[1] / edge[0]).toBeGreaterThan(middle[1] / middle[0]);
   });
 });
