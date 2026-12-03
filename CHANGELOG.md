@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.0](https://github.com/druewilding/planetarium/compare/v2.4.0...v2.5.0) (2026-12-03)
+
+
+### Features
+
+* Go to Mars, with its dusty sky, blue sunsets, and Phobos and Deimos overhead ([#105](https://github.com/druewilding/planetarium/issues/105)) ([02e9b61](https://github.com/druewilding/planetarium/commit/02e9b61c2da50c2f29a664f36e6820a9733e88df)), closes [#5](https://github.com/druewilding/planetarium/issues/5)
+* Show the red ring of the Earth's air during a lunar eclipse seen from the Moon ([#104](https://github.com/druewilding/planetarium/issues/104)) ([a912050](https://github.com/druewilding/planetarium/commit/a9120506058ec53b6885dd8b0308eedd52c1a1a7)), closes [#6](https://github.com/druewilding/planetarium/issues/6)
+
 ## [2.4.0](https://github.com/druewilding/planetarium/compare/v2.3.0...v2.4.0) (2026-11-30)
 
 
