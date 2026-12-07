@@ -42,3 +42,8 @@ export const JUPITER_DAY_DAYS = 0.41358; // (9 hours 56 minutes: the shortest da
 // round the Sun with Jupiter adds about a minute to that.
 export const IO_RADIUS_KM = 1821.6;
 export const IO_DAY_DAYS = 1.769861; // (42 hours 29 minutes)
+
+// Europa, the next one out: smaller than the Moon, an ice shell over an ocean. It
+// keeps one face to Jupiter too, going round in 3 days 13 hours.
+export const EUROPA_RADIUS_KM = 1560.8;
+export const EUROPA_DAY_DAYS = 3.554094; // (3 days 13 hours 18 minutes)

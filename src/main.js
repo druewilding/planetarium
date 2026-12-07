@@ -416,12 +416,11 @@ async function main() {
   scene.add(mercuryGlobe.mesh);
   const marsGlobe = createEarth(shared, glsl, { world: "mars" });
   scene.add(marsGlobe.mesh);
-  // Phobos and Deimos seen from above them (taken as round), and Io. (Standing on one,
-  // its planet is the globe in the sky, so its map's wanted too.)
-  const phobosGlobe = createEarth(shared, glsl, { world: "phobos" });
-  const deimosGlobe = createEarth(shared, glsl, { world: "deimos" });
-  const ioGlobe = createEarth(shared, glsl, { world: "io" });
-  scene.add(phobosGlobe.mesh, deimosGlobe.mesh, ioGlobe.mesh);
+  // The planets' moons you can stand on (Phobos and Deimos, taken as round, Io, Europa)
+  // seen from above them. (Standing on one, its planet is the globe in the sky, so its
+  // map's wanted too.)
+  const moonGlobes = Object.fromEntries(MOON_WORLDS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
+  for (const g of Object.values(moonGlobes)) scene.add(g.mesh);
   // Jupiter seen from above: the top of its clouds, from Hubble's map.
   const jupiterGlobe = createEarth(shared, glsl, { world: "jupiter" });
   scene.add(jupiterGlobe.mesh);
@@ -432,10 +431,8 @@ async function main() {
     const g = {
       mercury: mercuryGlobe,
       mars: marsGlobe,
-      phobos: phobosGlobe,
-      deimos: deimosGlobe,
       jupiter: jupiterGlobe,
-      io: ioGlobe,
+      ...moonGlobes,
     }[to];
     if (!g) return;
     worldMaps[to] ??= loadTexture(PLACES[to].map)
@@ -1829,10 +1826,8 @@ async function main() {
     mercury: mercuryGlobe,
     venus: venusGlobe,
     mars: marsGlobe,
-    phobos: phobosGlobe,
-    deimos: deimosGlobe,
     jupiter: jupiterGlobe,
-    io: ioGlobe,
+    ...moonGlobes,
   };
   const globe = () => globes[world];
   /**
@@ -1979,7 +1974,7 @@ async function main() {
       const c = WORLDS.mars.centre(clock.ms);
       aim(marsGlobe, "mars", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
     }
-    // A planet's moon below you, up above it (Phobos, Deimos, Io): in its planet's shadow
+    // A planet's moon below you, up above it (Phobos, Deimos, Io, Europa): in its planet's shadow
     // now and then, and on its side facing the planet, lit by it.
     for (const id of MOON_WORLDS) {
       const g = globes[id];
