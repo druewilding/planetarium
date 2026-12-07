@@ -6,6 +6,7 @@ import {
   centric,
   JUPITER_SITES,
   jupiterBand,
+  jupiterDepthText,
   jupiterHeightNote,
   jupiterPlaceName,
   overJupiter,
@@ -25,12 +26,14 @@ import {
 import { PLACES } from "../src/places.js";
 import { moonOffset, moonsOf, sunLeftByMoons } from "../src/satellites.js";
 import {
+  carriedRound,
   equatorKm,
   globeRadiusKm,
   hasAir,
   isPlanetWorld,
   isWorld,
   jupiterSpin,
+  latLonOf,
   nextHeight,
   placeUnder,
   positionOn,
@@ -38,6 +41,7 @@ import {
   surfaceFrame,
   surfaceLift,
   WORLDS,
+  worldTurn,
 } from "../src/worlds.js";
 
 const HOME = { lat: 55.68, lon: 12.56, name: "Copenhagen", tz: "Europe/Copenhagen" };
@@ -85,6 +89,36 @@ describe("Jupiter as a world", () => {
     expect(surfaceLift("mars", surfaceDirection("mars", 0, 0, ms), ms)).toBe(0);
   });
 
+  it("carries you round with it in its air, a fixed spot keeping its place below you", () => {
+    expect(carriedRound("jupiter", TOP + 60)).toBe(true);
+    expect(carriedRound("jupiter", 10)).toBe(true);
+    expect(carriedRound("jupiter", TOP + 200)).toBe(false);
+    expect(carriedRound("venus", WORLDS.venus.clouds.top + 20)).toBe(true);
+    expect(carriedRound("mars", 1)).toBe(false);
+    // (An hour on, a direction fixed to it turned by its turn points through the same place.)
+    const hour = 3600000;
+    for (const world of ["jupiter", "venus"]) {
+      const turn = worldTurn(world, ms, ms + hour);
+      for (const [lat, lon] of [
+        [0, 0],
+        [-20.1, 38.2],
+        [60, -120],
+      ]) {
+        const d = surfaceDirection(world, lat, lon, ms);
+        const v = { x: d.x, y: d.y, z: d.z };
+        const e = turn.elements;
+        const now = {
+          x: e[0] * v.x + e[4] * v.y + e[8] * v.z,
+          y: e[1] * v.x + e[5] * v.y + e[9] * v.z,
+          z: e[2] * v.x + e[6] * v.y + e[10] * v.z,
+        };
+        const place = latLonOf(world, now, ms + hour);
+        expect(place.lat).toBeCloseTo(lat, 6);
+        expect(place.lon).toBeCloseTo(lon, 6);
+      }
+    }
+  });
+
   it("turns its map with the Great Red Spot: at System II's rate, less the spot's drift", () => {
     const day = 86400000;
     const rate = jupiterSpin(ms + day) - jupiterSpin(ms);
@@ -109,10 +143,18 @@ describe("Jupiter as a world", () => {
       km = nextHeight("jupiter", km, false);
       down.push(Math.round(belowTops(km)));
     }
-    expect(down).toEqual([-5, 40, 80, 150, 1000, 3000, 10000, 20000, 40000, TOP - 1]);
+    expect(down).toEqual([5, 40, 80, 150, 1000, 3000, 10000, 20000, 40000, TOP - 1]);
     for (const stop of stops) expect(jupiterHeightNote(stop)).toBeTruthy();
     expect(jupiterHeightNote(TOP - 150)).toMatch(/Galileo probe/);
     expect(jupiterHeightNote(1)).toMatch(/core/);
+    // (The one in the top deck of cloud is in it: foggy, and said so on screen.)
+    const deck = TOP - 5;
+    expect(jupiterHeightNote(deck)).toMatch(/top deck/);
+    expect(inJupiterClouds(deck)).toBe("in");
+    expect(jupiterLight(deck).fog).toBeGreaterThan(0.5);
+    expect(jupiterDepthText(deck)).toBe("5.0 km below the clouds");
+    expect(jupiterDepthText(TOP + 60)).toBe("60 km above the clouds");
+    expect(jupiterDepthText(1)).toBe("At the core");
     expect(nextHeight("jupiter", 1, false)).toBe(1);
     expect(nextHeight("jupiter", highest, true)).toBe(highest);
   });
@@ -136,6 +178,9 @@ describe("Jupiter's air", () => {
       last = { t, p };
     }
     expect(temperatureAt(0)).toBe(20000);
+    // A million and a half times the pressure at home where the hydrogen turns metallic, 40 million at the core.
+    expect(pressureAt(TOP - 10000)).toBeCloseTo(1.5e6, -4);
+    expect(pressureAt(0)).toBeCloseTo(4e7, -5);
   });
 
   it("is clear above the clouds, foggy in them, and lets no sunlight through below them", () => {

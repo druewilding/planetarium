@@ -169,14 +169,14 @@ const HEIGHT_NOTES = {
   "-2000": "Two thousand kilometres above the clouds: Jupiter fills half the sky.",
   "-60":
     "Just above the clouds: their bands stretch away to a horizon so far off you can hardly tell it’s curved, under a dark blue sky.",
-  "-5": "Into the top deck of clouds, of ammonia ice, at −110 °C, in air about as thick as at home: a white fog, and above it, a blue sky.",
+  5: "Into the top deck of clouds, of ammonia ice, at −110 °C, in air about as thick as at home: a white fog, and above it, a blue sky.",
   40: "In the second deck of clouds, browner, of ammonium hydrosulphide, at −40 °C, in air three times as thick as at home.",
   80: "In the deepest deck, of water, like the Earth’s clouds: lightning flashes through them, far stronger than ours. It’s about 30 °C, in air eight times as thick as at home.",
   150: "Where the Galileo probe’s signal stopped, in 1995: 150 km below the cloud tops, at 150 °C, in air over twenty times as thick as at home. The sunlight is almost gone.",
   1000: "A thousand kilometres down, in the dark: the hydrogen glows red-hot here, at 1,700 °C, and is thousands of times as thick as the air at home. There was no surface on the way: the air just got thicker.",
   3000: "Three thousand kilometres down, at 3,000 °C: the hydrogen is as dense as a liquid now, glowing yellow-white all round you.",
   10000:
-    "Ten thousand kilometres down, at about 7,000 °C and a million times the air pressure at home, the hydrogen turns into a liquid metal. Swirling as Jupiter turns, it makes its huge magnetic field.",
+    "Ten thousand kilometres down, at about 7,000 °C and over a million times the air pressure at home, the hydrogen turns into a liquid metal. Swirling as Jupiter turns, it makes its huge magnetic field.",
   20000:
     "Deep in the ocean of liquid metallic hydrogen, at 10,000 °C, nearly twice as hot as the Sun’s surface, glowing white.",
   40000: "Nearing the middle, at 15,000 °C, under tens of millions of times the air pressure at home.",
@@ -199,4 +199,19 @@ export function overJupiter(name) {
   if (name.startsWith("Near ")) return `near ${overJupiter(name.slice(5))}`;
   const the = /^(Great Red Spot|Galileo probe|North pole|South pole)$|(Belts?|Zone|Region)$/.test(name);
   return the ? `the ${name}` : name;
+}
+
+/** A distance for words on screen: "5.0 km", "150 km", "60,000 km". */
+export const kmText = (km) =>
+  km < 10
+    ? `${km.toFixed(1)} km`
+    : km < 10000
+      ? `${Math.round(km).toLocaleString("en-GB")} km`
+      : `${Math.round(km / 1000).toLocaleString("en-GB")},000 km`;
+
+/** Where you are `km` above Jupiter's core, for words on screen: "60 km above the clouds", "150 km below the clouds", "At the core". */
+export function jupiterDepthText(km) {
+  if (km < 10) return "At the core";
+  const down = belowTops(km);
+  return down > 0 ? `${kmText(down)} below the clouds` : `${kmText(-down)} above the clouds`;
 }

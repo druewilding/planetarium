@@ -27,6 +27,7 @@ import {
   JUPITER_SPIN_DAYS,
   JUPITER_YEAR_DAYS,
   jupiterBand,
+  jupiterDepthText,
 } from "../jupiter.js";
 import { belowTops, pressureAt, temperatureAt } from "../jupiterair.js";
 import { describeSky } from "../lightpollution.js";
@@ -437,12 +438,7 @@ export function createInfo({
   // And each from the other: one rises about every 10 hours.
   const SIBLING_SEARCH = { days: 1, stepHours: 0.05 };
   /** Where you are in Jupiter: "60 km above the clouds", "150 km below the clouds", "At the core". */
-  const depthText = (s) => {
-    const down = belowTops(s.heightKm ?? 0);
-    const km = (v) => `${Math.round(v).toLocaleString("en-GB")} km`;
-    if ((s.heightKm ?? 0) < 10) return "At the core";
-    return down > 0 ? `${km(down)} below the clouds` : `${km(-down)} above the clouds`;
-  };
+  const depthText = (s) => jupiterDepthText(s.heightKm ?? 0);
   /** On Mars or one of its moons: Mars's side of things. */
   const byMars = (s) => s.standingOn === "mars" || planetAbove(s.standingOn) === "mars";
   /** The world you'd stand on, for one of the planets' moons ("Phobos" → "phobos"), if you can. */

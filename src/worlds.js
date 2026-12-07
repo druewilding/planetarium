@@ -316,7 +316,7 @@ export const WORLDS = {
       leave: JUPITER_CLOUDS.top + 300,
       arrive: JUPITER_CLOUDS.top + 60,
       // (Each, km down from the top of the clouds: the last, a kilometre above the core.)
-      stops: [-20000, -2000, -60, -5, 40, 80, 150, 1000, 3000, 10000, 20000, 40000, JUPITER_CLOUDS.top - 1]
+      stops: [-20000, -2000, -60, 5, 40, 80, 150, 1000, 3000, 10000, 20000, 40000, JUPITER_CLOUDS.top - 1]
         .map((down) => JUPITER_CLOUDS.top - down)
         .reverse(),
     },
@@ -378,6 +378,27 @@ export function landFall(world, km) {
   const [from, to] = c ? [c.top, c.top + 2] : [Math.min(3, r / 10), Math.min(15, r / 2)];
   const t = Math.min(1, Math.max(0, (km - from) / (to - from)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Whether, `km` up over a world, you're in the air of its clouds (Venus's, Jupiter's),
+ * where you're carried round with it as it turns, not held still against the stars.
+ */
+export function carriedRound(world, km) {
+  const c = WORLDS[world].clouds;
+  return !!c && km < c.top + c.airTop[1];
+}
+
+/**
+ * How a world has turned between two moments, as a Matrix4 (J2000 to J2000): a
+ * direction fixed to it at `fromMs`, turned by this, is where it points at `toMs`.
+ */
+export function worldTurn(world, fromMs, toMs, out = new Matrix4()) {
+  const basis = (ms, m) => {
+    const { x, y, z } = WORLDS[world].axes(ms);
+    return m.set(x.x, y.x, z.x, 0, x.y, y.y, z.y, 0, x.z, y.z, z.z, 0, 0, 0, 0, 1); // (its own axes → J2000)
+  };
+  return basis(toMs, out).multiply(basis(fromMs, new Matrix4()).transpose());
 }
 
 /**

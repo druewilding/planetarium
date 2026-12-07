@@ -102,14 +102,32 @@ export function temperatureAt(km) {
 }
 
 /**
+ * Deeper down, where the hydrogen's squeezed into a liquid and the sum below no longer
+ * holds, the pressure (bars) from models of Jupiter's insides: [km down, bars]. A
+ * million and a half where it turns metallic, and some 40 million at the core.
+ */
+const DEEP_PRESSURE = [
+  [3000, 1e5],
+  [10000, 1.5e6],
+  [20000, 7e6],
+  [40000, 2.5e7],
+  [JUPITER_DEPTH_KM, 4e7],
+];
+/** Down to here, the pressure climbs with the temperature (see pressureAt); below, DEEP_PRESSURE. */
+const SHALLOW_KM = 1000;
+
+/**
  * The pressure (in bars: the Earth's at sea level is 1) `km` above the core. Above the
  * clouds it halves every 17 km or so; below them it climbs with the temperature, as in
- * air that's stirred from below (as T^3.5, for hydrogen).
+ * air that's stirred from below (as T^3.5, for hydrogen), and deeper still, as
+ * DEEP_PRESSURE has it.
  */
 export function pressureAt(km) {
   const d = downFrom(km);
   if (d <= 0) return Math.exp(d / 24);
-  return (temperatureAt(km) / 165) ** 3.5;
+  const adiabat = (t) => (t / 165) ** 3.5;
+  if (d <= SHALLOW_KM) return adiabat(temperatureAt(km));
+  return along([[SHALLOW_KM, adiabat(along(TEMPERATURE, SHALLOW_KM))], ...DEEP_PRESSURE], d, true);
 }
 
 /** How much of a deck of cloud from `from` to `to` (km down) is above depth `d`, 0…1. */
