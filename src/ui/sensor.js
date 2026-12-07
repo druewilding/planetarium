@@ -16,6 +16,17 @@ const SCREEN_Z = new Vector3(0, 0, 1);
 // The camera looks out of the back of the phone, not out of its top edge.
 const BACK_OF_PHONE = new Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
 
+/**
+ * How far the screen is turned from the device held upright, in degrees. The sensor's
+ * angles are always measured from upright, but Safari on an iPad counts
+ * `screen.orientation.angle` from landscape (its "natural" way round), which turned the
+ * sky a quarter. `window.orientation` counts from upright everywhere it exists.
+ */
+export function screenAngle(win = window) {
+  if (typeof win.orientation === "number") return win.orientation;
+  return win.screen?.orientation?.angle ?? 0;
+}
+
 export function sensorSupported() {
   return typeof window.DeviceOrientationEvent !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 }
@@ -87,8 +98,7 @@ export function createSensor() {
     const { alpha, beta, gamma } = reading;
     euler.set(beta * D2R, alpha * D2R, -gamma * D2R, "YXZ");
     q.setFromEuler(euler).multiply(BACK_OF_PHONE);
-    const screenAngle = screen.orientation?.angle ?? window.orientation ?? 0;
-    q.multiply(tmp.setFromAxisAngle(SCREEN_Z, -screenAngle * D2R));
+    q.multiply(tmp.setFromAxisAngle(SCREEN_Z, -screenAngle() * D2R));
     // Turning the view by +az is a rotation of −az about the zenith.
     out.copy(tmp.setFromAxisAngle(UP, -nudge * D2R)).multiply(q);
     return out;
