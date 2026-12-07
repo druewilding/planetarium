@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
 import { RING_AIR, RING_AUREOLE, RING_BEND, RING_GRAZING } from "../eclipses.js";
-import { globeRadiusKm, WORLDS } from "../worlds.js";
+import { equatorKm, WORLDS } from "../worlds.js";
 import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
@@ -25,26 +25,37 @@ const SUNLIGHT = 127000; // lux at 1 AU
 // How much brighter the Moon's earthlit side looks than it is, beside its sunlit side
 // (see the shader).
 const EARTHSHINE_SEEN = 400;
-// The haze over Venus's clouds: its colour (as bright as white, a little yellow), how
-// bright it is where you see the most of it (a share of the sunlight a white surface
-// would send back), and how thick it is (km, as if it were all at its densest).
-const HAZE_GLSL = "vec3(1.0, 0.96, 0.86)";
-const HAZE_BRIGHT = 0.3;
-const HAZE_KM = 6;
+// The haze over a world's clouds: its colour (as bright as white), how bright it is
+// where you see the most of it (a share of the sunlight a white surface would send
+// back), how thick it is (km, as if it were all at its densest), how fast it thins
+// above them (km, by e), and how high it shows above their edge (km). Over Venus's,
+// a bright haze of tiny droplets, a little yellow; over Jupiter's, a thin, dim one.
+const HAZES = {
+  venus: { colour: "vec3(1.0, 0.96, 0.86)", bright: 0.3, km: 6, scale: 4.5, reach: 60 },
+  jupiter: { colour: "vec3(0.96, 0.93, 0.86)", bright: 0.06, km: 3, scale: 20, reach: 250 },
+};
+// The moons whose shadows can fall on it (Jupiter's big four: see setCasters).
+const CASTERS = 4;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter"), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
- * bodies.js, or later, with setMap). Venus is drawn as the top of its clouds, the
- * globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
+ * bodies.js, or later, with setMap). Venus and Jupiter are drawn as the top of their
+ * clouds, the globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
  */
 export function createEarth(shared, glsl, { world = "earth", map = null, mapMean = 1 } = {}) {
   // (Only the Earth's air is drawn here, with its own maps.)
   const airless = world !== "earth";
   const { companion } = WORLDS[world];
-  // (Venus: its globe is the top of its clouds, with a haze over them. See the limb, below.)
+  // (Venus and Jupiter: the globe is the top of the clouds, with a haze over them. See the limb, below.)
   const cloudy = !!WORLDS[world].clouds;
-  const radiusKm = globeRadiusKm(world);
+  const haze = HAZES[world] ?? HAZES.venus;
+  // (Its size across the equator: Jupiter, squashed by its turning, is narrower through
+  // its poles by `squash`. Lit as a ball of gas, darker towards its edge, and with its
+  // moons' shadows on it.)
+  const radiusKm = equatorKm(world);
+  const squash = WORLDS[world].poleKm ? WORLDS[world].poleKm / radiusKm : 1;
+  const giant = squash < 1;
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
   // Mars from Phobos and Deimos. (Nothing from Mercury: it has no moon.)
   const shade = WORLDS[world].orbits ?? companion;
@@ -87,6 +98,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uPatchNight: { value: null },
     uPatch: { value: new THREE.Vector4(0, 0, 8, 256) },
     uPatchOn: { value: 0 },
+    // Moons that can shade it: each one's centre from its own (world frame, in its radii),
+    // and its radius (the same), or a radius of 0 for none.
+    uCasters: { value: Array.from({ length: CASTERS }, () => new THREE.Vector4()) },
   };
   if (map) {
     uniforms.uDay.value = map;
@@ -120,16 +134,17 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       uniform float uStarlit;
       uniform float uLocal;
       uniform float uAlpha;
+      uniform vec4 uCasters[${CASTERS}];
 
       // How much of the Sun shows from a point p on the Earth (in Earth radii, from
       // its centre): where the Moon covers it, that's the Moon's shadow. The
       // overlap of the two discs, as in astro.js sunVisibleFraction.
-      float sunShowing(vec3 p) {
+      float sunPast(vec3 p, vec3 other, float radius) {
         vec3 s = uSunDir * uSunDist - p;
-        vec3 m = uMoonPos - p;
+        vec3 m = other - p;
         if (dot(s, m) <= 0.0) return 1.0;
         float rs = ${(SUN_RADIUS_KM / radiusKm).toFixed(4)} / length(s);
-        float rm = ${(otherKm / radiusKm).toFixed(6)} / length(m);
+        float rm = radius / length(m);
         float d = atan(length(cross(s, m)), dot(s, m)); // (keeps its precision at small angles)
         if (d >= rs + rm) return 1.0;
         if (d <= rm - rs) return 0.0; // total
@@ -138,6 +153,16 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float a2 = rm * rm * acos(clamp((d * d + rm * rm - rs * rs) / (2.0 * d * rm), -1.0, 1.0));
         float a3 = 0.5 * sqrt(max(0.0, (-d + rs + rm) * (d + rs - rm) * (d - rs + rm) * (d + rs + rm)));
         return 1.0 - (a1 + a2 - a3) / (3.14159265 * rs * rs);
+      }
+      float sunShowing(vec3 p) {
+        float shown = sunPast(p, uMoonPos, ${(otherKm / radiusKm).toFixed(6)});
+        ${
+          giant
+            ? `for (int i = 0; i < ${CASTERS}; i++)
+          if (uCasters[i].w > 0.0) shown *= sunPast(p, uCasters[i].xyz, uCasters[i].w);`
+            : ""
+        }
+        return shown;
       }
       uniform float uAirGlow;
       uniform float uStereo;
@@ -171,7 +196,63 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       }
 
       const float PI = 3.14159265359;
-      const vec3 HAZE = ${HAZE_GLSL};
+      const vec3 HAZE = ${haze.colour};
+
+      // A squashed globe (Jupiter): the line of sight d, from you, \`k\` of its equator's
+      // radius from its centre, in its own axes, stretched along its pole so the globe's a
+      // ball of radius 1 (and so are the shells of air over it, near enough). Returns how
+      // far along d (in its radii) it comes closest to the centre, and that closest
+      // point; or, with \`hitIt\`, where it first meets the globe (-1 if it misses).
+      vec3 stretched(vec3 v) { return vec3(v.xy, v.z / ${squash.toFixed(6)}); }
+      // Smooth noise in 3D, from 0 to 1 (value noise, from a hash of each cell's corners).
+      float hash3(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float noise3(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+          mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y),
+          f.z);
+      }
+      // Cloud finer than the map, at a point q on the globe (in its radii): a share to
+      // brighten or darken it by. Waves from 400 km down to a few km, each fading in as it
+      // grows past a few pixels (\`kmPx\`: how many km a pixel spans there), and all of it
+      // gone once the map's own pixels are smaller than the screen's.
+      float billows(vec3 q, float kmPx) {
+        float sum = 0.0;
+        float wave = 400.0;
+        float amp = 1.0;
+        for (int i = 0; i < 5; i++) {
+          float seen = 1.0 - smoothstep(0.15, 0.5, kmPx / wave);
+          if (seen > 0.0) sum += seen * amp * (noise3(q * (${radiusKm.toFixed(1)} / wave) + float(i) * 7.13) - 0.5);
+          wave /= 2.6;
+          amp *= 0.7;
+        }
+        return 0.3 * sum * (1.0 - smoothstep(30.0, 80.0, kmPx));
+      }
+      vec3 unstretched(vec3 v) { return vec3(v.xy, v.z * ${squash.toFixed(6)}); }
+      float alongTo(vec3 d, float k, bool hitIt, out vec3 at) {
+        vec3 o = stretched(uToEarth * (-uEarthDir * k));
+        vec3 v = stretched(uToEarth * d);
+        float a = dot(v, v);
+        float b = dot(o, v) / a;
+        if (!hitIt) {
+          at = o - v * b;
+          return -b;
+        }
+        float c = (dot(o, o) - 1.0) / a;
+        float disc = b * b - c;
+        at = vec3(0.0);
+        if (disc <= 0.0 || b >= 0.0) return -1.0;
+        float t = -b - sqrt(max(disc, 0.0));
+        at = o + v * t; // (on the unit ball)
+        return t;
+      }
   `;
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -245,11 +326,22 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         // speckling the edge.)
         float hit = b - sqrt(max(disc, 0.0));
         vec3 n = normalize(d * hit - uEarthDir * k);
+        // (On the map, latitudes are from its centre: on a squashed globe, not square to its surface.)
+        vec3 p = uToEarth * n;
+        ${
+          giant
+            ? `vec3 ball;
+        hit = alongTo(d, k, true, ball);
+        if (hit < 0.0) discard;
+        vec3 q = unstretched(ball);
+        p = normalize(q);
+        n = normalize(vec3(q.xy, q.z / ${(squash * squash).toFixed(6)}) * uToEarth); // (its surface's slope, to the world frame)`
+            : ""
+        }
 
         // On the maps: 180° W at the left edge, the North Pole at the top. Where the
         // edges meet the longitude jumps, which smears a seam; shifting it half a turn
         // moves the jump elsewhere, so use whichever doesn't jump at this pixel.
-        vec3 p = uToEarth * n;
         float u = 0.5 + atan(p.y, p.x) / (2.0 * PI);
         float u2 = fract(u + 0.5) - 0.5;
         if (fwidth(u2) < fwidth(u) - 0.001) u = u2;
@@ -291,14 +383,26 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           // faintly by the Earth on its night side.
           vec3 rock = mapAt(uDay, uv, gx, gy, close).rgb;
           rock = rock * rock * uTexScale;
+          ${
+            giant
+              ? `// Close up, finer than the map (about 110 km a pixel): billowing cloud, a few sizes
+          // of it, each fading in once it's big enough on the screen to see.
+          rock *= 1.0 + billows(q, length(fwidth(q)) * ${radiusKm.toFixed(1)});`
+              : ""
+          }
           float ci = max(sun, 0.0);
           float ce = max(dot(n, -d), 0.0);
-          float ls = 2.0 * ci / (ci + ce + 1e-4);
+          ${
+            giant
+              ? `// (A ball of gas and haze: darker towards its edge, as Minnaert's law has it, k = 0.9.)
+          float ls = pow(ci, 0.9) * pow(max(ce, 0.02), -0.1);`
+              : "float ls = 2.0 * ci / (ci + ce + 1e-4);"
+          }
           float cm = dot(uShineDir, uShineDir) > 0.5 ? max(dot(n, uShineDir), 0.0) : ce; // (facing the Earth, or Mars)
           // (The earthshine as the eye sees it, beside the sunlit part: the eye adapts to the
           // two separately, as it does seeing the dark side of a crescent Moon from home,
           // so it's a faint glow wherever the Moon is in the view.)
-          vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(n) + uEarthshine * cm * uShineSeen);
+          vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(${giant ? "q * uToEarth" : "n"}) + uEarthshine * cm * uShineSeen);
           // (By starlight, on the night side: as faint as the dark sky, whatever the eye's adapted to.)
           vec3 tone = rock / max(dot(rock, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
           vec3 N = tone * uStarlit * (1.0 - smoothstep(-0.1, 0.05, sun));
@@ -309,11 +413,11 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           // clouds through more and more of it, and they fade into it (as bright as the haze
           // just above the edge: see the limb), so the edge is soft.
           float graze = 1.0 - smoothstep(0.0, 0.25, ce);
-          C = mix(C, HAZE * uSunE / PI * ${HAZE_BRIGHT.toFixed(2)} * smoothstep(-0.15, 0.1, sun) * uLocal, graze * graze);
+          C = mix(C, HAZE * uSunE / PI * ${haze.bright.toFixed(2)} * smoothstep(-0.15, 0.1, sun) * uLocal, graze * graze);
           // And close above them, the far floor fades into the haze along the horizon, as the
           // sky's own: the more of it the line of sight crosses (all of it, low and far).
           float dist = hit * ${radiusKm.toFixed(1)}; // km to the clouds
-          float slant = ${HAZE_KM.toFixed(1)} / max(dot(n, -d), 0.02); // km of haze above that spot, along the line of sight
+          float slant = ${haze.km.toFixed(1)} / max(dot(n, -d), 0.02); // km of haze above that spot, along the line of sight
           float haze = (1.0 - exp(-min(dist, slant) / 25.0)) * uAirGlow;
           C = mix(C, skyAt(normalize(vec3(d.x, 0.003, d.z))), haze);`
               : ""
@@ -413,14 +517,24 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
             vec3 d = lineOfSight();
             float k = 1.0 + uHeight;
             float b = dot(d, uEarthDir) * k;
-            if (b <= 0.0 || b * b > uHeight * (2.0 + uHeight)) discard;
+            if (b <= 0.0${giant ? "" : " || b * b > uHeight * (2.0 + uHeight)"}) discard; // (behind you, or on it)
             float above = (sqrt(max(k * k - b * b, 0.0)) - 1.0) * ${radiusKm.toFixed(1)}; // km over the clouds, at its lowest
-            if (above > 60.0) discard;
             vec3 under = normalize(d * b - uEarthDir * k);
+            ${
+              giant
+                ? `// (Over a squashed globe: its height over the stretched ball, near enough.)
+            vec3 low;
+            alongTo(d, k, false, low);
+            above = (length(low) - 1.0) * ${radiusKm.toFixed(1)};
+            under = normalize(unstretched(low) * uToEarth);
+            if (above <= 0.0) discard; // (on it)`
+                : ""
+            }
+            if (above > ${haze.reach.toFixed(1)}) discard;
             float sunUp = dot(under, uSunDir);
-            float tau = 20.0 * exp(-above / 4.5); // how much haze it skims through
+            float tau = 20.0 * exp(-above / ${haze.scale.toFixed(1)}); // how much haze it skims through
             vec3 colour = mix(vec3(1.0, 0.72, 0.42), HAZE, smoothstep(0.0, 0.2, sunUp));
-            vec3 L = colour * uSunE / PI * ${HAZE_BRIGHT.toFixed(2)} * (1.0 - exp(-tau)) * smoothstep(-0.15, 0.1, sunUp);
+            vec3 L = colour * uSunE / PI * ${haze.bright.toFixed(2)} * (1.0 - exp(-tau)) * smoothstep(-0.15, 0.1, sunUp);
             // (Close above the clouds, in the haze yourself, the sky's glow is all around: none of this.)
             gl_FragColor = vec4(display(L * uLocal * (1.0 - uAirGlow)).rgb, uAlpha);
           }
@@ -633,7 +747,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
    * alpha: how far it's faded in (a world you're flying to: see arriving in main.js).
    * look: the middle of your view (a world direction), pxRad: how much of it a
    * pixel of the screen spans and halfFov: half the view's height (radians), for
-   * the sharp patch close up (leave them out for none).
+   * the sharp patch close up (leave them out for none). casters: moons whose shadows
+   * fall on it (Jupiter's), each { pos (from its centre, world frame), radius }, both
+   * in its radii (its equator's).
    */
   function update({
     earthDir,
@@ -655,6 +771,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     look = null,
     pxRad = 0,
     halfFov = Math.PI / 4,
+    casters = [],
   }) {
     uniforms.uEarthshine.value = earthshine;
     uniforms.uShineSeen.value = shineSeen;
@@ -678,6 +795,11 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uniforms.uSunE.value = sunE;
     uniforms.uSunFull.value = sunFull;
     uniforms.uTrueHeight.value = trueHeight;
+    for (let i = 0; i < CASTERS; i++) {
+      const c = casters[i];
+      if (c) uniforms.uCasters.value[i].set(c.pos.x, c.pos.y, c.pos.z, c.radius);
+      else uniforms.uCasters.value[i].set(0, 0, 0, 0);
+    }
     if (patch) {
       if (!look) lookingAt = null;
       const w = look ? patchWanted(earthDir, heightRadii, toEarth, look, pxRad, halfFov, sunDir) : null;

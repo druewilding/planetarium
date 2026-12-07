@@ -11,7 +11,7 @@
 import * as THREE from "three";
 
 import { CLOUDS } from "../clouds.js";
-import { EARTH_RADIUS_KM, MARS_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, JUPITER_RADIUS_KM, MARS_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
 import { BELOW_HORIZON_FADE, GLOW_AZ, GLOW_ROWS, glowAt } from "../lightpollution.js";
 
 export const ATMOSPHERES = {
@@ -90,6 +90,30 @@ ATMOSPHERES.mars = {
   // Stored in the sky texture as an eighth of it: the glow round the Sun reaches about
   // 200,000 cd/m², past the most a half float holds (65,504), which drew black blocks.
   store: 1 / 8,
+};
+
+// Jupiter's clear air above its clouds: hydrogen and helium. Each molecule scatters
+// far less than the Earth's air, but they're light and Jupiter pulls hard, so a bar of
+// it holds five times as many: at the cloud tops, where the pressure's the same as at
+// home, it scatters about two fifths as much in each km as the Earth's air at sea
+// level, thinning by e every 24 km, as cold as it is. Overhead that's about as much air
+// to see through as at home, so the sky's blue. A thin haze high above it takes in
+// blue light, so it's yellowish round the Sun. Its "ground" is the top of the clouds
+// (the globe below you, in earth.js); below that, see jupiterair.js.
+const jupiterThinning = 0.38;
+ATMOSPHERES.jupiter = {
+  ...ATMOSPHERES.earth,
+  planetRadius: JUPITER_RADIUS_KM,
+  height: 150,
+  observerHeight: 60,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * jupiterThinning),
+  rayleighScale: 24,
+  mie: [0.004, 0.004, 0.004],
+  mieExtinction: [1.15, 1.3, 1.7],
+  mieScale: 25,
+  mieG: 0.7,
+  ozone: [0, 0, 0],
+  extinctionK: 0.15,
 };
 
 /** A setting given as one number or one for each colour, as three. */

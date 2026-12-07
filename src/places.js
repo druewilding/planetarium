@@ -3,6 +3,7 @@
 // Sun and the Earth are overhead.
 
 import { A } from "./astro.js";
+import { JUPITER_SITES, jupiterPlaceName, jupiterSiteAt } from "./jupiter.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
 import { MARS_SITES, marsPlaceName, marsSiteAt } from "./mars.js";
 import {
@@ -49,6 +50,9 @@ const KINDS = {
   mesa: "Hill",
   ridge: "Ridge",
   region: "Region",
+  storm: "Storm",
+  belt: "Belt",
+  zone: "Zone",
   point: "",
 };
 
@@ -140,5 +144,22 @@ export const PLACES = {
     hint: "Click a dot to stand at that place (its two named craters, the poles, under Mars), or anywhere else for that exact spot. The side always facing Mars is in the middle. Scroll or pinch to zoom, and drag to move around. Deimos is a lumpy 16 km long, drawn here as if it were round, and its southern part was hardly photographed. The shading shows where it is night right now: a day on Deimos lasts 30 hours.",
     describe: (s) => KINDS[s.kind],
     overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("deimos", ms) }],
+  },
+  // (Its map is Hubble's, of the tops of its clouds in December 2025: they change from
+  // year to year, and the storms drift, so it's a snapshot.)
+  jupiter: {
+    sites: JUPITER_SITES,
+    siteAt: jupiterSiteAt,
+    placeName: jupiterPlaceName,
+    map: "textures/jupiter.jpg",
+    search: "Search Jupiter: Great Red Spot, Galileo probe…",
+    mapName: "Map of Jupiter’s clouds",
+    hint: "Click a dot to go over that place (storms, belts, where things fell in, the poles), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Hubble’s map of the tops of the clouds from December 2025: they change from year to year, and drift at different speeds, so the map turns with the Great Red Spot. The shading shows where it is night right now: a day on Jupiter lasts under 10 hours.",
+    describe: (s) =>
+      s.kind === "landing" ? `${s.id === "sl9" ? "Comet impacts" : "Probe"} · ${s.year}` : KINDS[s.kind],
+    overhead: [
+      { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("jupiter", ms) },
+      { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("jupiter", ms) },
+    ],
   },
 };

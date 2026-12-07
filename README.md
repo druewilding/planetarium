@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, or Mars's little moons Phobos and Deimos) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, or in Jupiter's clouds) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -252,7 +252,31 @@ sky with no connection (the hills and place names need one the first time you vi
   found): Stickney, Hall, Limtoc, Roche, Kepler Dorsum, and Deimos's Swift and Voltaire, among others. Lift off
   rises over each one's globe. Both are taken as round here, though they're lumpy (Phobos is 26 km long and 18 km
   through its poles).
-- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, through a whole day there,
+- **Go to Jupiter:** Jupiter's card has **Go there** too, from anywhere. There's no ground, so the flight comes in
+  just above the clouds and stays up, 60 km over the place nearest where you came from. Seen from above, its globe
+  is Hubble's map of the cloud tops from December 2025 (the OPAL programme), squashed as Jupiter is (7% wider
+  across the equator than from pole to pole), darker towards its edge, and with the black shadows of its four big
+  moons where they fall on the clouds; close up, finer billows than the map shows fade in. Above the clouds the
+  hydrogen scatters blue light, about as much overhead as the Earth's air does, so the sky's blue by day, under a
+  thin, yellowish haze, and the Sun is a fifth as wide as from home. The height buttons take you down through the
+  three decks of cloud (white ammonia ice, browner ammonium hydrosulphide, then water), each with a note on what's
+  there: to where the Galileo probe's signal stopped in 1995, 150 km down, where the sunlight's all but gone; on
+  into the dark, until a thousand kilometres down the hot hydrogen glows red; then yellow-white, 3,000 km down;
+  into the liquid metallic hydrogen, 10,000 km down; and on to the core, 60,000 km below the clouds, glowing
+  blue-white at about 20,000 °C. **Land** goes straight there. (Whether there's a solid core at all is still argued:
+  Juno found it's fuzzy, its rock and ice mixed far out into the hydrogen. Here it's a ball 20,000 km across, for
+  somewhere to stand.) Its many moons are overhead: Io, wider than the full Moon from home, rises in the east every
+  13 hours; Europa and Ganymede are about half as wide, and Callisto a quarter; little Amalthea and Thebe are
+  specks, and far-out Himalia and Elara faint stars. Each one's card says when it rises and sets, and when it's
+  next in Jupiter's shadow or casting its own on the clouds; under that shadow, the Sun's in total eclipse. The
+  Earth is a faint star never more than 12° from the Sun. A day lasts under ten hours. The location button opens
+  Hubble's map, with its places: the Great Red Spot, Oval BA, the Galileo probe's entry, where the pieces of comet
+  Shoemaker–Levy 9 hit in 1994, the Equatorial Zone, the North Equatorial, South Equatorial and North Temperate
+  belts, and the poles with Juno's rings of cyclones, each with its story; anywhere else is named for its band of
+  cloud. Jupiter's clouds don't turn together, so the map turns with the Great Red Spot (System II, less the
+  spot's drift of about 15° a year). **Lift off** rises up to 3 million km, past all four big moons. (Its air below
+  the clouds is a simple model, in `jupiterair.js`.)
+- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, and Jupiter, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -398,7 +422,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -406,7 +430,9 @@ planetarium/
 │   ├── venus.js           # on Venus: its places, and its days and years
 │   ├── mars.js            # on Mars: its places, and its days and years
 │   ├── marsmoons.js       # on Phobos and Deimos: their places, and Mars's light on them
+│   ├── jupiter.js         # in Jupiter: its places and bands, its days and years, and what's at each depth
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
+│   ├── jupiterair.js      # Jupiter's air: its clouds, the dark below them, and the glow all the way to the core
 │   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to another (round the Sun, if it's in the way)
@@ -432,7 +458,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -484,6 +510,13 @@ planetarium/
   planetary map server](https://planetarymaps.usgs.gov/) (`tools/fetch-mars-moon-maps.sh`)
 - Places on Phobos and Deimos: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/).
   Each is turned with its long end towards Mars (0° N 0° E), as the IAU's longitudes have it
+- Jupiter map: Hubble's OPAL global map of 11–12 December 2025 (Simon, Wong and Orton; NASA, ESA, STScI), true
+  colour, from [MAST](https://archive.stsci.edu/hlsp/opal), its latitudes turned planetocentric and its poles
+  (which Hubble sees edge on) filled in plain (`tools/fetch-jupiter-map.sh`)
+- Places on Jupiter: the bands as the British Astronomical Association's guide has them; the Great Red Spot's drift
+  from JUPOS's measurements (via [Project Pluto](https://www.projectpluto.com/grs_lon.txt)); the Galileo probe's entry
+  from NASA. Its air: the Galileo probe's measurements down to 150 km, and models of Jupiter's insides below that.
+  Its pole and System III are the IAU's, via astronomy-engine
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
   domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
@@ -508,11 +541,12 @@ planetarium/
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos; still to come: the other planets, orbit trails
+   Deimos, ✅ to Jupiter; still to come: Jupiter's moons, the other planets, orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
-   overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; still to come: their true,
-   lumpy shapes
+   overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above
+   its clouds, down through them, and on down to its core, with its moons overhead; still to come: Phobos's and
+   Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
 6. ✅ The Martian sky, with its blue sunset
