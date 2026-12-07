@@ -22,3 +22,16 @@ export const PHOBOS_RADIUS_KM = 11.08;
 export const DEIMOS_RADIUS_KM = 6.2;
 export const PHOBOS_DAY_DAYS = 0.31906; // (7 hours 39 minutes)
 export const DEIMOS_DAY_DAYS = 1.26476; // (30 hours 21 minutes)
+
+// Jupiter: a ball of hydrogen and helium with no ground, squashed by its fast turning.
+// Its size is where the pressure is the same as the Earth's at sea level (1 bar), about
+// where its clouds are; across the equator it's 7% wider than from pole to pole.
+export const JUPITER_RADIUS_KM = 69911; // mean
+export const JUPITER_EQUATOR_KM = 71492;
+export const JUPITER_POLAR_KM = 66854;
+// What's at its middle is still argued over. The usual answer is a core of rock and
+// ice, a few times the Earth's size; Juno's measurements of its pull suggest the core
+// is fuzzy, dissolved into the hydrogen far out from the middle. Here it's a ball of
+// that size, for something to stand on (see WORLDS.jupiter).
+export const JUPITER_CORE_KM = 10000;
+export const JUPITER_DAY_DAYS = 0.41358; // (9 hours 56 minutes: the shortest day of any planet)

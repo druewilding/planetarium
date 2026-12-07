@@ -308,7 +308,7 @@ export function createOrbits(shared, glsl) {
    * moved far enough, against the stars, to see it differently.
    */
   /**
-   * `below`: up above a planet (Mercury, Venus, Mars), its centre from you (AU) and its
+   * `below`: up above a planet (Mercury, Venus, Mars, Jupiter), its centre from you (AU) and its
    * `radius` (AU, as its globe's drawn), for it to hide what's behind it; else null.
    * `fine`: how far (radians) the orbits round the Earth may shift on the sky before
    * they're drawn again: well under a pixel, zoomed right in on them from far off.

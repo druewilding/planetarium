@@ -17,7 +17,7 @@
 // Earth many times over. The ride catches it up from there.)
 
 import { A, AU_KM } from "./astro.js";
-import { isPlanetWorld, positionOn, slerp, WORLDS } from "./worlds.js";
+import { globeRadiusKm, isPlanetWorld, positionOn, slerp, surfaceLift, WORLDS } from "./worlds.js";
 
 /** How long the glide takes, in seconds. */
 export const GLIDE_SECONDS = 4;
@@ -135,7 +135,7 @@ function endOf({ to, toKm }, ms) {
 function planetChangeRadii(trip, ms) {
   const { to } = trip;
   const end = len(sub(endOf(trip, ms), WORLDS[to.world].centre(ms))) * AU_KM;
-  return Math.max(GLOBE_WITHIN, (1.01 * end) / WORLDS[to.world].radiusKm);
+  return Math.max(GLOBE_WITHIN, (1.01 * end) / globeRadiusKm(to.world));
 }
 
 /**
@@ -147,7 +147,7 @@ export function changeOverRadii(trip, ms) {
   const { from, to } = trip;
   if (isPlanetWorld(from.world) || isPlanetWorld(to.world)) return planetChangeRadii(trip, ms);
   const cb = WORLDS[to.world].centre(ms);
-  return (len(sub(midway(trip, ms).mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
+  return (len(sub(midway(trip, ms).mid, cb)) * AU_KM) / globeRadiusKm(to.world);
 }
 
 /**
@@ -173,7 +173,7 @@ function midway(trip, ms) {
   const around = WORLDS[from.world].orbits;
   if (around && around === WORLDS[to.world].orbits) {
     const planet = WORLDS[around.toLowerCase()];
-    mid = clearOfPlanet(mid, ca, cb, planet.centre(ms), (PLANET_CLEAR * planet.radiusKm) / AU_KM);
+    mid = clearOfPlanet(mid, ca, cb, planet.centre(ms), (PLANET_CLEAR * globeRadiusKm(planet.id)) / AU_KM);
   }
   const fromYou = sub(a, cb);
   // (How near the straight way from you to it comes to the world you're leaving.)
@@ -243,8 +243,9 @@ function at(trip, s, ms) {
   // it's a light in the sky, like any planet, growing into its globe (see arriving
   // in main.js).
   const planets = isPlanetWorld(from.world) || isPlanetWorld(to.world);
-  const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * planetChangeRadii(trip, ms));
+  const there = !out && (!planets || r * AU_KM < globeRadiusKm(to.world) * planetChangeRadii(trip, ms));
   const world = there ? to.world : from.world;
   const off = sub(pos, there ? cb : ca);
-  return { world, dir: unit(off), km: len(off) * AU_KM - WORLDS[world].radiusKm, pos };
+  const up = unit(off);
+  return { world, dir: up, km: len(off) * AU_KM - WORLDS[world].radiusKm - surfaceLift(world, up, ms), pos };
 }

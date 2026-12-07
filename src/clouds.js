@@ -175,3 +175,23 @@ export function hotGlow(km) {
  * floor shows on a screen rather than plain black.
  */
 export const STARLIT_TOPS = 0.008;
+
+/**
+ * Venus's clouds as a deck, as worlds.js has them for each world wrapped in clouds
+ * (Jupiter's is in jupiterair.js), for main.js to light the sky by:
+ * - `top`, `base`: where they are (km above the ground).
+ * - `above(km)`: the optical depth overhead (see cloudAbove).
+ * - `light(km)`: the fog or overcast round you (see cloudLight), and the hot air's own
+ *   `glow` (cd/m², as seen) and its colour, `glowTint`.
+ * - `sunShare(alt)`, `where(km)` and `starlit` (see sunShare, inClouds, STARLIT_TOPS).
+ * - `airTop`: how far over their top the thin air above them runs out (km), fading.
+ */
+export const VENUS_CLOUDS = {
+  ...CLOUDS,
+  above: cloudAbove,
+  light: (km) => ({ ...cloudLight(km), glow: hotGlow(km), glowTint: GLOW_TINT }),
+  sunShare,
+  where: inClouds,
+  starlit: STARLIT_TOPS,
+  airTop: [20, 50],
+};

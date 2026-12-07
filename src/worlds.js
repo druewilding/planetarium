@@ -1,5 +1,5 @@
-// The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, and Mars's
-// little moons, Phobos and Deimos. Each has a centre (in
+// The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, Mars's
+// little moons, Phobos and Deimos, and Jupiter (or rather, in it). Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -8,16 +8,22 @@
 // the middle of the side that faces the Earth, and east is towards the Sea of
 // Crises, as on maps of the Moon since 1961. On Mercury, Venus and Mars, east
 // longitudes too, as MESSENGER's, Magellan's and Viking's maps have them. On Phobos and
-// Deimos, 0° N 0° E is the middle of the side that faces Mars, with east longitudes.
+// Deimos, 0° N 0° E is the middle of the side that faces Mars, with east longitudes. On
+// Jupiter, east longitudes too, in a frame turning with the Great Red Spot (see
+// jupiterAxes).
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
-import { CLOUDS } from "./clouds.js";
+import { VENUS_CLOUDS } from "./clouds.js";
 import {
   DEIMOS_DAY_DAYS,
   DEIMOS_RADIUS_KM,
   EARTH_RADIUS_KM,
+  JUPITER_CORE_KM,
+  JUPITER_DAY_DAYS,
+  JUPITER_EQUATOR_KM,
+  JUPITER_POLAR_KM,
   MARS_DAY_DAYS,
   MARS_RADIUS_KM,
   MERCURY_DAY_DAYS,
@@ -28,7 +34,8 @@ import {
   VENUS_DAY_DAYS,
   VENUS_RADIUS_KM,
 } from "./constants.js";
-import { moonOffset } from "./satellites.js";
+import { JUPITER_CLOUDS } from "./jupiterair.js";
+import { moonOffset, MOONS_OF } from "./satellites.js";
 import { earthAxes } from "./space.js";
 
 /**
@@ -38,7 +45,7 @@ import { earthAxes } from "./space.js";
  * the libration).
  */
 const turned = new Map(); // body → { ms, axes }: asked for several times a frame, for the same instant
-function bodyAxes(body, ms) {
+function bodyAxes(body, ms, spin = null) {
   const kept = turned.get(body);
   if (kept?.ms === ms) return kept.axes;
   const axis = A.RotationAxis(body, new Date(ms));
@@ -46,7 +53,7 @@ function bodyAxes(body, ms) {
   const n = axis.north;
   const node = { x: -Math.sin(a0), y: Math.cos(a0), z: 0 }; // where its equator crosses the Earth's, going north
   const nxq = cross(n, node);
-  const w = (axis.spin % 360) * D2R;
+  const w = ((spin?.(ms) ?? axis.spin) % 360) * D2R;
   const x = add(scale(node, Math.cos(w)), scale(nxq, Math.sin(w)));
   const axes = { x, y: cross({ x: n.x, y: n.y, z: n.z }, x), z: { x: n.x, y: n.y, z: n.z } };
   turned.set(body, { ms, axes });
@@ -58,6 +65,24 @@ export const mercuryAxes = (ms) => bodyAxes(A.Body.Mercury, ms);
 // turns clockwise round it, so the Sun rises in the west.)
 export const venusAxes = (ms) => bodyAxes(A.Body.Venus, ms);
 export const marsAxes = (ms) => bodyAxes(A.Body.Mars, ms);
+
+// Jupiter's clouds don't turn together: the bands near the equator go round five
+// minutes faster than the rest (System I), and the rest a little slower than its
+// magnetic field, the IAU's System III. The Great Red Spot keeps to System II, the
+// slower bands', drifting a little along it: by about 15° a year, lately. So its map
+// (Hubble's, from December 2025) turns with the spot: as System III then, and since
+// at System II's rate, less the spot's drift. (Far from 2026, the spot will be off by
+// as much as its drift has changed.)
+const JUPITER_MAP_MS = Date.UTC(2025, 11, 11, 16); // when Hubble took the map
+const SYSTEM_II_DEG_A_DAY = 870.27;
+const GRS_DRIFT_DEG_A_DAY = 15.4 / 365.25;
+let mapSpin = null; // System III's 0° then (degrees round from the equator's node, as astronomy-engine's `spin`)
+/** How far round Jupiter's map's 0° is at `ms` (degrees, as astronomy-engine's `spin`). */
+export function jupiterSpin(ms) {
+  mapSpin ??= A.RotationAxis(A.Body.Jupiter, new Date(JUPITER_MAP_MS)).spin;
+  return mapSpin + (SYSTEM_II_DEG_A_DAY - GRS_DRIFT_DEG_A_DAY) * ((ms - JUPITER_MAP_MS) / 86400000);
+}
+export const jupiterAxes = (ms) => bodyAxes(A.Body.Jupiter, ms, jupiterSpin);
 
 /**
  * A moon that keeps one face to its planet, as Phobos and Deimos do to Mars: its x
@@ -95,8 +120,10 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 //   glide `glideEnd` over it, and one from it first rises `leave`. A flight to a world
 //   with `arrive` comes down only that far, and stays up; and through thick air, the
 //   height buttons stop at each of its `stops` (see nextHeight).
-// - `clouds`: where its clouds are (see clouds.js); the globe drawn from above is
-//   their top.
+// - `clouds`: where its clouds are, and what they do to the light (VENUS_CLOUDS in
+//   clouds.js, JUPITER_CLOUDS in jupiterair.js); the globe drawn from above is their top.
+// - `equatorKm`, `poleKm`: a world squashed by its turning (Jupiter), the size of its
+//   globe across its equator and through its poles (see surfaceLift).
 // - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
 //   over a whole one (`days` long), a point every `stepHours`, a date every `markDays`.
 // - `orbits`: a moon of a planet (its id in PLANETS: "Mars"), and `satellite`, its own
@@ -175,7 +202,7 @@ export const WORLDS = {
     axes: venusAxes,
     albedo: 0.75, // (the clouds' top: the brightest of the planets)
     rock: [0.1, 0.095, 0.09], // (dark basalt slabs, as Venera 13 saw them, in orange light)
-    clouds: CLOUDS,
+    clouds: VENUS_CLOUDS,
     // (Well short of where the Sun's pull outdoes Venus's: about a million km.) Down
     // through the clouds: into their top, their middle (where the air's as thick as at
     // home, and nearly as warm), near their base, and on below them.
@@ -254,12 +281,54 @@ export const WORLDS = {
     heights: { rise: 25, highest: 10000, glideEnd: 25, leave: 3 },
     day: { days: DEIMOS_DAY_DAYS, stepHours: 0.2, markDays: 1 },
   },
+  // Jupiter: no ground at all, only air getting hotter and thicker the further down,
+  // till it's liquid. Its "ground" here is its core (see JUPITER_CORE_KM), 60,000 km
+  // below the clouds, so heights over it are from there: a flight there comes in just
+  // above the clouds and stays up, and from there the − button goes down through them,
+  // and on down, a stop at a time, to the core.
+  jupiter: {
+    id: "jupiter",
+    name: "Jupiter",
+    radiusKm: JUPITER_CORE_KM,
+    equatorKm: JUPITER_EQUATOR_KM,
+    poleKm: JUPITER_POLAR_KM,
+    companion: null,
+    // (Its moons, close by: from the clouds, Io is wider than the full Moon from home.)
+    moons: MOONS_OF.Jupiter.map((m) => m.id),
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const j = A.HelioVector(A.Body.Jupiter, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: j.x - e.x, y: j.y - e.y, z: j.z - e.z };
+    },
+    axes: jupiterAxes,
+    albedo: 0.54, // (the clouds' top)
+    rock: [0.3, 0.3, 0.3], // (the core: lost in the white-hot glow round it, whatever it is)
+    clouds: JUPITER_CLOUDS,
+    // (Well short of where the Sun's pull outdoes Jupiter's: 50 million km. Callisto, its
+    // outermost big moon, goes round 1.9 million km out.) The stops: high over it, just
+    // above the clouds, into each of their three decks, where the Galileo probe stopped,
+    // and on down to the core (see jupiterHeightNote in jupiter.js).
+    heights: {
+      rise: JUPITER_CLOUDS.top + 60,
+      highest: 3000000,
+      glideEnd: JUPITER_CLOUDS.top + 150000,
+      leave: JUPITER_CLOUDS.top + 300,
+      arrive: JUPITER_CLOUDS.top + 60,
+      // (Each, km down from the top of the clouds: the last, a kilometre above the core.)
+      stops: [-20000, -2000, -60, -5, 40, 80, 150, 1000, 3000, 10000, 20000, 40000, JUPITER_CLOUDS.top - 1]
+        .map((down) => JUPITER_CLOUDS.top - down)
+        .reverse(),
+    },
+    day: { days: JUPITER_DAY_DAYS, stepHours: 0.1, markDays: 1 },
+    planet: "Jupiter",
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth, Venus and Mars do; the Moon and Mercury don't). */
+/** Whether a world has air (the Earth, Venus, Mars and Jupiter do; the Moon and Mercury don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
@@ -277,6 +346,24 @@ export const theWorld = (world) =>
 
 /** How far out from a world's centre its globe is drawn, seen from above (km): its clouds' top, if it has them. */
 export const globeRadiusKm = (world) => WORLDS[world].radiusKm + (WORLDS[world].clouds?.top ?? 0);
+
+/** Its globe's radius across its equator (km): more than globeRadiusKm on a squashed world (see surfaceLift). */
+export const equatorKm = (world) => WORLDS[world].equatorKm ?? globeRadiusKm(world);
+
+/**
+ * How far out from its mean size a world's surface is towards `d` (a J2000 direction
+ * from its centre), in km: 0, but on Jupiter, squashed by its fast turning, 1,600 km
+ * more over the equator and 3,000 km less over the poles. Heights are measured from
+ * there (see positionOn), so its cloud tops are at the same height all round it.
+ */
+export function surfaceLift(world, d, ms) {
+  const w = WORLDS[world];
+  if (!w.equatorKm) return 0;
+  const z = dot(unit(d), w.axes(ms).z);
+  const a = w.equatorKm;
+  const c = w.poleKm;
+  return (a * c) / Math.sqrt(c * c * (1 - z * z) + a * a * z * z) - globeRadiusKm(world);
+}
 
 /**
  * Rising off a world, how far the land below has faded into its globe: 0 standing
@@ -301,9 +388,11 @@ export function landFall(world, km) {
 export function nextHeight(world, km, up, min = 1) {
   const { highest, stops = [] } = WORLDS[world].heights;
   const top = stops.length ? stops[stops.length - 1] : 0;
+  // (A stop you're at, give or take a metre: over Jupiter, heights are from its core, 60,000 km down.)
+  const near = 0.001;
   let to;
-  if (up) to = km < top * 0.999 ? stops.find((s) => s > km * 1.001) : km * 3;
-  else if (km <= top * 1.001) to = [...stops].reverse().find((s) => s < km * 0.999) ?? km / 3;
+  if (up) to = km < top - near ? stops.find((s) => s > km + near) : km * 3;
+  else if (km <= top + near) to = [...stops].reverse().find((s) => s < km - near) ?? km / 3;
   else to = Math.max(km / 3, top);
   return Math.min(highest, Math.max(min, to));
 }
@@ -332,7 +421,7 @@ export function latLonOf(world, d, ms) {
 export function positionOn(world, lat, lon, ms, km = 0) {
   const c = WORLDS[world].centre(ms);
   const d = surfaceDirection(world, lat, lon, ms);
-  const r = (WORLDS[world].radiusKm + km) / AU_KM;
+  const r = (WORLDS[world].radiusKm + km + surfaceLift(world, d, ms)) / AU_KM;
   return { x: c.x + d.x * r, y: c.y + d.y * r, z: c.z + d.z * r };
 }
 

@@ -1,4 +1,4 @@
-// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos): naming where you
+// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter): naming where you
 // are after the landing site, crater or plain you're at, near or in, and when
 // things rise and set there, where a day lasts a month or more.
 
@@ -35,7 +35,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
   // (A landing or point you're right at comes first, even inside a crater: the Moon's south pole is in Shackleton's rim.)
   const pin = sites.find((s) => (s.kind === "landing" || s.kind === "point") && d(s) <= atKm);
   if (pin) return { site: pin, near: false };
-  const isPeak = (s) => ["crater", "mountain", "volcano", "patera", "mesa"].includes(s.kind);
+  const isPeak = (s) => ["crater", "mountain", "volcano", "patera", "mesa", "storm"].includes(s.kind);
   // (Inside more than one, the smallest: a crater high on a mountain's slopes, say.)
   const inside = sites.filter((s) => isPeak(s) && d(s) <= s.km / 2).sort((a, b) => a.km - b.km);
   if (inside.length) return { site: inside[0], near: false };
