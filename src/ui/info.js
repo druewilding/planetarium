@@ -1147,7 +1147,7 @@ export function createInfo({
       }</p>
       <p class="note">${
         phobos
-          ? "Phobos goes round Mars faster than Mars turns, so Mars’s tides pull it slowly inwards, by about 2 metres a century. Mars’s pull is already stretching it: in 30 to 50 million years it will break up, into a ring round Mars."
+          ? "Phobos goes round Mars faster than Mars turns, so Mars’s tides pull it slowly inwards, by about 2 metres a century. Mars’s pull is already stretching it: in 30 to 50 million years it will break up into a ring round Mars, or crash into it."
           : "Deimos goes round Mars a little slower than Mars turns, so it’s slowly drifting outwards, as the Moon is from the Earth."
       }</p></div>`;
   }
@@ -1681,7 +1681,7 @@ export function createInfo({
   // Mars's moons as you see them standing on Mars.
   const FROM_MARS = {
     Phobos:
-      "From here Phobos is the biggest thing in the sky after the Sun, about a third as wide as the full Moon from home, and never quite round: it’s a lumpy potato, its long end always pointing down at Mars. It goes round faster than Mars turns, so it rises in the west and sets in the east, crossing the sky in about four hours, twice a day. It’s so close that from beyond 70° north or south it never rises at all. On most nights it goes dark for up to an hour in Mars’s shadow. Mars’s pull is slowly drawing it in: in some 50 million years it will break up into a ring, or crash. Asaph Hall found it in 1877, six days after Deimos.",
+      "From here Phobos is the biggest thing in the sky after the Sun, about a third as wide as the full Moon from home, and never quite round: it’s a lumpy potato, its long end always pointing down at Mars. It goes round faster than Mars turns, so it rises in the west and sets in the east, crossing the sky in about four hours, twice a day. It’s so close that from beyond 70° north or south it never rises at all. On most nights it goes dark for up to an hour in Mars’s shadow. Mars’s pull is slowly drawing it in: in 30 to 50 million years it will break up into a ring round Mars, or crash into it. Asaph Hall found it in 1877, six days after Deimos.",
     Deimos:
       "From here Deimos looks like a bright star, too small to see as more than a dot by eye. It goes round in 30 hours, only a little slower than Mars turns, so it creeps across the sky from east to west, up for two and a half days at a time, and then down for as long. From beyond 82° north or south it never rises. Asaph Hall found it in 1877, six days before Phobos.",
   };

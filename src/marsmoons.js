@@ -99,7 +99,7 @@ export const PHOBOS_SITES = [
     lat: 53,
     lon: 177,
     km: 2.3,
-    note: "Named after Édouard Roche, who worked out in 1848 how close a moon can go round a planet before the planet’s pull tears it apart. Phobos is inside that line already, held together by its own strength: as it spirals in, it will break up into a ring round Mars, in 30 to 50 million years.",
+    note: "Named after Édouard Roche, who worked out in 1848 how close a moon can go round a planet before the planet’s pull tears it apart. Phobos is inside that line already, held together by its own strength: as it spirals in, in 30 to 50 million years it will break up into a ring round Mars, or crash into it.",
   },
   {
     id: "sharpless",
