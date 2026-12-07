@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
 import { RING_AIR, RING_AUREOLE, RING_BEND, RING_GRAZING } from "../eclipses.js";
-import { equatorKm, WORLDS } from "../worlds.js";
+import { equatorKm, globeRadiusKm, WORLDS } from "../worlds.js";
 import { createEarthPatch } from "./earthpatch.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
@@ -38,7 +38,7 @@ const HAZES = {
 const CASTERS = 4;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io"), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus and Jupiter are drawn as the top of their
  * clouds, the globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
@@ -57,9 +57,10 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const squash = WORLDS[world].poleKm ? WORLDS[world].poleKm / radiusKm : 1;
   const giant = squash < 1;
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
-  // Mars from Phobos and Deimos. (Nothing from Mercury: it has no moon.)
+  // Mars from Phobos and Deimos, Jupiter from Io (its clouds' top, not its core). (Nothing
+  // from Mercury: it has no moon.)
   const shade = WORLDS[world].orbits ?? companion;
-  const otherKm = shade ? WORLDS[shade.toLowerCase()].radiusKm : 0;
+  const otherKm = shade ? globeRadiusKm(shade.toLowerCase()) : 0;
   const uniforms = {
     ...shared,
     uDay: { value: null },

@@ -1,5 +1,5 @@
 // The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, Mars's
-// little moons, Phobos and Deimos, and Jupiter (or rather, in it). Each has a centre (in
+// little moons, Phobos and Deimos, Jupiter (or rather, in it), and its moon Io. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -10,7 +10,8 @@
 // longitudes too, as MESSENGER's, Magellan's and Viking's maps have them. On Phobos and
 // Deimos, 0° N 0° E is the middle of the side that faces Mars, with east longitudes. On
 // Jupiter, east longitudes too, in a frame turning with the Great Red Spot (see
-// jupiterAxes).
+// jupiterAxes). On Io, as on Phobos: 0° N 0° E faces Jupiter, with east longitudes
+// (the IAU's gazetteer gives Io's in west longitudes: here they're turned round).
 
 import { Matrix4 } from "three";
 
@@ -20,6 +21,8 @@ import {
   DEIMOS_DAY_DAYS,
   DEIMOS_RADIUS_KM,
   EARTH_RADIUS_KM,
+  IO_DAY_DAYS,
+  IO_RADIUS_KM,
   JUPITER_CORE_KM,
   JUPITER_DAY_DAYS,
   JUPITER_EQUATOR_KM,
@@ -323,12 +326,32 @@ export const WORLDS = {
     day: { days: JUPITER_DAY_DAYS, stepHours: 0.1, markDays: 1 },
     planet: "Jupiter",
   },
+  // Io: the innermost of Jupiter's big moons, a little bigger than the Moon, 422,000 km
+  // from Jupiter's middle, going round every 42 hours. It keeps one face to Jupiter,
+  // which hangs 19° across over that side, never moving. Its volcanoes breathe out a
+  // whiff of air, far too thin to colour the sky: here it has none.
+  io: {
+    id: "io",
+    name: "Io",
+    radiusKm: IO_RADIUS_KM,
+    companion: null, // (Jupiter hangs huge in its sky, but is never enlarged: see shownRadius in main.js)
+    orbits: "Jupiter",
+    satellite: "Io",
+    centre: (ms) => moonCentre("Io", "jupiter", ms),
+    axes: (ms) => lockedAxes("Io", ms),
+    airless: true,
+    albedo: 0.63,
+    rock: [0.62, 0.56, 0.36], // (sulphur yellow, with white frost and dark lava: see its map)
+    // (Short of where Jupiter's pull outdoes its own, about 10,000 km out from its middle.)
+    heights: { rise: 5000, highest: 8000, glideEnd: 3000, leave: 100 },
+    day: { days: IO_DAY_DAYS, stepHours: 0.25, markDays: 1 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth, Venus, Mars and Jupiter do; the Moon and Mercury don't). */
+/** Whether a world has air (the Earth, Venus, Mars and Jupiter do; the Moon, Mercury and the moons don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
@@ -337,10 +360,13 @@ export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
  */
 export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
 
-/** A moon of a planet you can stand on (Phobos, Deimos): the planet it goes round's world ("mars"), or null. */
+/** A moon of a planet you can stand on (Phobos, Deimos, Io): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
 
-/** A world's name in a sentence: "the Earth", "the Moon", but "Mars", "Phobos". */
+/** The worlds that are a planet's moons (Phobos, Deimos, Io). */
+export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
+
+/** A world's name in a sentence: "the Earth", "the Moon", but "Mars", "Phobos", "Io". */
 export const theWorld = (world) =>
   WORLDS[world].planet || WORLDS[world].orbits ? WORLDS[world].name : `the ${WORLDS[world].name}`;
 
