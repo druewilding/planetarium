@@ -1040,7 +1040,10 @@ export const jupiterMoons = (sky) => moonsOf(sky, "Jupiter");
 
 /**
  * Seen from the moon `id` itself (standing on Phobos): its planet and the Sun (J2000
- * equator, AU). (Its planet's so close that its light takes no time.)
+ * equator, AU). (Its planet's so close that its light takes no time.) For
+ * moonEventsBetween, only its `eclipse` times mean anything: in the planet's shadow,
+ * the Sun's behind the planet. Its others would be the moon crossing in front of its
+ * planet, as seen from itself.
  */
 export const fromTheMoon = (id) => {
   const def = SATELLITES.find((m) => m.id === id);
@@ -1069,7 +1072,8 @@ export const MOON_EVENT_KINDS = ["transit", "shadow", "eclipse", "hidden"];
  * see them: { transit: [{ start, end }, …], … } in ms. (One already going on at
  * `fromMs` is left out: when it began isn't known.)
  * `seenFrom(time)` gives { planet, sun } from you (J2000 equator, AU); the
- * Earth's centre is near enough for anywhere on or above the Earth.
+ * Earth's centre is near enough for anywhere on or above the Earth. (Seen from the
+ * moon itself, `fromTheMoon`, only `eclipse` means anything.)
  */
 export function moonEventsBetween(id, fromMs, untilMs, { seenFrom } = {}) {
   const def = SATELLITES.find((m) => m.id === id);

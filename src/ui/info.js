@@ -905,9 +905,12 @@ export function createInfo({
   function sunOnMarsMoon(s, full) {
     const sun = s.sky.sun;
     const covered = 1 - sun.visibleFraction;
+    // (Mars, or now and then the other little moon, a speck on the Sun.)
+    const mars = marsOf(s);
+    const by = sun.trueDir.angleTo(mars.trueDir) < sun.angularRadius + mars.angularRadius ? "Mars" : moonOverSun(s);
     const eclipseRow =
       covered > 0 && sun.alt > -1
-        ? `<dt>Eclipse</dt><dd>${covered >= 0.9999 ? "Total: Mars is in front of it" : `${(covered * 100).toFixed(0)}% covered by Mars`}</dd>`
+        ? `<dt>Eclipse</dt><dd>${covered >= 0.9999 ? `Total: ${by} is in front of it` : `${(covered * 100).toFixed(covered < 0.01 ? 1 : 0)}% covered by ${by}`}</dd>`
         : "";
     const id = WORLDS[s.standingOn].satellite;
     const shadow = moonEvents(id, s.ms, true).eclipse;
@@ -1213,7 +1216,8 @@ export function createInfo({
     const other = SATELLITES.find((m) => m.parent === "Mars" && m.id !== WORLDS[s.standingOn].satellite);
     const o = moonsOf(sky, "Mars").find((m) => m.id === other.id);
     const visible = sky.planets
-      .filter((p) => p !== mars && p.alt > 0 && p.mag < 6)
+      // (Not the ones behind Mars, a quarter of the sky from Phobos.)
+      .filter((p) => p !== mars && p.alt > 0 && p.mag < 6 && p.trueDir.angleTo(mars.trueDir) >= mars.angularRadius)
       .sort((a, b) => a.mag - b.mag)
       .map(
         (p) =>

@@ -29,7 +29,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
   const here = { lat, lon };
   const d = (s) => distanceOn(radiusKm, here, s);
   // (How close is "at" or "near" a place: a few km, and 40 km, or on a world as small as
-  // Phobos, about a kilometre, and a few km.)
+  // Phobos, about a kilometre, and a few km: there, near a crater is only a few km past its rim.)
   const atKm = Math.min(5, radiusKm / 10);
   const nearKm = Math.min(40, radiusKm / 4);
   // (A landing or point you're right at comes first, even inside a crater: the Moon's south pole is in Shackleton's rim.)
@@ -45,7 +45,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
     const peak = isPeak(s);
     const near =
       s.kind === "landing" || peak
-        ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), (s.km ?? 0) / 2 + radiusKm / 4)
+        ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), nearKm < 40 ? (s.km ?? 0) / 2 + nearKm : Infinity)
         : s.kind === "scarp" || s.kind === "channel" || s.kind === "chasma" || s.kind === "ridge"
           ? s.km / 2 // (a long cliff: along it, roughly)
           : 0;

@@ -54,6 +54,34 @@ function clearOfSun(mid, ca, cb, ms) {
   return out > 0 ? { x: mid.x + side.x * out, y: mid.y + side.y * out, z: mid.z + side.z * out } : mid;
 }
 const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+
+/** How near the straight way from `p` to `q` comes to `c`. */
+function nearestOnWay(c, p, q) {
+  const pq = sub(q, p);
+  const k = Math.max(0, Math.min(1, dot(sub(c, p), pq) / dot(pq, pq)));
+  return len(sub(c, { x: p.x + pq.x * k, y: p.y + pq.y * k, z: p.z + pq.z * k }));
+}
+
+// Between two moons of one planet (Phobos and Deimos), the way can pass right through
+// the planet, when they're on opposite sides of it. Then the halfway point swings out to
+// one side, until neither half of the way comes nearer its middle than this many of its radii.
+const PLANET_CLEAR = 1.2;
+
+/** A halfway point between two moons, `ca` and `cb`, clear of the planet they go round (centre `c`, `clear` AU). */
+function clearOfPlanet(mid, ca, cb, c, clear) {
+  const clearAt = (m) => nearestOnWay(c, ca, m) >= clear && nearestOnWay(c, m, cb) >= clear;
+  if (clearAt(mid)) return mid;
+  // Out to the side the straight way passes (or, straight through it, north of it), square to the way.
+  const ab = sub(cb, ca);
+  const k = Math.max(0, Math.min(1, dot(sub(c, ca), ab) / dot(ab, ab)));
+  let side = sub({ x: ca.x + ab.x * k, y: ca.y + ab.y * k, z: ca.z + ab.z * k }, c);
+  if (len(side) < clear * 1e-3) side = { x: ab.y, y: -ab.x, z: 0 };
+  side = unit(sub(side, scale(ab, dot(side, ab) / dot(ab, ab))));
+  let out = { x: c.x + side.x * clear, y: c.y + side.y * clear, z: c.z + side.z * clear };
+  for (let d = clear; d < 100 * clear && !clearAt(out); d *= 1.05)
+    out = { x: c.x + side.x * d, y: c.y + side.y * d, z: c.z + side.z * d };
+  return out;
+}
 /**
  * Slow, fast, slow: an even cubic ease, except that it can start already going,
  * `lead` times as fast as an even pace (up to 3), to carry on from the climb.
@@ -141,7 +169,12 @@ function midway(trip, ms) {
     const b = endOf(trip, ms);
     return { mid: clearOfSun({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, a, b, ms), ahead: false };
   }
-  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  let mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  const around = WORLDS[from.world].orbits;
+  if (around && around === WORLDS[to.world].orbits) {
+    const planet = WORLDS[around.toLowerCase()];
+    mid = clearOfPlanet(mid, ca, cb, planet.centre(ms), (PLANET_CLEAR * planet.radiusKm) / AU_KM);
+  }
   const fromYou = sub(a, cb);
   // (How near the straight way from you to it comes to the world you're leaving.)
   const k = Math.max(0, Math.min(1, -dot(sub(ca, a), fromYou) / dot(fromYou, fromYou)));

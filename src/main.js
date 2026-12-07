@@ -2322,6 +2322,8 @@ async function main() {
         return !p.underfoot ? p.dir : isAloft() ? aloft.belowDir : null;
       }
       case "satellite":
+        // (The one you're on: under your feet, or up above it, the globe below.)
+        if (WORLDS[world].satellite === selection.id) return isAloft() ? aloft.belowDir : null;
         return moonsOf(sky, selection.parent).find((m) => m.id === selection.id).dir;
       case "spacecraft":
         return sky.spacecraft?.find((c) => c.id === selection.id)?.dir ?? null;
@@ -3701,7 +3703,8 @@ async function main() {
       e * sunUp(sky.sun) * mean(tSun) +
       moonE * Math.max(0, sky.moon.trueDir.y) * mean(tMoon) * overHills(sky.moon) +
       (onMoon() ? earthshine * Math.max(0, sky.earth.trueDir.y) : 0) +
-      (marsAbove ? marsshine * Math.max(0, marsAbove.trueDir.y) : 0);
+      // (However much of it is up: at Phobos's poles, half of it, though its middle's on the horizon.)
+      (marsAbove ? marsshine * risenSun(marsAbove.alt, marsAbove.angularRadius * R2D) : 0);
     const groundE = groundLight(sunE);
     // Eye adaptation, worked out fresh every frame (no lag, so changing the time
     // never makes the sky dip and then brighten back). Adapting to the average
@@ -3772,8 +3775,10 @@ async function main() {
       }
     }
     // From Phobos or Deimos, Mars hangs huge in the sky, and sets the eye as the world below
-    // you does from up above it. (In full sunlight, even with the Sun behind Mars from here.)
-    if (marsAbove && !behindLand(marsAbove.dir, marsAbove.angularRadius * R2D))
+    // you does from up above it. (In full sunlight, even with the Sun behind Mars from here.
+    // Only while any of it's up: with the ground turned off, too.)
+    const marsUp = marsAbove && (isAloft() || marsAbove.alt + marsAbove.angularRadius * R2D > 0);
+    if (marsUp && !behindLand(marsAbove.dir, marsAbove.angularRadius * R2D))
       earthLight +=
         ((WORLDS.mars.albedo * sky.sun.illuminance) / Math.PI) * inView(marsAbove.angularRadius, marsAbove.trueDir);
     adapt += earthLight;

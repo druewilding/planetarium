@@ -216,6 +216,23 @@ describe("glide between a planet and its moons", () => {
     expect(glide(t, 1, ms).world).toBe("mars");
   });
 
+  it("goes round Mars between Phobos and Deimos, never through it, wherever they are", () => {
+    const from = Date.parse("2026-01-01T00:00:00Z");
+    for (let t = from; t < from + 30 * 3600000; t += 15 * 60000) {
+      const trip = {
+        from: { world: "phobos", lat: 0, lon: 180 },
+        to: { world: "deimos", lat: 0, lon: 0 },
+        km: WORLDS.phobos.heights.rise, // (from up above it: from anywhere over it, the same)
+        toKm: WORLDS.deimos.heights.glideEnd,
+      };
+      // (Finely: crossing Mars takes only a sliver of the glide.)
+      for (let s = 0; s <= 1.0001; s += 0.004) {
+        const r = km(glide(trip, s, t).pos, WORLDS.mars.centre(t));
+        expect(r, `${new Date(t).toISOString()} at ${s.toFixed(2)}`).toBeGreaterThan(WORLDS.mars.radiusKm);
+      }
+    }
+  });
+
   it("goes straight out to Phobos from Mars", () => {
     const t = between("mars", "phobos");
     let last = 0;
