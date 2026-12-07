@@ -224,7 +224,7 @@ export const WORLDS = {
     id: "phobos",
     name: "Phobos",
     radiusKm: PHOBOS_RADIUS_KM,
-    companion: null,
+    companion: null, // (Mars hangs huge in its sky, but is never enlarged: see shownRadius in main.js)
     orbits: "Mars",
     satellite: "Phobos",
     centre: (ms) => moonCentre("Phobos", "mars", ms),

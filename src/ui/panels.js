@@ -58,12 +58,12 @@ export const LAYER_GROUPS = [
         key: "bigBodies",
         label: (other) => (other ? `Enlarge Sun & ${other}` : "Enlarge the Sun"),
         // (From Phobos or Deimos, Mars stays true to size: `huge`. Enlarged as much as the Sun,
-        // from Phobos it would hide most of the sky, the Sun and stars beside it included.)
+        // from Phobos it would fill the sky, a blur, hiding the Sun and stars beside it.)
         hint: (other, clouded, huge) =>
           other
             ? `Zoomed out, ${other === "moons" ? "true-size moons are specks" : `a true-size ${other} is a speck`} on a screen. Zoom in to see ${other === "moons" ? "their" : "its"} real size`
             : huge
-              ? `Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size. ${huge} stays true to size: it feels even bigger than it looks here, but enlarged it would hide the Sun and stars beside it. Zoom in until the view is about 25° tall to feel its size: then it overflows the screen, as it would fill your sight`
+              ? `Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size. ${huge} stays true to size: it feels even bigger than it looks here, but enlarged it would fill the sky and hide the Sun and stars beside it. Zoom in until the view is about 25° tall to feel its size: then it overflows the screen, as it would fill your sight`
               : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
       },
     ],

@@ -631,7 +631,7 @@ async function main() {
     const p = planetAbove(world) && sky?.planets.find(isPlanetAbove);
     if (!p) return false;
     const a = dir.angleTo(p.dir);
-    return a > 1e-6 && a < p.angularRadius;
+    return a > 1e-6 && a < shownRadius(p); // (as drawn: true to size, see shownRadius)
   }
   /** On a world whose moons can cover part of the Sun (Mars, or Phobos), take that out of its light. */
   function moonsOverSun(s) {
@@ -1907,9 +1907,9 @@ async function main() {
       aim(mercuryGlobe, "mercury", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
     }
     // Mars below you, up above it: as Mercury, in its weaker sunlight. (Or, from Phobos or
-    // Deimos, overhead, true to size: from Phobos, 42° across.)
-    marsGlobe.mesh.visible =
-      (world === "mars" && isAloft() && aloft.km > 0.005) || planetAbove(world) === "mars" || fadingIn("mars");
+    // Deimos, overhead, true to size: from Phobos, 42° across. See shownRadius.)
+    const marsAbove = planetAbove(world) === "mars" ? sky.planets.find(isPlanetAbove) : null;
+    marsGlobe.mesh.visible = (world === "mars" && isAloft() && aloft.km > 0.005) || !!marsAbove || fadingIn("mars");
     if (marsGlobe.mesh.visible) {
       const bright = WORLDS.mars.albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
@@ -3455,7 +3455,7 @@ async function main() {
     for (const o of catalog.deepSky) {
       if (o.mag == null) continue;
       const dir = o.position(sky).dir;
-      if (behindLand(dir)) continue;
+      if (behindLand(dir) || behindPlanetAbove(dir)) continue;
       const q = seenNow(o, dir, gain);
       if (q >= 1) list.push({ o, dir, q });
     }
