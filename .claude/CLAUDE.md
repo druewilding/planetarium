@@ -113,7 +113,10 @@ first.
   sky from your spot on the ground (`skyFromGround`) for what's up and when it rises, but distances, sizes and
   brightness in its Facts come from where you really are (`here`, via `fromYou` in `info.js`). `computeSky` with
   `above` corrects the Moon's and planets' brightness for the viewpoint (astronomy-engine's `Illumination` is
-  geocentric).
+  geocentric). Rising, the land sinks (`sinkLand`) and fades into the globe below (`landFall`): hills as if all at
+  their typical distance, flat ground to the globe's own horizon (`belowRadius`), so the two meet as one fades;
+  `uSunk` makes the shaders use the sunk edge (`landAlt`) with no hills too. Globes are drawn on shells whose
+  distance decides what's in front (`shellOrder` in `earth.js`): a planet with moons is behind the moons' globes.
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
   hand (`png.js`). (Averaging a picture is fine: `earth.js` reads the day map at 1° for the eye's adaptation.)
 - **The Earth close up** (`earthpatch.js`, `scene/earthpatch.js`): an 8 × 8 patch of NASA GIBS tiles (Blue Marble,

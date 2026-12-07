@@ -290,6 +290,7 @@ async function main() {
     // The land's skyline, for every sky shader (see glsl.LAND).
     uHorizon: { value: createSkylineTexture() },
     uTerrain: { value: 0 },
+    uSunk: { value: 0 }, // 1 while the land's sunk below you, rising: its skyline counts with no hills too
     uSeeThrough: { value: 0 },
   };
 
@@ -3591,6 +3592,10 @@ async function main() {
   // distance, so it keeps its shape as it drops (the real near ridges would drop
   // faster than the far mountains beside them, tearing the skyline into walls).
   // With no hills, the land meets the sky about 5 km away (the horizon, standing).
+  // Rising over it, though, its edge is the world's own: the horizon of the ball below
+  // you (see belowRadius), where its globe's edge is, so the two meet as one fades
+  // into the other. (Over the flat ground of Io, sinking as hills do, it would hang
+  // level for a while, half faded, with Jupiter showing through it.)
   const FLAT_KM = 5;
   const sunk = new Float32Array(SKYLINE_SAMPLES);
   let landSunk = false;
@@ -3615,8 +3620,9 @@ async function main() {
     sunkFor = { km, p };
     const d = typicalDistance(p);
     let top = -90;
+    const dip = -(90 - Math.max(0, aloft.belowRadius) * R2D);
     for (let j = 0; j < SKYLINE_SAMPLES; j++) {
-      sunk[j] = sinkAngle(p ? p.altitude[j] : 0, km, d);
+      sunk[j] = p ? sinkAngle(p.altitude[j], km, d) : dip;
       top = Math.max(top, sunk[j]);
     }
     ground.setSkylineAltitudes(sunk, Math.max(top, 0));
@@ -3935,6 +3941,7 @@ async function main() {
     // below, the land fades into the Earth beneath (and the other way coming down).
     const fall = landFall(world, km);
     ground.mesh.visible = fall < 1;
+    shared.uSunk.value = isAloft() && fall < 1 ? 1 : 0;
     if (isAloft() && fall < 1) sinkLand(km);
     else if (landSunk && !isAloft()) {
       landSunk = false;
