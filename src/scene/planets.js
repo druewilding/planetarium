@@ -13,7 +13,8 @@ import { SUN_LUMINANCE } from "./bodies.js";
 
 const PLANET_DISTANCE = 985; // behind the Moon, so it can pass in front of them
 // (A moon crossing in front of the planet whose globe fills your sky, from Phobos or
-// Deimos: in front of that globe, drawn at 910, and behind the ground, at 900.)
+// Io: in front of that globe, drawn at 915, and of the moon's own below you, at 910,
+// and behind the ground, at 900.)
 const FRONT_DISTANCE = 905;
 
 // What's in front of what is decided by drawing order rather than depth: at these
