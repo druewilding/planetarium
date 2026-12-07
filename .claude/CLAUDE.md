@@ -85,13 +85,17 @@ first.
   (`throughClouds`, `uExtK`). A flight there hovers at `heights.arrive`, and the height buttons step through
   `heights.stops` (`nextHeight`), with a note at each (`heightNote`, `jupiterHeightNote`).
 - **Jupiter** has no ground: its `radiusKm` is its core's, 60,000 km below the clouds (`JUPITER_CORE_KM`), so
-  heights over it are from there (`belowTops` turns them into depths below the clouds, for words on screen). Use
+  heights over it are from there (`belowTops` turns them into depths below the clouds, and `jupiterDepthText` into
+  words on screen, for both the status line and the card). Use
   `globeRadiusKm` for its size anywhere it's a globe (voyages, arriving, what's in view), never `radiusKm`. It's
   squashed: `surfaceLift` raises the surface over its equator and lowers it at the poles (`positionOn`,
   `abovePoint`, `glide`), and `earth.js` draws its globe as an ellipsoid (`equatorKm`, `squash`), with its big
-  moons' shadows (`casters`). Its map turns with the Great Red Spot (`jupiterSpin`), not System III. In the air
-  of a clouded world (below `top + airTop[1]`), `turnWithWorld` carries you round with it instead of holding you
-  still against the stars.
+  moons' shadows (`casters`). Anything in `main.js` that treats it as a ball under you (`inGlobeRadii`,
+  `belowRadius`) uses the ball that fits its surface right there, `globeRadiusKm + surfaceLift`, so you're never
+  inside it near the poles. Its map turns with the Great Red Spot (`jupiterSpin`), not System III. In the air of a
+  clouded world (`carriedRound`), `turnWithWorld` carries you round with it (`worldTurn`) instead of holding you
+  still against the stars; a link written meanwhile keeps the moment that started (`carriedFrom`), and opening one
+  takes off now, over the same place.
 - **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
   Their orbits are CelesTrak's two-line elements (from the sister project `planetarium-orbits`, which gathers
   them every few hours, `ORBITS_URL`; CelesTrak itself only for any it hasn't), run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file

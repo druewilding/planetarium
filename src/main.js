@@ -21,8 +21,7 @@ import { Clock } from "./clock.js";
 import { cloudTopsMap } from "./clouds.js";
 import { EARTH_RADIUS_KM, MOON_RADIUS_KM } from "./constants.js";
 import { airmass, BINOCULARS, buildDeepSky, DARK_SKY, limitingMag, seeing } from "./deepsky.js";
-import { jupiterHeightNote, overJupiter } from "./jupiter.js";
-import { belowTops } from "./jupiterair.js";
+import { jupiterDepthText, jupiterHeightNote, kmText, overJupiter } from "./jupiter.js";
 import { createLightPollution } from "./lightpollution.js";
 import { readLink, writeLink } from "./link.js";
 import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
@@ -106,6 +105,7 @@ import { heightNote } from "./venus.js";
 import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
+  carriedRound,
   equatorKm,
   globeRadiusKm,
   hasAir,
@@ -125,6 +125,7 @@ import {
   surfaceLift,
   theWorld,
   WORLDS,
+  worldTurn,
 } from "./worlds.js";
 
 const $ = (id) => document.getElementById(id);
@@ -605,12 +606,18 @@ async function main() {
   /** Where you stand (or float over) on the world you're on. */
   const here = () => (offEarth() ? worldSpot : loc);
   const worldRadius = () => WORLDS[world].radiusKm;
+  /** How far up or down the world's surface is under you, from its mean size (km: see surfaceLift). */
+  const liftHere = () => (aloft.dir ? surfaceLift(world, aloft.dir, clock.ms) : 0);
   /**
    * How far you are from the centre of the world below you, `km` up, in its globe's radii
-   * (over Jupiter, the top of its clouds, not its core 60,000 km below them).
+   * (over Jupiter, the top of its clouds, not its core 60,000 km below them). On a squashed
+   * world, the radii of the ball that fits its surface right under you, so you're always
+   * above it, over the poles too.
    */
-  const inGlobeRadii = (km = aloft.km) =>
-    (worldRadius() + km + (aloft.dir ? surfaceLift(world, aloft.dir, clock.ms) : 0)) / globeRadiusKm(world);
+  const inGlobeRadii = (km = aloft.km) => {
+    const lift = liftHere();
+    return (worldRadius() + km + lift) / (globeRadiusKm(world) + lift);
+  };
   /** A name for a place on the world you're on (not the Earth). */
   const placeName = (lat, lon, on = world) => PLACES[on].placeName(lat, lon);
   /** The view frame standing at `place` on the world you're on, at `ms` (as the sky's own, on the Earth). */
@@ -1758,28 +1765,19 @@ async function main() {
    * much as it's turned since the last.
    */
   let turnedFor = null; // { world, ms }: the last frame's
+  let carriedFrom = 0; // (when you started being carried round: for links, which stay put meanwhile)
   const turnMatrix = new THREE.Matrix4();
-  const turnBefore = new THREE.Matrix4();
   function turnWithWorld() {
-    const deck = clouds();
-    const inAir =
-      deck &&
-      isAloft() &&
-      !aloft.voyage &&
-      !aloft.ride &&
-      !aloft.tween?.landing &&
-      aloft.km < deck.top + deck.airTop[1];
+    const inAir = isAloft() && !aloft.voyage && !aloft.ride && !aloft.tween?.landing && carriedRound(world, aloft.km);
     const last = turnedFor;
     turnedFor = inAir ? { world, ms: clock.ms } : null;
+    if (inAir && last?.world !== world) carriedFrom = aloft.takeoff;
     if (!inAir || last?.world !== world || last.ms === clock.ms) return;
-    const basis = (ms, out) => {
-      const { x, y, z } = WORLDS[world].axes(ms);
-      return out.makeBasis(toVector3(x), toVector3(y), toVector3(z)); // (its own axes → J2000)
-    };
-    basis(clock.ms, turnMatrix).multiply(basis(last.ms, turnBefore).transpose()); // (then → now, in J2000)
+    worldTurn(world, last.ms, clock.ms, turnMatrix);
     aloft.dir.applyMatrix4(turnMatrix).normalize();
     aloft.frame.multiply(turnMatrix.transpose());
-    // (Where you are is now fixed by now, not by when you took off: see currentLink.)
+    // (Where you are is now fixed by now, not by when you took off. A link keeps
+    // carriedFrom, so it doesn't change every frame: see currentLink and applyLink.)
     aloft.takeoff = clock.ms;
   }
 
@@ -1881,9 +1879,9 @@ async function main() {
     if (isAloft()) {
       aloft.belowDir.copy(aloft.dir).applyMatrix4(aloft.frame).negate().normalize();
       // (Over Venus, its globe's the top of its clouds: in them or below, it's all round you.)
-      aloft.belowRadius = Math.asin(
-        Math.min(1, globeRadiusKm(world) / (worldRadius() + aloft.km + surfaceLift(world, aloft.dir, clock.ms)))
-      );
+      // (On a squashed world, as big as the ball that fits its surface under you.)
+      const lift = liftHere();
+      aloft.belowRadius = Math.asin(Math.min(1, (globeRadiusKm(world) + lift) / (worldRadius() + aloft.km + lift)));
     } else aloft.belowRadius = 0;
     const time = A.MakeTime(new Date(clock.ms));
     const you = youFromEarth();
@@ -2096,19 +2094,8 @@ async function main() {
     return sky.earth.dir.clone().addScaledVector(dir.sub(sky.earth.dir), k).normalize();
   }
 
-  const kmText = (km) =>
-    km < 10
-      ? `${km.toFixed(1)} km`
-      : km < 10000
-        ? `${Math.round(km).toLocaleString("en-GB")} km`
-        : `${Math.round(km / 1000).toLocaleString("en-GB")},000 km`;
   /** How high you are: over Jupiter, above or below the top of its clouds (its core's 60,000 km below them). */
-  function altitudeText(km) {
-    if (world !== "jupiter") return `${kmText(km)} up`;
-    const down = belowTops(km);
-    if (km < 10) return "At the core";
-    return down > 0 ? `${kmText(down)} below the clouds` : `${kmText(-down)} above the clouds`;
-  }
+  const altitudeText = (km) => (world === "jupiter" ? jupiterDepthText(km) : `${kmText(km)} up`);
 
   /** Where you are, from the Earth's centre (J2000, AU): up above it, on another world, or on the ground. */
   function youFromEarth() {
@@ -2274,7 +2261,11 @@ async function main() {
       ride: isAloft() && !aloft.tween?.landing ? (aloft.ride?.id ?? null) : null,
       up:
         isAloft() && !aloft.tween?.landing && !aloft.voyage && !aloft.ride
-          ? { km: aloft.tween?.to ?? aloft.km, from: aloft.takeoff, ...(aloft.turned ? aloftOver() : {}) }
+          ? {
+              km: aloft.tween?.to ?? aloft.km,
+              from: turnedFor ? carriedFrom : aloft.takeoff,
+              ...(aloft.turned ? aloftOver() : {}),
+            }
           : null,
     });
   }
@@ -2322,8 +2313,12 @@ async function main() {
       // (Its orbit may not have come in yet: then as soon as it does.)
       if (craftOrbits[l.ride]) rideCraft(l.ride, animate);
       else pendingRide = l.ride;
-    } else if (l.up) goAloft(l.up, l.place ?? here(), animate);
-    else if (isAloft() && l.place) {
+    } else if (l.up) {
+      // (In the air of a clouded world you're carried round with it: over the same place
+      // now as when you took off, whenever that was.)
+      const from = to !== "earth" && carriedRound(to, l.up.km) ? clock.ms : l.up.from;
+      goAloft({ ...l.up, from }, l.place ?? here(), animate);
+    } else if (isAloft() && l.place) {
       // A link to the ground: come down to it.
       if (animate) comeDown();
       else landNow();
@@ -3939,7 +3934,8 @@ async function main() {
       // thicker as you are higher, so from tens of km up it's all haze.)
       tint: venus ? venus.tint : [1, 1, 1],
       hazeKm: venus ? 4 * rise : 0,
-      emit: venus ? (({ glow, glowTint }) => glowTint.map((c) => c * glow))(deck.light(0)) : [0, 0, 0],
+      // (The hot ground's own glow, which is there with the Atmosphere layer off too.)
+      emit: deck ? (({ glow, glowTint }) => glowTint.map((c) => c * glow))(deck.light(0)) : [0, 0, 0],
     });
     // Up above, nothing is hidden by the land: the Earth itself hides what's behind it
     // (and the sky below the level shows the air's glow, not the dark of see-through ground).
