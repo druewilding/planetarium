@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.6.0](https://github.com/druewilding/planetarium/compare/v2.5.1...v2.6.0) (2026-12-07)
+
+
+### Features
+
+* Go to Jupiter, and down through its clouds to its core ([#112](https://github.com/druewilding/planetarium/issues/112)) ([44e4f6a](https://github.com/druewilding/planetarium/commit/44e4f6a9a0105f751e7a2bab563908ec87b16c6c))
+* Go to Phobos and Deimos, with Mars hanging huge overhead and eclipsing the Sun ([#110](https://github.com/druewilding/planetarium/issues/110)) ([681c590](https://github.com/druewilding/planetarium/commit/681c5902e853e07fa69c4ae7bff64b5c0456b1bf))
+* Say when the ISS stays in sunlight all the way round its orbit ([#111](https://github.com/druewilding/planetarium/issues/111)) ([9b2d508](https://github.com/druewilding/planetarium/commit/9b2d508f8489431e7f857b379155255ebf1ee11f))
+
+
+### Bug Fixes
+
+* Turn the sky the right way round on an iPad in Point at sky ([#109](https://github.com/druewilding/planetarium/issues/109)) ([1226693](https://github.com/druewilding/planetarium/commit/1226693cd4e108a97b3a7cbf946ce7d9a1ab01f1))
+
 ## [2.5.1](https://github.com/druewilding/planetarium/compare/v2.5.0...v2.5.1) (2026-12-03)
 
 
