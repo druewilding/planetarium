@@ -605,6 +605,12 @@ async function main() {
   /** Where you stand (or float over) on the world you're on. */
   const here = () => (offEarth() ? worldSpot : loc);
   const worldRadius = () => WORLDS[world].radiusKm;
+  /**
+   * How far you are from the centre of the world below you, `km` up, in its globe's radii
+   * (over Jupiter, the top of its clouds, not its core 60,000 km below them).
+   */
+  const inGlobeRadii = (km = aloft.km) =>
+    (worldRadius() + km + (aloft.dir ? surfaceLift(world, aloft.dir, clock.ms) : 0)) / globeRadiusKm(world);
   /** A name for a place on the world you're on (not the Earth). */
   const placeName = (lat, lon, on = world) => PLACES[on].placeName(lat, lon);
   /** The view frame standing at `place` on the world you're on, at `ms` (as the sky's own, on the Earth). */
@@ -800,7 +806,7 @@ async function main() {
     const below = angleAt(barTop - 40); // how far below the middle the Earth's edge should sit
     const above = angleAt(h * 0.25); // how far above the middle what you were looking at may go
     const toEarth = belowSeen();
-    const edge = toEarth.angleTo(MIDDLE) - Math.asin(1 / (1 + km / worldRadius()));
+    const edge = toEarth.angleTo(MIDDLE) - Math.asin(Math.min(1, 1 / inGlobeRadii(km)));
     const tip = Math.min(Math.max(0, edge - below), above);
     if (tip < 1 * D2R) return; // (the Earth's already in view)
     tipAxis.crossVectors(MIDDLE, toEarth).normalize();
@@ -1529,7 +1535,7 @@ async function main() {
    */
   function earthPointAt(x, y, edge = true) {
     const d = view.dirAt(x, y);
-    const k = 1 + aloft.km / worldRadius(); // you to the world's centre, in its radii
+    const k = Math.max(1, inGlobeRadii()); // you to the world's centre, in its globe's radii
     const c = aloft.belowDir.clone().multiplyScalar(k);
     const b = d.dot(c);
     const disc = b * b - (k * k - 1);
@@ -2072,7 +2078,7 @@ async function main() {
   /** Your spot on the world below you, while you're up: where it is now, if it's on the side facing you. */
   function yourSpot() {
     const spot = groundDir(here(), clock.ms);
-    const you = aloft.dir.clone().multiplyScalar(1 + aloft.km / worldRadius());
+    const you = aloft.dir.clone().multiplyScalar(inGlobeRadii());
     const toYou = you.clone().sub(spot);
     if (spot.dot(toYou) <= 0) return null; // round the far side
     return toYou.negate().applyMatrix4(aloft.frame).normalize();
