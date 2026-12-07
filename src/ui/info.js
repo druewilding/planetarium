@@ -56,7 +56,15 @@ import {
 import { seasonAt } from "../season.js";
 import { distanceOn, formatLatLon, riseSetOn, towardsFrom } from "../sites.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
-import { groundTrack, heightKm, KNOWN_FOR_DAYS, nextPasses, SPACECRAFT, theName } from "../spacecraft.js";
+import {
+  groundTrack,
+  heightKm,
+  KNOWN_FOR_DAYS,
+  nextPasses,
+  SPACECRAFT,
+  sunlitAllRound,
+  theName,
+} from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import {
@@ -1881,9 +1889,12 @@ export function createInfo({
         : `Where it is can only be worked out from ${formatYearDate(orbit.epochMs - KNOWN_FOR_DAYS * 86400000, s.loc)} to ${formatYearDate(orbit.epochMs + KNOWN_FOR_DAYS * 86400000, s.loc)}, either side of when its orbit was last measured.`;
       return `<p class="note">${why}</p>${facts}`;
     }
+    const allRound = c.lit >= 1 && orbit && sunlitAllRound(orbit, s.ms);
     const lit =
       c.lit >= 1
-        ? "In sunlight"
+        ? allRound
+          ? "In sunlight all the way round"
+          : "In sunlight"
         : c.lit <= 0
           ? "In the Earth’s shadow: dark"
           : "Slipping in or out of the Earth’s shadow";
@@ -1895,7 +1906,11 @@ export function createInfo({
         <dt>Distance</dt><dd>${sig(you.c.km, 3)} km from ${you.from}</dd>
         <dt>Height</dt><dd>${sig(heightKm(c.pos), 3)} km above the Earth</dd>
         ${overRows(orbit, s.ms)}
-        <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>`;
+        <dt>Speed</dt><dd>${sig(speed, 3)} km/h</dd></dl>${
+          allRound
+            ? "<p class=note>These few days its orbit is side-on to the Sun, so it never goes into the Earth’s shadow: it rides along above the line between day and night, in sunlight even when the ground below is dark.</p>"
+            : ""
+        }`;
     if (offEarth(s)) return `${now}${facts}`;
     const passes = visiblePasses(s, id);
     const what = { type: "spacecraft", id, name: def.name };
