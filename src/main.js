@@ -1742,6 +1742,41 @@ async function main() {
     if (p >= 1) aloft.tween = null;
   }
 
+  /**
+   * In the air of a world wrapped in clouds (Venus's, Jupiter's), you're carried round
+   * with it as it turns, as anything floating in its air would be: you stay over the
+   * same place, and the Sun and the stars cross your sky. (Above the air, you float
+   * still against the stars, and it turns beneath you, as after Lift off anywhere.
+   * Jupiter turns in under ten hours: 60 km over its clouds, left behind, you'd be
+   * going at tens of thousands of km an hour over them.) Each frame, turned on by as
+   * much as it's turned since the last.
+   */
+  let turnedFor = null; // { world, ms }: the last frame's
+  const turnMatrix = new THREE.Matrix4();
+  const turnBefore = new THREE.Matrix4();
+  function turnWithWorld() {
+    const deck = clouds();
+    const inAir =
+      deck &&
+      isAloft() &&
+      !aloft.voyage &&
+      !aloft.ride &&
+      !aloft.tween?.landing &&
+      aloft.km < deck.top + deck.airTop[1];
+    const last = turnedFor;
+    turnedFor = inAir ? { world, ms: clock.ms } : null;
+    if (!inAir || last?.world !== world || last.ms === clock.ms) return;
+    const basis = (ms, out) => {
+      const { x, y, z } = WORLDS[world].axes(ms);
+      return out.makeBasis(toVector3(x), toVector3(y), toVector3(z)); // (its own axes → J2000)
+    };
+    basis(clock.ms, turnMatrix).multiply(basis(last.ms, turnBefore).transpose()); // (then → now, in J2000)
+    aloft.dir.applyMatrix4(turnMatrix).normalize();
+    aloft.frame.multiply(turnMatrix.transpose());
+    // (Where you are is now fixed by now, not by when you took off: see currentLink.)
+    aloft.takeoff = clock.ms;
+  }
+
   /** Where you are, up above the Earth or on or above another world, for computeSky (null on the Earth's ground). */
   function abovePoint() {
     if (!isAloft()) return offEarth() ? onWorldGround() : null;
@@ -3652,6 +3687,7 @@ async function main() {
     updateAloft(dt);
     updateVoyage(dt);
     updateRide(dt);
+    turnWithWorld();
     sky = moonsOverSun(computeSky(clock.ms, loc, abovePoint()));
     const viewpoint = craftViewpoint();
     sky.spacecraft = spacecraftIn(sky, viewpoint.from, viewpoint.air);

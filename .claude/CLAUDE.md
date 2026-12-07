@@ -89,7 +89,9 @@ first.
   `globeRadiusKm` for its size anywhere it's a globe (voyages, arriving, what's in view), never `radiusKm`. It's
   squashed: `surfaceLift` raises the surface over its equator and lowers it at the poles (`positionOn`,
   `abovePoint`, `glide`), and `earth.js` draws its globe as an ellipsoid (`equatorKm`, `squash`), with its big
-  moons' shadows (`casters`). Its map turns with the Great Red Spot (`jupiterSpin`), not System III.
+  moons' shadows (`casters`). Its map turns with the Great Red Spot (`jupiterSpin`), not System III. In the air
+  of a clouded world (below `top + airTop[1]`), `turnWithWorld` carries you round with it instead of holding you
+  still against the stars.
 - **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
   Their orbits are CelesTrak's two-line elements (from the sister project `planetarium-orbits`, which gathers
   them every few hours, `ORBITS_URL`; CelesTrak itself only for any it hasn't), run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file

@@ -258,7 +258,9 @@ sky with no connection (the hills and place names need one the first time you vi
   across the equator than from pole to pole), darker towards its edge, and with the black shadows of its four big
   moons where they fall on the clouds; close up, finer billows than the map shows fade in. Above the clouds the
   hydrogen scatters blue light, about as much overhead as the Earth's air does, so the sky's blue by day, under a
-  thin, yellowish haze, and the Sun is a fifth as wide as from home. The height buttons take you down through the
+  thin, yellowish haze, and the Sun is a fifth as wide as from home. In its air (or Venus's), you're carried
+  round with it as it turns, as anything floating there would be, so you stay over the same place and the Sun and
+  stars cross your sky; higher up, you float still against the stars, and it turns beneath you. The height buttons take you down through the
   three decks of cloud (white ammonia ice, browner ammonium hydrosulphide, then water), each with a note on what's
   there: to where the Galileo probe's signal stopped in 1995, 150 km down, where the sunlight's all but gone; on
   into the dark, until a thousand kilometres down the hot hydrogen glows red; then yellow-white, 3,000 km down;
