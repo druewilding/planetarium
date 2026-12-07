@@ -21,6 +21,7 @@ import {
   pathOrbit,
   SPACECRAFT,
   sunFromEarth,
+  sunlitAllRound,
   sunlitFraction,
 } from "../src/spacecraft.js";
 
@@ -158,6 +159,15 @@ describe("sunlight and shadow", () => {
     expect(lit(0)).toBeGreaterThan(0.2);
     expect(lit(0)).toBeLessThan(0.8);
     expect(lit(30000)).toBe(0);
+  });
+
+  it("knows when the ISS stays in sunlight all the way round, its orbit side-on to the Sun", () => {
+    // (From 5 to 8 December 2026 it never goes into the Earth's shadow.)
+    expect(sunlitAllRound(orbits.iss, Date.parse("2026-12-07T07:32:00Z"))).toBe(true);
+    expect(sunlitAllRound(orbits.iss, Date.parse("2026-12-06T18:00:00Z"))).toBe(true);
+    expect(sunlitAllRound(orbits.iss, Date.parse("2026-11-28T12:00:00Z"))).toBe(false);
+    expect(sunlitAllRound(orbits.iss, Date.parse("2026-12-03T12:00:00Z"))).toBe(false);
+    expect(sunlitAllRound(orbits.hubble, Date.parse("2026-12-07T07:32:00Z"))).toBe(false);
   });
 });
 

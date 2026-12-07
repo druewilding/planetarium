@@ -245,6 +245,27 @@ export function sunlitFraction(pos, sun) {
 }
 
 /**
+ * Does it stay in sunlight all the way round, in the orbit it's on at `ms`? A few
+ * times a year the ISS's orbit turns side-on to the Sun, and for a few days it rides
+ * above the line between day and night, never going into the Earth's shadow. False
+ * for one with no orbit round the Earth (the Webb telescope) or that SGP4 can't place.
+ */
+let lastAllRound = null; // (asked for again each time the card's drawn)
+export function sunlitAllRound(orbit, ms) {
+  if (orbit.path) return false;
+  const minute = Math.floor(ms / 60000);
+  if (lastAllRound?.orbit === orbit && lastAllRound.minute === minute) return lastAllRound.all;
+  const period = ((2 * Math.PI) / orbit.satrec.no) * 60000;
+  let all = true;
+  for (let t = ms - period / 2; t < ms + period / 2 && all; t += 30000) {
+    const at = craftAt(orbit, t);
+    all = !!at && sunlitFraction(at.pos, sunFromEarth(t)) >= 1;
+  }
+  lastAllRound = { orbit, minute, all };
+  return all;
+}
+
+/**
  * How bright it looks: from `km` away, with the Sun `phase` (radians) round from
  * behind you (0 lit full on, π lit from behind), and `lit` of the Sun shining
  * on it. Lit like a dull ball, as satellite observers reckon it.

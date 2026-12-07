@@ -89,8 +89,9 @@ sky with no connection (the hills and place names need one the first time you vi
   point, from a dark site with Pluto high up. **Look at it** on Pluto zooms all the way in, and on a star it zooms in
   to 3°, as through binoculars: the star among its fainter neighbours.
 - **The International Space Station:** a bright point gliding across the sky in a few minutes, as it does after dusk
-  and before dawn, then fading out in seconds as it slips into the Earth's shadow. Tiangong (China's space station)
-  and the Hubble Space Telescope too. Where each one is comes from its latest orbit, published daily by
+  and before dawn, then fading out in seconds as it slips into the Earth's shadow (except for a few days at a time, a
+  few times a year, when its orbit turns side-on to the Sun and it stays in sunlight all the way round, as its card
+  says). Tiangong (China's space station) and the Hubble Space Telescope too. Where each one is comes from its latest orbit, published daily by
   [CelesTrak](https://celestrak.org) (gathered every few hours by the sister project
   [planetarium-orbits](https://github.com/druewilding/planetarium-orbits), with CelesTrak itself as a fallback) and
   worked forward with SGP4 (to within a few hundredths of a degree of JPL's
