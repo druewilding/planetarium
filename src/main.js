@@ -1107,8 +1107,9 @@ async function main() {
       : `Rise straight up from where you’re standing, high above ${name}`;
     layersPanel.setPlace(
       up ? "space" : offEarth() ? "moon" : "ground",
-      // (On Mars, its two little moons; on Jupiter, its many.)
-      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : null),
+      // (On Mars, its two little moons; on Jupiter, its many; on one of their moons, the
+      // others, enlarged as the Sun is, so passing close by it they can seem to cover it.)
+      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : WORLDS[world].orbits ? "other moons" : null),
       hasAir(world),
       clouds() ? WORLDS[world].name : false,
       WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)

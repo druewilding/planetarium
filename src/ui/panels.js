@@ -52,19 +52,22 @@ export const LAYER_GROUPS = [
       },
       { key: "refraction", where: "ground", label: "Refraction near horizon" },
       // (Named for what hangs big in your sky, besides the Sun: the Moon on the Earth,
-      // the Earth on the Moon, nothing on Mercury, and Phobos and Deimos on Mars. See
-      // `companion` and `moons` in worlds.js.)
+      // the Earth on the Moon, nothing on Mercury, Phobos and Deimos on Mars, and on a
+      // moon, its planet's other moons. See `companion`, `moons` and `orbits` in worlds.js.)
       {
         key: "bigBodies",
         label: (other) => (other ? `Enlarge Sun & ${other}` : "Enlarge the Sun"),
-        // (From Phobos or Deimos, Mars stays true to size: `huge`. Enlarged as much as the Sun,
-        // from Phobos it would fill the sky, a blur, hiding the Sun and stars beside it.)
-        hint: (other, clouded, huge) =>
-          other
-            ? `Zoomed out, ${other === "moons" ? "true-size moons are specks" : `a true-size ${other} is a speck`} on a screen. Zoom in to see ${other === "moons" ? "their" : "its"} real size`
-            : huge
-              ? `Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size. ${huge} stays true to size: it feels even bigger than it looks here, but enlarged it would fill the sky and hide the Sun and stars beside it. Zoom in until the view is about 25° tall to feel its size: then it overflows the screen, as it would fill your sight`
-              : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
+        // (From Phobos or Io, its planet stays true to size: `huge`. Enlarged as much as the
+        // Sun, from Phobos Mars would fill the sky, a blur, hiding the Sun and stars beside it.)
+        hint: (other, clouded, huge) => {
+          const many = other?.endsWith("moons");
+          const enlarged = other
+            ? `Zoomed out, ${many ? "true-size moons are specks" : `a true-size ${other} is a speck`} on a screen. Zoom in to see ${many ? "their" : "its"} real size. Enlarged, ${many ? "they" : "it"} can look as if ${many ? "they’re" : "it’s"} covering the Sun when ${many ? "they" : "it"} only pass${many ? "" : "es"} close by`
+            : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size";
+          return huge
+            ? `${enlarged}. ${huge} stays true to size: it feels even bigger than it looks here, but enlarged it would fill the sky and hide the Sun and stars beside it. Zoom in until the view is about 25° tall to feel its size: then it overflows the screen, as it would fill your sight`
+            : enlarged;
+        },
       },
     ],
   },
