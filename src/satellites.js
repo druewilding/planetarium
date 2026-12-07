@@ -14,6 +14,7 @@
 import { Vector3 } from "three";
 
 import { A, altAz, AU_KM, D2R, planetPole, PLANETS, SUN_RADIUS_KM, sunVisibleFraction } from "./astro.js";
+import { DEIMOS_RADIUS_KM, PHOBOS_RADIUS_KM } from "./constants.js";
 import { ELARA, HIMALIA } from "./moon-states.js";
 
 // H: brightness (absolute magnitude) at 1 AU from the Sun and from you; albedo: how
@@ -141,7 +142,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Phobos",
     name: "Phobos",
     parent: "Mars",
-    radiusKm: 11.08,
+    radiusKm: PHOBOS_RADIUS_KM,
     // Not round: a lumpy potato, its long end always towards Mars, as the Moon's near
     // side is towards the Earth (km: towards Mars, along its orbit, and towards its pole).
     shapeKm: [13.0, 11.4, 9.1],
@@ -168,7 +169,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Deimos",
     name: "Deimos",
     parent: "Mars",
-    radiusKm: 6.2,
+    radiusKm: DEIMOS_RADIUS_KM,
     shapeKm: [7.8, 6.0, 5.1],
     H: 12.89,
     phaseCoef: 0.03,
@@ -630,6 +631,23 @@ function offsetOf(m, time, jupiter = null) {
   return { pos, vel: ahead.sub(pos).divideScalar(NUDGE_DAYS) };
 }
 
+const offsetMemo = new Map(); // id → { ms, offset }: asked for several times a frame
+/**
+ * Where a moon is from its planet's centre at `ms`, just then (with no time for its
+ * light to cross): { pos (AU), vel (AU a day) }, J2000 equator. For standing on it
+ * (see worlds.js).
+ */
+export function moonOffset(id, ms) {
+  const kept = offsetMemo.get(id);
+  if (kept?.ms === ms) return kept.offset;
+  const offset = offsetOf(
+    SATELLITES.find((m) => m.id === id),
+    A.MakeTime(new Date(ms))
+  );
+  offsetMemo.set(id, { ms, offset });
+  return offset;
+}
+
 /** Where each of a planet's moons is (see offsetOf), keyed by id. */
 function offsetsOf(parent, time) {
   const jupiter = parent === "Jupiter" ? A.JupiterMoons(time) : null;
@@ -846,10 +864,41 @@ export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velo
   const nearer = offset.dot(look) < 0;
   // (Standing on the planet, it's never in front of it, and it's behind it when it's
   // below the horizon: when the way to it passes through the planet.)
-  const onDisc = underfoot ? throughGlobe(planet, planet.clone().add(offset), R) : insideDisc(offset, look, pole, R, f);
+  if (underfoot || planet.length() < CLOSE_RADII * R) {
+    // (So close, from Phobos, that the planet's a quarter of the sky: what's behind it is
+    // where the way to it passes through it, and what's in front is nearer and over it.)
+    const target = planet.clone().add(offset);
+    const behind = throughGlobe(planet, target, R);
+    const inFront =
+      !underfoot &&
+      !behind &&
+      target.length() < planet.length() &&
+      target.angleTo(planet) < Math.asin(R / planet.length());
+    return {
+      ...geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity),
+      behind,
+      inFront,
+      shadowOnPlanet: false,
+    };
+  }
+  const onDisc = insideDisc(offset, look, pole, R, f);
   const sunward = sun.clone().sub(planet).normalize();
   const shadowOnPlanet = offset.dot(sunward) > 0 && insideDisc(offset, sunward, pole, R, f);
+  return {
+    ...geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity),
+    behind: !nearer && onDisc,
+    inFront: nearer && onDisc,
+    shadowOnPlanet,
+  };
+}
 
+// Nearer than this many of its radii (from one of its moons), a planet's too close to
+// treat as seen from far off.
+const CLOSE_RADII = 100;
+
+/** How much sunlight reaches a moon past its planet, and whether it's heading into the shadow (see satelliteGeometry). */
+function geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity) {
+  const sunward = sun.clone().sub(planet).normalize();
   let light = 1;
   if (offset.dot(sunward) < 0) {
     // Behind the planet from the Sun: how much of the Sun do points across the moon see?
@@ -874,8 +923,7 @@ export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velo
     const across = offset.clone().addScaledVector(sunward, -offset.dot(sunward));
     entering = across.dot(velocity.clone().addScaledVector(sunward, -velocity.dot(sunward))) < 0;
   }
-  if (underfoot) return { behind: onDisc, inFront: false, shadowOnPlanet: false, light, entering };
-  return { behind: !nearer && onDisc, inFront: nearer && onDisc, shadowOnPlanet, light, entering };
+  return { light, entering };
 }
 
 /** Whether the way from you to `target` passes through a globe of `radius` at `centre` (all from you, AU). */
@@ -940,10 +988,18 @@ export function moonsOf(sky, parent) {
       trueDir,
       dir,
       ...altAz(dir),
-      angularRadius: Math.asin(m.radiusKm / (dist * AU_KM)),
+      angularRadius: Math.asin(Math.min(1, m.radiusKm / (dist * AU_KM))),
       mag:
         m.H + 5 * Math.log10(toSun.length() * dist) + phase + side - 2.5 * Math.log10(Math.max(geometry.light, 1e-5)),
       ...geometry,
+      // (The one you're standing on: it's the ground, not in the sky.)
+      ...(m.id.toLowerCase() === sky.world && {
+        underfoot: true,
+        behind: true,
+        inFront: false,
+        mag: 99,
+        angularRadius: 0,
+      }),
     };
   });
   bySky.set(parent, moons);
@@ -981,6 +1037,19 @@ export function moonTowards(id) {
 
 /** Jupiter's four big moons, as seen in `sky` (see moonsOf). */
 export const jupiterMoons = (sky) => moonsOf(sky, "Jupiter");
+
+/**
+ * Seen from the moon `id` itself (standing on Phobos): its planet and the Sun (J2000
+ * equator, AU). (Its planet's so close that its light takes no time.)
+ */
+export const fromTheMoon = (id) => {
+  const def = SATELLITES.find((m) => m.id === id);
+  return (time) => {
+    const o = offsetOf(def, time).pos;
+    const p = A.HelioVector(A.Body[def.parent], time);
+    return { planet: o.clone().negate(), sun: new Vector3(-p.x - o.x, -p.y - o.y, -p.z - o.z) };
+  };
+};
 
 /** Seen from the Earth's centre: the planet and the Sun (J2000 equator, AU, with light time). */
 const fromEarth = (parent) => (time) => ({

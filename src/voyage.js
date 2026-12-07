@@ -1,4 +1,4 @@
-// Flying from one world to another (the Earth, the Moon, Mercury), faster
+// Flying from one world to another (the Earth, the Moon, the planets, Mars's moons), faster
 // than light: the clock keeps going as it was, and the trip takes seconds.
 //
 // You rise off the ground as in Lift off, then glide from high over the place
@@ -17,7 +17,7 @@
 // Earth many times over. The ride catches it up from there.)
 
 import { A, AU_KM } from "./astro.js";
-import { positionOn, slerp, WORLDS } from "./worlds.js";
+import { isPlanetWorld, positionOn, slerp, WORLDS } from "./worlds.js";
 
 /** How long the glide takes, in seconds. */
 export const GLIDE_SECONDS = 4;
@@ -117,7 +117,7 @@ function planetChangeRadii(trip, ms) {
  */
 export function changeOverRadii(trip, ms) {
   const { from, to } = trip;
-  if (WORLDS[from.world].planet || WORLDS[to.world].planet) return planetChangeRadii(trip, ms);
+  if (isPlanetWorld(from.world) || isPlanetWorld(to.world)) return planetChangeRadii(trip, ms);
   const cb = WORLDS[to.world].centre(ms);
   return (len(sub(midway(trip, ms).mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
 }
@@ -205,7 +205,7 @@ function at(trip, s, ms) {
   // later, once it's near enough for its globe to be big in the view: till then
   // it's a light in the sky, like any planet, growing into its globe (see arriving
   // in main.js).
-  const planets = WORLDS[from.world].planet || WORLDS[to.world].planet;
+  const planets = isPlanetWorld(from.world) || isPlanetWorld(to.world);
   const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * planetChangeRadii(trip, ms));
   const world = there ? to.world : from.world;
   const off = sub(pos, there ? cb : ca);

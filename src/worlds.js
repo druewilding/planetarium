@@ -1,4 +1,5 @@
-// The worlds you can stand on: the Earth, the Moon, Mercury, Venus and Mars. Each has a centre (in
+// The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, and Mars's
+// little moons, Phobos and Deimos. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -6,22 +7,28 @@
 // On the Moon, latitude and longitude are its own (selenographic): 0° N 0° E is
 // the middle of the side that faces the Earth, and east is towards the Sea of
 // Crises, as on maps of the Moon since 1961. On Mercury, Venus and Mars, east
-// longitudes too, as MESSENGER's, Magellan's and Viking's maps have them.
+// longitudes too, as MESSENGER's, Magellan's and Viking's maps have them. On Phobos and
+// Deimos, 0° N 0° E is the middle of the side that faces Mars, with east longitudes.
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
 import { CLOUDS } from "./clouds.js";
 import {
+  DEIMOS_DAY_DAYS,
+  DEIMOS_RADIUS_KM,
   EARTH_RADIUS_KM,
   MARS_DAY_DAYS,
   MARS_RADIUS_KM,
   MERCURY_DAY_DAYS,
   MERCURY_RADIUS_KM,
   MOON_DAY_DAYS,
+  PHOBOS_DAY_DAYS,
+  PHOBOS_RADIUS_KM,
   VENUS_DAY_DAYS,
   VENUS_RADIUS_KM,
 } from "./constants.js";
+import { moonOffset } from "./satellites.js";
 import { earthAxes } from "./space.js";
 
 /**
@@ -52,6 +59,25 @@ export const mercuryAxes = (ms) => bodyAxes(A.Body.Mercury, ms);
 export const venusAxes = (ms) => bodyAxes(A.Body.Venus, ms);
 export const marsAxes = (ms) => bodyAxes(A.Body.Mars, ms);
 
+/**
+ * A moon that keeps one face to its planet, as Phobos and Deimos do to Mars: its x
+ * towards the planet (so 0° N 0° E is where the planet's overhead), z up its orbit's
+ * pole, and y the way it's come from (so its leading side is at 90° W). (Phobos
+ * rocks to and fro by about a degree as it goes round: left out.)
+ */
+function lockedAxes(id, ms) {
+  const { pos, vel } = moonOffset(id, ms);
+  const x = unit(scale(pos, -1));
+  const z = unit(cross(pos, vel));
+  return { x, y: cross(z, x), z };
+}
+/** Where a moon is (J2000, AU, from the Earth's centre): its planet's centre, and out from there. */
+function moonCentre(id, planet, ms) {
+  const c = WORLDS[planet].centre(ms);
+  const { pos } = moonOffset(id, ms);
+  return { x: c.x + pos.x, y: c.y + pos.y, z: c.z + pos.z };
+}
+
 const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
@@ -73,6 +99,8 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 //   their top.
 // - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
 //   over a whole one (`days` long), a point every `stepHours`, a date every `markDays`.
+// - `orbits`: a moon of a planet (its id in PLANETS: "Mars"), and `satellite`, its own
+//   id in satellites.js. The planet hangs huge in its sky, and can hide the Sun.
 export const WORLDS = {
   earth: {
     id: "earth",
@@ -189,6 +217,43 @@ export const WORLDS = {
     day: { days: MARS_DAY_DAYS, stepHours: 0.25, markDays: 1 },
     planet: "Mars",
   },
+  // Phobos: a lump of dark rock 27 km long, going round Mars every 7 hours 39 minutes
+  // (its day, too: it keeps one face to Mars), only 6,000 km above it. Mars fills a
+  // quarter of the sky from the side that faces it. Like the Moon, it has no air.
+  phobos: {
+    id: "phobos",
+    name: "Phobos",
+    radiusKm: PHOBOS_RADIUS_KM,
+    companion: null,
+    orbits: "Mars",
+    satellite: "Phobos",
+    centre: (ms) => moonCentre("Phobos", "mars", ms),
+    axes: (ms) => lockedAxes("Phobos", ms),
+    airless: true,
+    albedo: 0.071,
+    rock: [0.072, 0.066, 0.06], // (dark, a little reddish grey: darker than the Moon)
+    // (It's far too small to hold on to you much above it: these are just for the view. Mars
+    // is 6,000 km below it.)
+    heights: { rise: 40, highest: 3000, glideEnd: 40, leave: 5 },
+    day: { days: PHOBOS_DAY_DAYS, stepHours: 0.05, markDays: 1 },
+  },
+  // Deimos: smaller, smoother, and three times as far out, going round in 30 hours.
+  deimos: {
+    id: "deimos",
+    name: "Deimos",
+    radiusKm: DEIMOS_RADIUS_KM,
+    companion: null,
+    orbits: "Mars",
+    satellite: "Deimos",
+    centre: (ms) => moonCentre("Deimos", "mars", ms),
+    axes: (ms) => lockedAxes("Deimos", ms),
+    airless: true,
+    albedo: 0.068,
+    rock: [0.075, 0.069, 0.063],
+    // (Mars is 20,000 km below it.)
+    heights: { rise: 25, highest: 10000, glideEnd: 25, leave: 3 },
+    day: { days: DEIMOS_DAY_DAYS, stepHours: 0.2, markDays: 1 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
@@ -197,8 +262,18 @@ export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, i
 /** Whether a world has air (the Earth, Venus and Mars do; the Moon and Mercury don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
-/** Not the Earth or the Moon: a planet, where the sky's worked out from the Sun (see computeSky). */
-export const isPlanetWorld = (world) => isWorld(world) && !!WORLDS[world].planet;
+/**
+ * Not the Earth or the Moon: a planet, or a planet's moon, out among the planets,
+ * where the sky's worked out from the Sun (see computeSky).
+ */
+export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
+
+/** A moon of a planet you can stand on (Phobos, Deimos): the planet it goes round's world ("mars"), or null. */
+export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
+
+/** A world's name in a sentence: "the Earth", "the Moon", but "Mars", "Phobos". */
+export const theWorld = (world) =>
+  WORLDS[world].planet || WORLDS[world].orbits ? WORLDS[world].name : `the ${WORLDS[world].name}`;
 
 /** How far out from a world's centre its globe is drawn, seen from above (km): its clouds' top, if it has them. */
 export const globeRadiusKm = (world) => WORLDS[world].radiusKm + (WORLDS[world].clouds?.top ?? 0);
@@ -211,7 +286,9 @@ export const globeRadiusKm = (world) => WORLDS[world].radiusKm + (WORLDS[world].
  */
 export function landFall(world, km) {
   const c = WORLDS[world].clouds;
-  const [from, to] = c ? [c.top, c.top + 2] : [3, 15];
+  // (On a world as small as Phobos, sooner: 15 km up, you can see all of its side below you.)
+  const r = WORLDS[world].radiusKm;
+  const [from, to] = c ? [c.top, c.top + 2] : [Math.min(3, r / 10), Math.min(15, r / 2)];
   const t = Math.min(1, Math.max(0, (km - from) / (to - from)));
   return t * t * (3 - 2 * t);
 }

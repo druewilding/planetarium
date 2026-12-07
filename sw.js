@@ -46,6 +46,7 @@ const APP_SHELL = [
   "./src/lunar.js",
   "./src/main.js",
   "./src/mars.js",
+  "./src/marsmoons.js",
   "./src/mercury.js",
   "./src/places.js",
   "./src/png.js",
@@ -96,6 +97,7 @@ const APP_SHELL = [
   "./data/land.json",
   "./data/regions.json",
   "./data/stars.json",
+  "./textures/deimos.jpg",
   "./textures/earth-day.jpg",
   "./textures/earth-night.jpg",
   "./textures/earth-ocean.jpg",
@@ -103,6 +105,7 @@ const APP_SHELL = [
   "./textures/mars.jpg",
   "./textures/mercury.jpg",
   "./textures/moon.jpg",
+  "./textures/phobos.jpg",
   "./textures/venus.jpg",
 ];
 

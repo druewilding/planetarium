@@ -14,3 +14,11 @@ export const MOON_DAY_DAYS = 29.530589; // (a month: new Moon to new Moon)
 export const MERCURY_DAY_DAYS = 175.94; // (two of its years)
 export const VENUS_DAY_DAYS = 116.75; // (it turns backwards, slowly: the Sun rises in the west)
 export const MARS_DAY_DAYS = 1.0274912; // (a sol: 24 hours 39 minutes)
+
+// Mars's two little moons: lumpy, so these are their mean radii (see `shapeKm` in
+// satellites.js), and a day is from one sunrise to the next. Each keeps one face to
+// Mars, as the Moon does to the Earth, so it turns once each time round it.
+export const PHOBOS_RADIUS_KM = 11.08;
+export const DEIMOS_RADIUS_KM = 6.2;
+export const PHOBOS_DAY_DAYS = 0.31906; // (7 hours 39 minutes)
+export const DEIMOS_DAY_DAYS = 1.26476; // (30 hours 21 minutes)

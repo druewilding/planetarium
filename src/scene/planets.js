@@ -12,6 +12,9 @@ import { AU_KM, planetPole, SUN_ILLUMINANCE, SUN_RADIUS_KM } from "../astro.js";
 import { SUN_LUMINANCE } from "./bodies.js";
 
 const PLANET_DISTANCE = 985; // behind the Moon, so it can pass in front of them
+// (A moon crossing in front of the planet whose globe fills your sky, from Phobos or
+// Deimos: in front of that globe, drawn at 910, and behind the ground, at 900.)
+const FRONT_DISTANCE = 905;
 
 // What's in front of what is decided by drawing order rather than depth: at these
 // sizes, the globe and the far side of Saturn's rings are too close together for
@@ -307,7 +310,8 @@ export function createPlanetDiscs(shared, glsl, defs) {
    * planets: computeSky().planets, of `sky` (or anything drawn like them: a lumpy moon
    * comes with `axes`, { x, y }, its own x and y as world directions; see shapeOf). scale: how much bigger than true size to draw
    * them (see eyeScale), pxPerRad: the screen's pixels per radian. light(p):
-   * { transmit: RGB, shown: bool, casters?: [moons], dim?: the share of sunlight reaching it
+   * { transmit: RGB, shown: bool, casters?: [moons], front?: in front of a planet's globe
+   * filling the sky, dim?: the share of sunlight reaching it
    * (a moon in its planet's shadow) } for a planet, where each moon is
    * { offsetAU (from the planet, world frame), def: { radiusKm, albedo, color } }. Returns how far each one has
    * turned from a point into a disc (0 to 1), for fading the points out.
@@ -317,7 +321,7 @@ export function createPlanetDiscs(shared, glsl, defs) {
       const d = discs[i];
       const angR = p.angularRadius * k;
       const fade = discFade(angR, pxPerRad);
-      const { shown, transmit, casters = [], dim = 1 } = fade > 0 ? light(p) : { shown: false };
+      const { shown, transmit, casters = [], dim = 1, front = false } = fade > 0 ? light(p) : { shown: false };
       d.globe.visible = shown;
       if (d.ring) d.ring.visible = shown;
       if (!shown) return 0;
@@ -335,8 +339,9 @@ export function createPlanetDiscs(shared, glsl, defs) {
       z.crossVectors(x, pole);
       basis.makeBasis(x, pole, z);
       toLocal.copy(basis).transpose();
-      const r = Math.tan(angR) * PLANET_DISTANCE;
-      pos.copy(p.dir).multiplyScalar(PLANET_DISTANCE);
+      const at = front ? FRONT_DISTANCE : PLANET_DISTANCE;
+      const r = Math.tan(angR) * at;
+      pos.copy(p.dir).multiplyScalar(at);
       const [sx, sy, sz] = shapeOf(d.def);
       scale.set(r * sx, r * sy * (1 - (d.def.flattening ?? 0)), r * sz);
       d.globe.matrix.copy(basis).scale(scale).setPosition(pos);
