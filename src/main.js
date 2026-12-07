@@ -1082,7 +1082,8 @@ async function main() {
       // (On Mars, its two little moons.)
       WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : null),
       hasAir(world),
-      !!clouds()
+      !!clouds(),
+      WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)
     );
     resetBtn.querySelector("span").textContent = up ? `Face ${name}` : "Reset view";
     resetBtn.title = up

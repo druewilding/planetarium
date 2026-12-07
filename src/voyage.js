@@ -126,7 +126,8 @@ export function changeOverRadii(trip, ms) {
  * The turning point between the way out and the way in: halfway between the two
  * worlds (swung round the Sun if need be), or, to a point in space, halfway there. If you set off from so high over the
  * world you're leaving that the straight way to the other never comes nearer it
- * than that (from high over the Earth, on the Moon's side of it), it's on ahead of
+ * than that (from high over the Earth, on the Moon's side of it), or so close to the
+ * other that halfway is nearer it than where you end up (from Phobos to Mars), it's on ahead of
  * you instead, on that straight way (evenly between you and where you're going, in
  * powers of ten), so the way out never heads away from it, nor round past it:
  * { mid, ahead }.
@@ -145,8 +146,11 @@ function midway(trip, ms) {
   // (How near the straight way from you to it comes to the world you're leaving.)
   const k = Math.max(0, Math.min(1, -dot(sub(ca, a), fromYou) / dot(fromYou, fromYou)));
   const nearest = len(sub(ca, sub(a, scale(fromYou, k))));
-  if (nearest < len(sub(mid, ca))) return { mid, ahead: false };
   const rb = len(sub(endOf(trip, ms), cb));
+  // (From a moon close to its planet, Phobos to Mars, halfway between their middles is
+  // nearer the planet than where the glide ends over it: going there, you'd dive in and
+  // bounce back out. Then it's on ahead of you too.)
+  if (nearest < len(sub(mid, ca)) && len(sub(mid, cb)) > rb) return { mid, ahead: false };
   const out = scale(fromYou, Math.sqrt(rb / len(fromYou))); // (√ of your distance times rb, from it)
   return { mid: { x: cb.x + out.x, y: cb.y + out.y, z: cb.z + out.z }, ahead: true };
 }
