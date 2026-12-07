@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.7.0](https://github.com/druewilding/planetarium/compare/v2.6.0...v2.7.0) (2026-12-07)
+
+
+### Features
+
+* Stand on Io and Europa, with Jupiter hanging still overhead ([#115](https://github.com/druewilding/planetarium/issues/115)) ([943e02f](https://github.com/druewilding/planetarium/commit/943e02f4e4b614e44cfd9f9b8704b76619eae395))
+
+
+### Bug Fixes
+
+* Keep Jupiter's globe under you near its poles, and tidy what its heights say ([#114](https://github.com/druewilding/planetarium/issues/114)) ([7b8757c](https://github.com/druewilding/planetarium/commit/7b8757c87854de303c725e0a819c373dc1b96a3e))
+
 ## [2.6.0](https://github.com/druewilding/planetarium/compare/v2.5.1...v2.6.0) (2026-12-07)
 
 
