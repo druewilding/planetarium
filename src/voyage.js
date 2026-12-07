@@ -1,4 +1,4 @@
-// Flying from one world to another (the Earth, the Moon, Mercury), faster
+// Flying from one world to another (the Earth, the Moon, the planets, Mars's moons), faster
 // than light: the clock keeps going as it was, and the trip takes seconds.
 //
 // You rise off the ground as in Lift off, then glide from high over the place
@@ -17,7 +17,7 @@
 // Earth many times over. The ride catches it up from there.)
 
 import { A, AU_KM } from "./astro.js";
-import { positionOn, slerp, WORLDS } from "./worlds.js";
+import { isPlanetWorld, positionOn, slerp, WORLDS } from "./worlds.js";
 
 /** How long the glide takes, in seconds. */
 export const GLIDE_SECONDS = 4;
@@ -54,6 +54,34 @@ function clearOfSun(mid, ca, cb, ms) {
   return out > 0 ? { x: mid.x + side.x * out, y: mid.y + side.y * out, z: mid.z + side.z * out } : mid;
 }
 const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+
+/** How near the straight way from `p` to `q` comes to `c`. */
+function nearestOnWay(c, p, q) {
+  const pq = sub(q, p);
+  const k = Math.max(0, Math.min(1, dot(sub(c, p), pq) / dot(pq, pq)));
+  return len(sub(c, { x: p.x + pq.x * k, y: p.y + pq.y * k, z: p.z + pq.z * k }));
+}
+
+// Between two moons of one planet (Phobos and Deimos), the way can pass right through
+// the planet, when they're on opposite sides of it. Then the halfway point swings out to
+// one side, until neither half of the way comes nearer its middle than this many of its radii.
+const PLANET_CLEAR = 1.2;
+
+/** A halfway point between two moons, `ca` and `cb`, clear of the planet they go round (centre `c`, `clear` AU). */
+function clearOfPlanet(mid, ca, cb, c, clear) {
+  const clearAt = (m) => nearestOnWay(c, ca, m) >= clear && nearestOnWay(c, m, cb) >= clear;
+  if (clearAt(mid)) return mid;
+  // Out to the side the straight way passes (or, straight through it, north of it), square to the way.
+  const ab = sub(cb, ca);
+  const k = Math.max(0, Math.min(1, dot(sub(c, ca), ab) / dot(ab, ab)));
+  let side = sub({ x: ca.x + ab.x * k, y: ca.y + ab.y * k, z: ca.z + ab.z * k }, c);
+  if (len(side) < clear * 1e-3) side = { x: ab.y, y: -ab.x, z: 0 };
+  side = unit(sub(side, scale(ab, dot(side, ab) / dot(ab, ab))));
+  let out = { x: c.x + side.x * clear, y: c.y + side.y * clear, z: c.z + side.z * clear };
+  for (let d = clear; d < 100 * clear && !clearAt(out); d *= 1.05)
+    out = { x: c.x + side.x * d, y: c.y + side.y * d, z: c.z + side.z * d };
+  return out;
+}
 /**
  * Slow, fast, slow: an even cubic ease, except that it can start already going,
  * `lead` times as fast as an even pace (up to 3), to carry on from the climb.
@@ -117,7 +145,7 @@ function planetChangeRadii(trip, ms) {
  */
 export function changeOverRadii(trip, ms) {
   const { from, to } = trip;
-  if (WORLDS[from.world].planet || WORLDS[to.world].planet) return planetChangeRadii(trip, ms);
+  if (isPlanetWorld(from.world) || isPlanetWorld(to.world)) return planetChangeRadii(trip, ms);
   const cb = WORLDS[to.world].centre(ms);
   return (len(sub(midway(trip, ms).mid, cb)) * AU_KM) / WORLDS[to.world].radiusKm;
 }
@@ -126,7 +154,8 @@ export function changeOverRadii(trip, ms) {
  * The turning point between the way out and the way in: halfway between the two
  * worlds (swung round the Sun if need be), or, to a point in space, halfway there. If you set off from so high over the
  * world you're leaving that the straight way to the other never comes nearer it
- * than that (from high over the Earth, on the Moon's side of it), it's on ahead of
+ * than that (from high over the Earth, on the Moon's side of it), or so close to the
+ * other that halfway is nearer it than where you end up (from Phobos to Mars), it's on ahead of
  * you instead, on that straight way (evenly between you and where you're going, in
  * powers of ten), so the way out never heads away from it, nor round past it:
  * { mid, ahead }.
@@ -140,13 +169,21 @@ function midway(trip, ms) {
     const b = endOf(trip, ms);
     return { mid: clearOfSun({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, a, b, ms), ahead: false };
   }
-  const mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  let mid = clearOfSun({ x: (ca.x + cb.x) / 2, y: (ca.y + cb.y) / 2, z: (ca.z + cb.z) / 2 }, ca, cb, ms);
+  const around = WORLDS[from.world].orbits;
+  if (around && around === WORLDS[to.world].orbits) {
+    const planet = WORLDS[around.toLowerCase()];
+    mid = clearOfPlanet(mid, ca, cb, planet.centre(ms), (PLANET_CLEAR * planet.radiusKm) / AU_KM);
+  }
   const fromYou = sub(a, cb);
   // (How near the straight way from you to it comes to the world you're leaving.)
   const k = Math.max(0, Math.min(1, -dot(sub(ca, a), fromYou) / dot(fromYou, fromYou)));
   const nearest = len(sub(ca, sub(a, scale(fromYou, k))));
-  if (nearest < len(sub(mid, ca))) return { mid, ahead: false };
   const rb = len(sub(endOf(trip, ms), cb));
+  // (From a moon close to its planet, Phobos to Mars, halfway between their middles is
+  // nearer the planet than where the glide ends over it: going there, you'd dive in and
+  // bounce back out. Then it's on ahead of you too.)
+  if (nearest < len(sub(mid, ca)) && len(sub(mid, cb)) > rb) return { mid, ahead: false };
   const out = scale(fromYou, Math.sqrt(rb / len(fromYou))); // (√ of your distance times rb, from it)
   return { mid: { x: cb.x + out.x, y: cb.y + out.y, z: cb.z + out.z }, ahead: true };
 }
@@ -205,7 +242,7 @@ function at(trip, s, ms) {
   // later, once it's near enough for its globe to be big in the view: till then
   // it's a light in the sky, like any planet, growing into its globe (see arriving
   // in main.js).
-  const planets = WORLDS[from.world].planet || WORLDS[to.world].planet;
+  const planets = isPlanetWorld(from.world) || isPlanetWorld(to.world);
   const there = !out && (!planets || r * AU_KM < WORLDS[to.world].radiusKm * planetChangeRadii(trip, ms));
   const world = there ? to.world : from.world;
   const off = sub(pos, there ? cb : ca);

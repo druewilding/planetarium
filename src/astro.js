@@ -238,7 +238,8 @@ function rotationMatrix(rotation, time) {
  * Sun, and the Moon's below you (`moon.below`).
  */
 export function computeSky(ms, loc, above = null) {
-  if (above && PLANETS.some((p) => p.id.toLowerCase() === above.world)) return skyFromPlanet(ms, loc, above);
+  // (Anywhere but on or over the Earth or the Moon: a planet, or one of Mars's moons.)
+  if (above?.world && above.world !== "earth" && above.world !== "moon") return skyFromPlanet(ms, loc, above);
   const time = A.MakeTime(new Date(ms));
   const obs = observer(loc);
   const eqjToWorld = above ? above.eqjToWorld : rotationToWorld(A.Rotation_EQJ_HOR(time, obs));
@@ -387,7 +388,8 @@ export function planetMagnitude(id, phase, helioAU, distAU, toward, time) {
 }
 
 /**
- * The sky from another planet (Mercury), or from up above it: everything as
+ * The sky from another planet (Mercury), or one of its moons (Phobos), or from up
+ * above it: everything as
  * its light reaches you there, with the planets' brightness and phases as
  * they're lit seen from there. The Earth is one of the lights in the sky now,
  * with the Moon beside it, so they come in `far` too, to be drawn as the planets
@@ -417,7 +419,8 @@ function skyFromPlanet(ms, loc, above) {
   sun.angularRadius = Math.asin(SUN_RADIUS_KM / (sun.dist * AU_KM));
   sun.mag = -26.74 + 5 * Math.log10(sun.dist);
   sun.illuminance = SUN_ILLUMINANCE / (sun.dist * sun.dist);
-  // (No moon here to cover it.)
+  // (Covered by a planet, if one's in the way: from Phobos, Mars hides it for up to an
+  // hour on most of its days. See below.)
   sun.visibleFraction = 1;
 
   const moon = state(Body.Moon);
@@ -471,7 +474,9 @@ function skyFromPlanet(ms, loc, above) {
     const lit = lighting(s);
     s.mag = planetMagnitude(p.id, lit.phase, lit.helio, s.dist, s.eqj, time);
     s.phaseFraction = (1 + Math.cos(lit.phase * D2R)) / 2;
-    s.angularRadius = Math.asin(p.radiusKm / (s.dist * AU_KM));
+    s.angularRadius = Math.asin(Math.min(1, p.radiusKm / (s.dist * AU_KM)));
+    if (s.dist < sun.dist)
+      sun.visibleFraction *= sunVisibleFraction(sun.angularRadius, s.angularRadius, sun.trueDir.angleTo(s.trueDir));
     return s;
   });
 

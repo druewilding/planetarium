@@ -57,10 +57,14 @@ export const LAYER_GROUPS = [
       {
         key: "bigBodies",
         label: (other) => (other ? `Enlarge Sun & ${other}` : "Enlarge the Sun"),
-        hint: (other) =>
+        // (From Phobos or Deimos, Mars stays true to size: `huge`. Enlarged as much as the Sun,
+        // from Phobos it would fill the sky, a blur, hiding the Sun and stars beside it.)
+        hint: (other, clouded, huge) =>
           other
             ? `Zoomed out, ${other === "moons" ? "true-size moons are specks" : `a true-size ${other} is a speck`} on a screen. Zoom in to see ${other === "moons" ? "their" : "its"} real size`
-            : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
+            : huge
+              ? `Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size. ${huge} stays true to size: it feels even bigger than it looks here, but enlarged it would fill the sky and hide the Sun and stars beside it. Zoom in until the view is about 25° tall to feel its size: then it overflows the screen, as it would fill your sight`
+              : "Zoomed out, a true-size Sun looks smaller on a screen than it feels in the sky. Zoom in to see its real size",
       },
     ],
   },
@@ -247,12 +251,13 @@ export function createLayersPanel({ onChange }) {
    * `air`: on a world with air ("air" rows show there, on the ground too); `clouded`:
    * on one wrapped in clouds (Venus), for the hints that say what turning a layer off clears.
    */
-  function setPlace(place, other = "Moon", air = place === "ground", clouded = false) {
+  /** `huge`: a body huge in the sky that's never enlarged (Mars, from Phobos), or null. */
+  function setPlace(place, other = "Moon", air = place === "ground", clouded = false, huge = null) {
     const here = air ? [place, "air"] : [place];
     for (const r of rows) {
       r.el.hidden = !!r.where && ![r.where].flat().some((w) => here.includes(w));
       if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other, place);
-      if (typeof r.item.hint === "function") r.el.title = r.item.hint(other, clouded);
+      if (typeof r.item.hint === "function") r.el.title = r.item.hint(other, clouded, huge);
     }
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";
   }

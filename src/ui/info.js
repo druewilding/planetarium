@@ -33,6 +33,7 @@ import {
   MARS_SPIN_DAYS,
   MARS_YEAR_DAYS,
 } from "../mars.js";
+import { MARS_MOON_FACTS } from "../marsmoons.js";
 import {
   MERCURY_APHELION_MKM,
   MERCURY_DAY_DAYS,
@@ -42,7 +43,16 @@ import {
 } from "../mercury.js";
 import { PLACES } from "../places.js";
 import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
-import { glare, moonEventsBetween, MOONS_OF, moonsOf, moonTowards, nextMoonEvents, SATELLITES } from "../satellites.js";
+import {
+  fromTheMoon,
+  glare,
+  moonEventsBetween,
+  MOONS_OF,
+  moonsOf,
+  moonTowards,
+  nextMoonEvents,
+  SATELLITES,
+} from "../satellites.js";
 import { seasonAt } from "../season.js";
 import { distanceOn, formatLatLon, riseSetOn, towardsFrom } from "../sites.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
@@ -61,7 +71,7 @@ import {
 } from "../timezone.js";
 import { planTonight } from "../tonight.js";
 import { VENUS_DAY_DAYS, VENUS_GROUND, VENUS_SPIN_DAYS, VENUS_YEAR_DAYS } from "../venus.js";
-import { WORLDS } from "../worlds.js";
+import { isPlanetWorld, planetAbove, theWorld, WORLDS } from "../worlds.js";
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\u0022": "&quot;" };
 const esc = (s) => String(s).replace(/[&<>\u0022]/g, (c) => ENTITIES[c]);
@@ -128,7 +138,7 @@ const hiddenWhy = (s) =>
   s.hiddenBy === "clouds"
     ? "Hidden by the clouds, which hide the whole sky from here"
     : s.hiddenBy === "world"
-      ? `Behind ${WORLDS[s.standingOn].planet ? WORLDS[s.standingOn].name : `the ${WORLDS[s.standingOn].name}`} from here`
+      ? `Behind ${theWorld(s.standingOn)} from here`
       : null;
 const WAYS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const NO_PLANETS = "<p class=note>None above the horizon right now.</p>";
@@ -371,8 +381,8 @@ export function createInfo({
   const onMoon = (s) => s.standingOn === "moon";
   /** On any world but the Earth. */
   const offEarth = (s) => s.standingOn !== "earth";
-  /** On a planet (Mercury, Venus, Mars): the Earth's one of the lights in its sky. */
-  const onPlanet = (s) => !!WORLDS[s.standingOn]?.planet;
+  /** On a planet (Mercury, Venus, Mars), or one of Mars's moons: the Earth's one of the lights in its sky. */
+  const onPlanet = (s) => isPlanetWorld(s.standingOn);
   /** The world you could stand on, for a planet's id ("Mercury"), if any. */
   const worldOf = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].planet === id) ?? null;
   const an = (word) => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -387,10 +397,19 @@ export function createInfo({
     mercury: { days: 180, stepHours: 12, backDays: 20 },
     venus: { days: 120, stepHours: 12 },
     mars: { days: 3, stepHours: 1 },
+    // (Phobos turns once in under eight hours, Deimos in 30.)
+    phobos: { days: 0.5, stepHours: 0.04 },
+    deimos: { days: 2, stepHours: 0.15 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
   const MOON_SEARCH = { Phobos: { days: 1, stepHours: 0.25 }, Deimos: { days: 6, stepHours: 1 } };
+  // And each from the other: one rises about every 10 hours.
+  const SIBLING_SEARCH = { days: 1, stepHours: 0.05 };
+  /** On Mars or one of its moons: Mars's side of things. */
+  const byMars = (s) => s.standingOn === "mars" || planetAbove(s.standingOn) === "mars";
+  /** The world you'd stand on, for one of the planets' moons ("Phobos" → "phobos"), if you can. */
+  const worldOfMoon = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].satellite === id) ?? null;
   /** The world you're on, by name: "Mercury", "Venus". */
   const worldName = (s) => WORLDS[s.standingOn].name;
   const clouded = (s) => cloudsHide(s.clouds, s.atmosphere);
@@ -818,6 +837,7 @@ export function createInfo({
   function sunOnPlanet(s, full) {
     if (s.standingOn === "venus") return sunOnVenus(s, full);
     if (s.standingOn === "mars") return sunOnMars(s, full);
+    if (planetAbove(s.standingOn)) return sunOnMarsMoon(s, full);
     let html = `<dl>${position(s.sky.sun, null)}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
     if (!full) return html;
     const sun = fromYou(s).sun;
@@ -881,6 +901,41 @@ export function createInfo({
     <p class="note">Now and then Phobos crosses the Sun, a dark, lumpy shape taking a bite out of it for about half a minute: the rovers have filmed it.</p></div>`;
     return html;
   }
+  /** The Sun from Phobos or Deimos: as from Mars, but in a black sky, with Mars to hide it. */
+  function sunOnMarsMoon(s, full) {
+    const sun = s.sky.sun;
+    const covered = 1 - sun.visibleFraction;
+    // (Mars, or now and then the other little moon, a speck on the Sun.)
+    const mars = marsOf(s);
+    const by = sun.trueDir.angleTo(mars.trueDir) < sun.angularRadius + mars.angularRadius ? "Mars" : moonOverSun(s);
+    const eclipseRow =
+      covered > 0 && sun.alt > -1
+        ? `<dt>Eclipse</dt><dd>${covered >= 0.9999 ? `Total: ${by} is in front of it` : `${(covered * 100).toFixed(covered < 0.01 ? 1 : 0)}% covered by ${by}`}</dd>`
+        : "";
+    const id = WORLDS[s.standingOn].satellite;
+    const shadow = moonEvents(id, s.ms, true).eclipse;
+    let html = `<dl>${position(sun, null)}${eclipseRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}
+      ${moonEventRow("eclipse", "Behind Mars", shadow, s)}</dl>`;
+    if (!full) return html;
+    const f = fromYou(s).sun;
+    const k = sunCloser(s);
+    const deimos = id === "Deimos";
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Distance</dt><dd>${((f.dist * AU_KM) / 1e6).toFixed(1)} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 60).toFixed(1)}′ · ${Math.round(k * 100)}% as wide as from the Earth</dd>
+      <dt>Sunshine</dt><dd>${Math.round(k * k * 100)}% as bright as on the Earth</dd>
+      <dt>A day here</dt><dd>${hoursText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
+    </dl>
+    <p class="note">How a day works here: ${id} keeps one face to Mars, as the Moon does to the Earth, so it turns once each time it goes round Mars, and the Sun rises and sets once every ${hoursText(WORLDS[s.standingOn].day.days)}. With no air, the sky stays black all day, full of stars.</p>
+    <p class="note">${
+      deimos
+        ? "Around the start of spring and of autumn on Mars, Deimos passes through Mars’s shadow once each time round: then Mars covers the Sun for up to an hour and a half. On the side facing Mars, that’s in the middle of the day."
+        : "On most of its days, Phobos passes through Mars’s shadow: then Mars covers the Sun for up to an hour. On the side facing Mars, that’s in the middle of the day, so noon there is the darkest time. Only around midsummer and midwinter on Mars does it miss the shadow."
+    }</p></div>`;
+    return html;
+  }
+
   /** Which of Mars's moons is in front of the Sun: "Phobos", "Deimos", or both. */
   function moonOverSun(s) {
     const sun = s.sky.sun;
@@ -889,10 +944,10 @@ export function createInfo({
     );
     return over.map((m) => m.name).join(" and ") || "a moon";
   }
-  /** "24 hours 37 minutes", for a day a little over a day long. */
+  /** "24 hours 37 minutes", for a day a little over a day long (or "7 hours 39 minutes"). */
   const hoursText = (days) => {
     const min = Math.round(days * 1440);
-    return `${Math.floor(min / 60)} hours ${min % 60} minutes`;
+    return min % 60 ? `${Math.floor(min / 60)} hours ${min % 60} minutes` : `${min / 60} hours`;
   };
   /** How long Mars takes to turn once. */
   const spinText = () => hoursText(MARS_SPIN_DAYS);
@@ -920,8 +975,8 @@ export function createInfo({
       <dt>Home</dt><dd>${esc(s.loc.name)}</dd>
     </dl>
     <p class="note">${
-      s.standingOn === "mars"
-        ? "From Mars, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084."
+      byMars(s)
+        ? `From ${worldName(s)}, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084.`
         : `From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home.`
     } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter" : "half"} of a degree away, going round it once a month.</p>
     <p class="note">Everything you see of home is ${lightMin.toFixed(0)} minutes old: that’s how long its light takes to get here.</p></div>`;
@@ -1053,6 +1108,136 @@ export function createInfo({
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
       <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Mars, or go back from the Earth’s card.</p>`,
+      foot: "",
+    };
+  }
+
+  // ---------------------------------------------------------------- On Phobos and Deimos
+  // Mars's little moons: Mars hangs huge and still in the sky over the side facing it,
+  // and everything else wheels past behind it, once every 7 hours 39 minutes on Phobos.
+
+  /** Mars, the world you're standing on goes round, whose middle is at 0° N 0° E: is any of it up here? */
+  const marsOf = (s) => s.sky.planets.find((p) => p.id === "Mars");
+
+  /** Phobos or Deimos itself, while you're standing on it. */
+  function marsMoonUnderfoot(s) {
+    const { spot, sky } = s;
+    const w = WORLDS[s.standingOn];
+    const def = SATELLITES.find((m) => m.id === w.satellite);
+    const facts = MARS_MOON_FACTS[s.standingOn];
+    const [a, b, c] = facts.size;
+    const side = partlyUp(marsOf(s)) ? "facing Mars" : "on the far side, away from Mars";
+    const phobos = s.standingOn === "phobos";
+    return `<dl>
+        <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
+        <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"} · ${side}</dd>
+        <dt>From the middle</dt><dd>${sig(distanceOn(w.radiusKm, spot, { lat: 0, lon: 0 }), 2)} km from 0° N 0° E, under Mars</dd>
+      </dl>
+      ${siteNote(s)}
+      <div class="section"><h4>Facts</h4><dl>
+        <dt>Size</dt><dd>${a} × ${b} × ${c} km (drawn here as if it were round)</dd>
+        <dt>Gravity</dt><dd>About a ${phobos ? "1,700th" : "3,000th"} of the Earth’s</dd>
+        <dt>Escape speed</dt><dd>${facts.escapeMs} m/s, or ${Math.round(facts.escapeMs * 3.6)} km/h</dd>
+        <dt>From Mars’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - MARS_RADIUS_KM, 2)} km above its ground</dd>
+        <dt>Goes round Mars in</dt><dd>${periodText(def.periodDays)}</dd>
+        <dt>A day</dt><dd>${hoursText(w.day.days)}, sunrise to sunrise</dd>
+      </dl>
+      <p class="note">${
+        phobos
+          ? "A lumpy, dark rock, darker than the Moon’s, covered in dust and crossed by long grooves. Nobody knows for sure where it came from: perhaps an asteroid Mars caught, perhaps rubble thrown up when something huge hit Mars. Its pull is so weak that a hard throw would send a ball off it for good, into orbit round Mars."
+          : "Smaller and smoother than Phobos: loose dust has filled in most of its craters. It’s so small that a well-thrown ball would never come back, and a grown-up would weigh about as much as a slice of bread does at home."
+      }</p>
+      <p class="note">${
+        phobos
+          ? "Phobos goes round Mars faster than Mars turns, so Mars’s tides pull it slowly inwards, by about 2 metres a century. Mars’s pull is already stretching it: in 30 to 50 million years it will break up into a ring round Mars, or crash into it."
+          : "Deimos goes round Mars a little slower than Mars turns, so it’s slowly drifting outwards, as the Moon is from the Earth."
+      }</p></div>`;
+  }
+
+  /** Mars, from Phobos or Deimos: a quarter of the sky, or a sixth, always in the same place. */
+  function marsFromItsMoon(s, p, full) {
+    const f = fromYou(s).planets.find((x) => x.id === p.id) ?? p;
+    const across = 2 * f.angularRadius * R2D;
+    const name = worldName(s);
+    const seen = partlyUp(p);
+    let html = `<dl>${position(p, null)}
+      <dt>In the sky</dt><dd>${seen ? "Never moves: always here" : `Never seen from here, on the side of ${name} away from it`}</dd>
+      <dt>Lit</dt><dd>${(f.phaseFraction * 100).toFixed(0)}%</dd></dl>`;
+    if (!full) return html;
+    const phobos = s.standingOn === "phobos";
+    const days = WORLDS[s.standingOn].day.days;
+    html += `<div class="section"><h4>Facts</h4><dl>
+        <dt>Across the sky</dt><dd>${across.toFixed(0)}°, ${Math.round(across / 0.52)} times as wide as the full Moon from home</dd>
+        <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3)} km to its middle</dd>
+        <dt>Size</dt><dd>${sig(MARS_RADIUS_KM * 2, 4)} km across</dd>
+        <dt>Turns once in</dt><dd>${spinText()}</dd>
+      </dl>
+      <p class="note">${name} keeps one face to Mars, so from this side Mars never moves in the sky: it hangs ${phobos ? "a quarter of the sky wide" : "17° wide, thirty times the full Moon"}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${hoursText(days)}: full at midnight, when it lights the ground as brightly as a dull day at home, and dark at noon, when the Sun is close behind it, and often goes behind it.</p>
+      <p class="note">${
+        phobos
+          ? "Phobos goes round faster than Mars turns, so Mars seems to turn backwards beneath it, its volcanoes and canyons drifting slowly across its face, the whole way round every 11 hours."
+          : "Deimos goes round only a little slower than Mars turns, so Mars seems to turn very slowly beneath it, its volcanoes and canyons drifting across its face, the whole way round every five and a half days."
+      }</p></div>`;
+    return html;
+  }
+
+  // Each of Mars's moons from the other.
+  const FROM_SIBLING = {
+    Deimos:
+      "From Phobos, Deimos is a brilliant star: nearest and full, brighter than Venus from home, and just big enough to make out as a tiny disc. Phobos turns once in under eight hours, and Deimos goes slowly round the other way, so it rises and sets about every 10 hours, and spends a while behind Mars.",
+    Phobos:
+      "From Deimos, Phobos is a brilliant star that never strays more than 24° from Mars: nearest and full, brighter than Venus from home, and just big enough to see its lumpy shape. It goes round Mars four times for each time Deimos does, so it swings from one side of Mars to the other and back about every 10 hours, crossing in front of Mars one way and going behind it the other. From the side of Deimos facing Mars, it never sets.",
+  };
+
+  /** One of Mars's moons from the other. */
+  function moonFromMoon(s, m) {
+    const toSun = s.sky.sun.vecAU.clone().sub(m.vecAU);
+    const lit = (1 + Math.cos(toSun.angleTo(m.vecAU.clone().negate()))) / 2;
+    const f = moonsOf(fromYou(s), m.parent).find((x) => x.id === m.id) ?? m; // (from where you really are)
+    const seen = ((2 * m.def.radiusKm) / (f.dist * AU_KM)) * R2D * 60;
+    return `<dl>${position(m, null)}
+        <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${m.light < 0.5 ? ", dark in Mars’s shadow" : ""}${m.behind ? ", behind Mars" : ""}</dd>
+        ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, SIBLING_SEARCH)}</dl>
+      <div class="section"><h4>Facts</h4><dl>
+        <dt>Brightness</dt><dd>mag ${f.mag.toFixed(1)}</dd>
+        <dt>Apparent size</dt><dd>${seen < 1 ? `${(seen * 60).toFixed(0)}″` : `${seen.toFixed(1)}′`}</dd>
+        <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3)} km</dd>
+        <dt>Goes round Mars in</dt><dd>${periodText(m.def.periodDays)}</dd>
+        <dt>Size</dt><dd>${MARS_MOON_FACTS[m.id.toLowerCase()].size.join(" × ")} km</dd>
+      </dl>
+      <p class="note">${FROM_SIBLING[m.id]}</p></div>`;
+  }
+
+  /** The overview, standing on Phobos or Deimos. */
+  function marsMoonOverview(s) {
+    const { sky, spot } = s;
+    const mars = marsOf(s);
+    const other = SATELLITES.find((m) => m.parent === "Mars" && m.id !== WORLDS[s.standingOn].satellite);
+    const o = moonsOf(sky, "Mars").find((m) => m.id === other.id);
+    const visible = sky.planets
+      // (Not the ones behind Mars, a quarter of the sky from Phobos.)
+      .filter((p) => p !== mars && p.alt > 0 && p.mag < 6 && p.trueDir.angleTo(mars.trueDir) >= mars.angularRadius)
+      .sort((a, b) => a.mag - b.mag)
+      .map(
+        (p) =>
+          `<dt><button class="jump" data-select="planet" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${compassPoint(p.az)}, ${p.alt.toFixed(0)}° up</dd>`
+      )
+      .join("");
+    const oWhere = o.behind
+      ? "Behind Mars"
+      : o.alt < 0
+        ? "Below the horizon"
+        : `${compassPoint(o.az)}, ${o.alt.toFixed(0)}° up${o.light < 0.5 ? ", dark in Mars’s shadow" : ""}`;
+    return {
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On ${worldName(s)} · ${sunUp(sky) ? "day" : "night"}</p></div>`,
+      body: `${siteNote(s)}
+      <div class="section"><h4><button class="jump" data-select="planet" data-id="Mars" title="Look at Mars">Mars</button></h4>${marsFromItsMoon(s, mars, false)}</div>
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMarsMoon(s, false)}</div>
+      <div class="section"><h4><button class="jump" data-select="satellite" data-id="${other.id}" title="Look at ${other.name}">${other.name}</button></h4><dl><dt>Now</dt><dd>${oWhere}</dd></dl></div>
+      <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
+      <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on ${worldName(s)}, or go back from the Earth’s card.</p>`,
       foot: "",
     };
   }
@@ -1215,9 +1400,11 @@ export function createInfo({
    */
   function goingBackwards(id, ms, from = "earth") {
     const seen = (t) => {
-      if (!WORLDS[from]?.planet) return A.GeoVector(Body[id], new Date(t), true);
+      // (From Phobos or Deimos, as from Mars.)
+      const planet = WORLDS[from]?.planet ?? WORLDS[from]?.orbits;
+      if (!planet) return A.GeoVector(Body[id], new Date(t), true);
       const a = A.HelioVector(Body[id], new Date(t));
-      const b = A.HelioVector(Body[WORLDS[from].planet], new Date(t));
+      const b = A.HelioVector(Body[planet], new Date(t));
       return new A.Vector(a.x - b.x, a.y - b.y, a.z - b.z, a.t);
     };
     const lon = (t) => A.Ecliptic(seen(t)).elon;
@@ -1366,14 +1553,16 @@ export function createInfo({
   const DAY = 86400000;
   const MOON_DAYS = 20;
   const moonMemo = new Map();
-  function moonEvents(id, ms) {
-    let m = moonMemo.get(id);
+  /** With `itself`, as they happen on the moon (standing on it), not as seen from afar, minutes later. */
+  function moonEvents(id, ms, itself = false) {
+    const key = itself ? `${id}|itself` : id;
+    let m = moonMemo.get(key);
     // (A day back from the window's start finds when one going on began.)
     if (!m || ms < m.from + DAY || ms > m.until - MOON_DAYS * DAY) {
       const from = ms - 3 * DAY;
       const until = ms + (MOON_DAYS + 3) * DAY;
-      m = { from, until, all: moonEventsBetween(id, from, until) };
-      moonMemo.set(id, m);
+      m = { from, until, all: moonEventsBetween(id, from, until, itself ? { seenFrom: fromTheMoon(id) } : {}) };
+      moonMemo.set(key, m);
     }
     return nextMoonEvents(m.all, ms, MOON_DAYS);
   }
@@ -1496,7 +1685,7 @@ export function createInfo({
   // Mars's moons as you see them standing on Mars.
   const FROM_MARS = {
     Phobos:
-      "From here Phobos is the biggest thing in the sky after the Sun, about a third as wide as the full Moon from home, and never quite round: it’s a lumpy potato, its long end always pointing down at Mars. It goes round faster than Mars turns, so it rises in the west and sets in the east, crossing the sky in about four hours, twice a day. It’s so close that from beyond 70° north or south it never rises at all. On most nights it goes dark for up to an hour in Mars’s shadow. Mars’s pull is slowly drawing it in: in some 50 million years it will break up into a ring, or crash. Asaph Hall found it in 1877, six days after Deimos.",
+      "From here Phobos is the biggest thing in the sky after the Sun, about a third as wide as the full Moon from home, and never quite round: it’s a lumpy potato, its long end always pointing down at Mars. It goes round faster than Mars turns, so it rises in the west and sets in the east, crossing the sky in about four hours, twice a day. It’s so close that from beyond 70° north or south it never rises at all. On most nights it goes dark for up to an hour in Mars’s shadow. Mars’s pull is slowly drawing it in: in 30 to 50 million years it will break up into a ring round Mars, or crash into it. Asaph Hall found it in 1877, six days after Deimos.",
     Deimos:
       "From here Deimos looks like a bright star, too small to see as more than a dot by eye. It goes round in 30 hours, only a little slower than Mars turns, so it creeps across the sky from east to west, up for two and a half days at a time, and then down for as long. From beyond 82° north or south it never rises. Asaph Hall found it in 1877, six days before Phobos.",
   };
@@ -1535,6 +1724,7 @@ export function createInfo({
     const def = m.def;
     const planet = sky.planets.find((p) => p.id === parent);
     if (planet.underfoot) return moonFromItsPlanet(s, m);
+    if (parent.toLowerCase() === planetAbove(s.standingOn)) return moonFromMoon(s, m);
     const planetKm = PLANETS.find((p) => p.id === parent).radiusKm;
     const fromPlanetKm = m.offsetAU.length() * AU_KM;
     const where = moonWhere(m, planet, sky);
@@ -2089,21 +2279,25 @@ export function createInfo({
         <dt>Clouds</dt><dd>${{ above: "You’re above them", in: "You’re in them", below: "You’re below them" }[e.clouds]}</dd>
         <dt>Turns once in</dt><dd>${Math.round(VENUS_SPIN_DAYS)} days, backwards</dd>
         <dt>A year</dt><dd>${Math.round(VENUS_YEAR_DAYS)} days round the Sun</dd>`
-            : e.world === "mars"
+            : planetAbove(e.world)
               ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+        <dt>Size</dt><dd>${MARS_MOON_FACTS[e.world].size.join(" × ")} km</dd>
+        <dt>Goes round Mars in</dt><dd>${periodText(SATELLITES.find((m) => m.id === WORLDS[e.world].satellite).periodDays)}</dd>`
+              : e.world === "mars"
+                ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(MARS_RADIUS_KM * 2)} across</dd>
         <dt>Turns once in</dt><dd>${spinText()}</dd>
         <dt>A year</dt><dd>${Math.round(MARS_YEAR_DAYS)} days round the Sun</dd>`
-              : e.world === "mercury"
-                ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+                : e.world === "mercury"
+                  ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(MERCURY_RADIUS_KM * 2)} across</dd>
         <dt>Turns once in</dt><dd>${MERCURY_SPIN_DAYS.toFixed(1)} days</dd>
         <dt>A year</dt><dd>${MERCURY_YEAR_DAYS.toFixed(0)} days round the Sun</dd>`
-                : e.world === "moon"
-                  ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+                  : e.world === "moon"
+                    ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(3475)} across</dd>
         <dt>Turns once in</dt><dd>27.3 days</dd>`
-                  : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
+                    : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(12742)} across</dd>
         <dt>A day</dt><dd>23 h 56 min to turn once</dd>
         <dt>A year</dt><dd>365.26 days round the Sun</dd>`
@@ -2235,6 +2429,7 @@ export function createInfo({
     if (onMoon(s)) return moonOverview(s);
     if (s.standingOn === "venus") return venusOverview(s);
     if (s.standingOn === "mars") return marsOverview(s);
+    if (planetAbove(s.standingOn)) return marsMoonOverview(s);
     if (onPlanet(s)) return mercuryOverview(s);
     const { sky, loc } = s;
     const visible = sky.planets
@@ -2342,10 +2537,15 @@ export function createInfo({
         body = s.below
           ? earthDetails(s.below)
           : ({ venus: venusUnderfoot, mars: marsUnderfoot }[s.standingOn]?.(s) ?? mercuryUnderfoot(s));
-      } else body = planetDetails(s, p);
+      } else if (p.id.toLowerCase() === planetAbove(s.standingOn)) body = marsFromItsMoon(s, p, true);
+      else body = planetDetails(s, p);
     } else if (sel.type === "satellite") {
       kind = `Moon of <button class='jump' data-select='planet' data-id='${sel.parent}' title='Look at ${sel.parent}'>${sel.parent}</button>`;
-      body = satelliteDetails(s, sel.id, sel.parent);
+      // (The one you're on: under your feet, or below you up above it.)
+      if (WORLDS[s.standingOn].satellite === sel.id) {
+        kind = s.below ? "Below you" : "Where you’re standing";
+        body = s.below ? earthDetails(s.below) : marsMoonUnderfoot(s);
+      } else body = satelliteDetails(s, sel.id, sel.parent);
     } else if (sel.type === "spacecraft") {
       kind = SPACECRAFT.find((d) => d.id === sel.id).kind;
       body = (s.riding === sel.id ? `<p class="note">${aboardNote(sel.id)}</p>` : "") + craftDetails(s, sel.id);
@@ -2381,12 +2581,13 @@ export function createInfo({
         ${
           s.following
             ? "<button class='chip small follow-btn' data-action='unfollow' aria-pressed='true' title='The view turns with it as it moves across the sky. Tap to stop'>Following</button>"
-            : `<button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : (hiddenWhy(s) ?? (sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT))}"` : ""}>Look at it</button>`
+            : `<button class="chip small" data-action="look"${s.canLook === false ? ` disabled title="${(sel.type === "moon" && onMoon(s)) || s.sky.planets.find((x) => x.id === sel.id)?.underfoot || (sel.type === "satellite" && WORLDS[s.standingOn].satellite === sel.id) ? "You’re standing on it" : s.riding && s.riding === sel.id ? "You’re aboard it" : (hiddenWhy(s) ?? (sel.type === "spacecraft" ? esc(unknownWhy(s, sel.id) ?? OUT_OF_SIGHT) : OUT_OF_SIGHT))}"` : ""}>Look at it</button>`
         }
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
         ${sel.type === "earth" && offEarth(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
         ${sel.type === "planet" && worldOf(sel.id) && worldOf(sel.id) !== s.standingOn && !s.voyaging ? goButton("Go there", `Fly to ${esc(sel.name)}, to the place nearest you, faster than light`) : ""}
+        ${sel.type === "satellite" && worldOfMoon(sel.id) && worldOfMoon(sel.id) !== s.standingOn && !s.voyaging ? goButton("Go there", `Fly to ${esc(sel.name)}, to the place nearest you, faster than light`) : ""}
         ${sel.type === "spacecraft" ? rideButton(s, sel.id) : ""}
       </div>`,
     };

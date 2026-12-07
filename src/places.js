@@ -5,6 +5,14 @@
 import { A } from "./astro.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
 import { MARS_SITES, marsPlaceName, marsSiteAt } from "./mars.js";
+import {
+  DEIMOS_SITES,
+  deimosPlaceName,
+  deimosSiteAt,
+  PHOBOS_SITES,
+  phobosPlaceName,
+  phobosSiteAt,
+} from "./marsmoons.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "./mercury.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
@@ -39,6 +47,8 @@ const KINDS = {
   corona: "Corona",
   patera: "Caldera",
   mesa: "Hill",
+  ridge: "Ridge",
+  region: "Region",
   point: "",
 };
 
@@ -106,5 +116,29 @@ export const PLACES = {
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("mars", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("mars", ms) },
     ],
+  },
+  // (Mars's moons: Mars is always overhead at 0° N 0° E, the middle of the map, which is
+  // one of their sites.)
+  phobos: {
+    sites: PHOBOS_SITES,
+    siteAt: phobosSiteAt,
+    placeName: phobosPlaceName,
+    map: "textures/phobos.jpg",
+    search: "Search Phobos: Stickney, Hall…",
+    mapName: "Map of Phobos",
+    hint: "Click a dot to stand at that place (craters, the poles, under Mars), or anywhere else for that exact spot. The side always facing Mars is in the middle. Scroll or pinch to zoom, and drag to move around. Phobos is a lumpy 27 km long, drawn here as if it were round. The shading shows where it is night right now: a day on Phobos lasts 7 hours 39 minutes.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("phobos", ms) }],
+  },
+  deimos: {
+    sites: DEIMOS_SITES,
+    siteAt: deimosSiteAt,
+    placeName: deimosPlaceName,
+    map: "textures/deimos.jpg",
+    search: "Search Deimos: Voltaire, Swift…",
+    mapName: "Map of Deimos",
+    hint: "Click a dot to stand at that place (its two named craters, the poles, under Mars), or anywhere else for that exact spot. The side always facing Mars is in the middle. Scroll or pinch to zoom, and drag to move around. Deimos is a lumpy 16 km long, drawn here as if it were round, and its southern part was hardly photographed. The shading shows where it is night right now: a day on Deimos lasts 30 hours.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("deimos", ms) }],
   },
 };

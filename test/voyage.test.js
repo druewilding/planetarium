@@ -189,6 +189,63 @@ describe("glide between the planets", () => {
   });
 });
 
+describe("glide between a planet and its moons", () => {
+  const ms = Date.parse("2026-12-07T20:00:00Z");
+  /** From `km` over the middle of Phobos's side facing Mars to `toKm` over the place on Mars below it, or back. */
+  const between = (from, to) => {
+    const start = positionOn(from, 0, 0, ms, WORLDS[from].heights.leave);
+    const under = placeUnder(to, start, ms);
+    return {
+      from: { world: from, lat: 0, lon: 0 },
+      to: { world: to, lat: under.lat, lon: under.lon },
+      km: WORLDS[from].heights.leave,
+      toKm: WORLDS[to].heights.glideEnd,
+    };
+  };
+  const fromMars = (pos) => km(pos, WORLDS.mars.centre(ms));
+
+  it("comes straight down to Mars from Phobos, never diving below where it ends and bouncing back up", () => {
+    const t = between("phobos", "mars");
+    let last = Infinity;
+    for (let s = 0; s <= 1.0001; s += 0.01) {
+      const r = fromMars(glide(t, s, ms).pos);
+      expect(r).toBeLessThan(last + 1);
+      expect(r).toBeGreaterThan(WORLDS.mars.radiusKm + t.toKm - 1);
+      last = r;
+    }
+    expect(glide(t, 1, ms).world).toBe("mars");
+  });
+
+  it("goes round Mars between Phobos and Deimos, never through it, wherever they are", () => {
+    const from = Date.parse("2026-01-01T00:00:00Z");
+    for (let t = from; t < from + 30 * 3600000; t += 15 * 60000) {
+      const trip = {
+        from: { world: "phobos", lat: 0, lon: 180 },
+        to: { world: "deimos", lat: 0, lon: 0 },
+        km: WORLDS.phobos.heights.rise, // (from up above it: from anywhere over it, the same)
+        toKm: WORLDS.deimos.heights.glideEnd,
+      };
+      // (Finely: crossing Mars takes only a sliver of the glide.)
+      for (let s = 0; s <= 1.0001; s += 0.004) {
+        const r = km(glide(trip, s, t).pos, WORLDS.mars.centre(t));
+        expect(r, `${new Date(t).toISOString()} at ${s.toFixed(2)}`).toBeGreaterThan(WORLDS.mars.radiusKm);
+      }
+    }
+  });
+
+  it("goes straight out to Phobos from Mars", () => {
+    const t = between("mars", "phobos");
+    let last = 0;
+    for (let s = 0; s <= 1.0001; s += 0.01) {
+      const r = fromMars(glide(t, s, ms).pos);
+      expect(r).toBeGreaterThan(last - 1);
+      last = r;
+    }
+    expect(glide(t, 1, ms).world).toBe("phobos");
+    expect(glide(t, 1, ms).km).toBeCloseTo(WORLDS.phobos.heights.glideEnd, 0);
+  });
+});
+
 describe("enlargedOnArrival", () => {
   it("is as big as far-off bodies are drawn where the glide starts, and its true size where it ends", () => {
     expect(enlargedOnArrival(1e6, 3.4, 4)).toBeCloseTo(3.4, 6);

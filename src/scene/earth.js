@@ -33,7 +33,7 @@ const HAZE_BRIGHT = 0.3;
 const HAZE_KM = 6;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos"), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus is drawn as the top of its clouds, the
  * globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
@@ -45,9 +45,10 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   // (Venus: its globe is the top of its clouds, with a haze over them. See the limb, below.)
   const cloudy = !!WORLDS[world].clouds;
   const radiusKm = globeRadiusKm(world);
-  // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon.
-  // (Nothing from Mercury: it has no moon.)
-  const otherKm = companion ? WORLDS[companion.toLowerCase()].radiusKm : 0;
+  // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
+  // Mars from Phobos and Deimos. (Nothing from Mercury: it has no moon.)
+  const shade = WORLDS[world].orbits ?? companion;
+  const otherKm = shade ? WORLDS[shade.toLowerCase()].radiusKm : 0;
   const uniforms = {
     ...shared,
     uDay: { value: null },
@@ -67,7 +68,13 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     uAirless: { value: airless ? 1 : 0 },
     uTexScale: { value: 1 / mapMean },
     uMapSize: { value: new THREE.Vector2(2048, 1024) },
-    uEarthshine: { value: 0 }, // light from the Earth on the Moon's night side, lux
+    uEarthshine: { value: 0 }, // light from the Earth on the Moon's night side, lux (or Mars's, on its moons)
+    // Where that light comes from (world frame): none, and it's taken as from you, as the
+    // Earth's nearly is, seen from near it.
+    uShineDir: { value: new THREE.Vector3() },
+    // How much brighter it's shown than it is (see EARTHSHINE_SEEN): Mars's light on its
+    // moons is bright enough to show as it is.
+    uShineSeen: { value: EARTHSHINE_SEEN },
     uStarlit: { value: 0 }, // how bright its night side is, lit by the stars (cd/m², as seen: Venus's clouds)
     // The eye adapts to a bright globe in a dark sky, as to the Moon from the Earth:
     // how much to dim it by (1, when it's what the eye's adapted to anyway).
@@ -108,6 +115,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
       uniform float uTexScale;
       uniform vec2 uMapSize;
       uniform float uEarthshine;
+      uniform vec3 uShineDir;
+      uniform float uShineSeen;
       uniform float uStarlit;
       uniform float uLocal;
       uniform float uAlpha;
@@ -285,10 +294,11 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
           float ci = max(sun, 0.0);
           float ce = max(dot(n, -d), 0.0);
           float ls = 2.0 * ci / (ci + ce + 1e-4);
+          float cm = dot(uShineDir, uShineDir) > 0.5 ? max(dot(n, uShineDir), 0.0) : ce; // (facing the Earth, or Mars)
           // (The earthshine as the eye sees it, beside the sunlit part: the eye adapts to the
           // two separately, as it does seeing the dark side of a crescent Moon from home,
           // so it's a faint glow wherever the Moon is in the view.)
-          vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(n) + uEarthshine * ce * ${EARTHSHINE_SEEN.toFixed(1)});
+          vec3 M = rock * ${(FULL_MOON_LUMINANCE / SUNLIGHT).toExponential()} * (uSunE * ls * sunShowing(n) + uEarthshine * cm * uShineSeen);
           // (By starlight, on the night side: as faint as the dark sky, whatever the eye's adapted to.)
           vec3 tone = rock / max(dot(rock, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
           vec3 N = tone * uStarlit * (1.0 - smoothstep(-0.1, 0.05, sun));
@@ -617,7 +627,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
    * sunFull: sunE with nothing in front of the Sun, and trueHeight: how high you really
    * are, when it's drawn bigger (both for the red ring round the Earth);
    * sunDist: to the Sun, and moonPos: the other one (the Moon, or the Earth) from
-   * its centre (world frame), both in its radii. earthshine: on the Moon, lux. starlit: its
+   * its centre (world frame), both in its radii. earthshine: on the Moon, lux (Mars's light,
+   * on its moons, coming from `shineDir`, world frame). starlit: its
    * night side by starlight (cd/m², as seen).
    * alpha: how far it's faded in (a world you're flying to: see arriving in main.js).
    * look: the middle of your view (a world direction), pxRad: how much of it a
@@ -636,6 +647,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     sunDist,
     moonPos,
     earthshine = 0,
+    shineDir = null,
+    shineSeen = EARTHSHINE_SEEN,
     starlit = 0,
     local = 1,
     alpha = 1,
@@ -644,6 +657,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     halfFov = Math.PI / 4,
   }) {
     uniforms.uEarthshine.value = earthshine;
+    uniforms.uShineSeen.value = shineSeen;
+    if (shineDir) uniforms.uShineDir.value.copy(shineDir);
+    else uniforms.uShineDir.value.set(0, 0, 0);
     uniforms.uStarlit.value = starlit;
     uniforms.uLocal.value = local;
     uniforms.uAlpha.value = alpha;
