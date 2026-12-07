@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { computeSky } from "../src/astro.js";
-import {
-  DEIMOS_SITES,
-  deimosPlaceName,
-  marsFrom,
-  marsshineLux,
-  PHOBOS_SITES,
-  phobosPlaceName,
-} from "../src/marsmoons.js";
+import { DEIMOS_SITES, deimosPlaceName, PHOBOS_SITES, phobosPlaceName } from "../src/marsmoons.js";
 import { PLACES } from "../src/places.js";
+import { planetFrom, planetshineLux } from "../src/planetshine.js";
 import { fromTheMoon, moonEventsBetween, moonOffset, moonsOf } from "../src/satellites.js";
 import { riseSetOn, towardsFrom } from "../src/sites.js";
 import { isPlanetWorld, planetAbove, positionOn, surfaceDirection, surfaceFrame, theWorld } from "../src/worlds.js";
@@ -106,8 +100,8 @@ describe("standing on Phobos and Deimos", () => {
     let best = { lux: 0 };
     for (let t = ms; t < ms + 8 * 3600000; t += 600000) {
       const pos = positionOn("phobos", 0, 0, t, 0.002);
-      const mars = marsFrom(pos, t);
-      const lux = marsshineLux(mars);
+      const mars = planetFrom("mars", pos, t);
+      const lux = planetshineLux("mars", mars);
       if (lux > best.lux) best = { lux, phase: mars.phaseAngle };
     }
     expect(best.phase).toBeLessThan(30);

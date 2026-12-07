@@ -3,6 +3,8 @@
 // Sun and the Earth are overhead.
 
 import { A } from "./astro.js";
+import { EUROPA_SITES, europaPlaceName, europaSiteAt } from "./europa.js";
+import { IO_SITES, ioPlaceName, ioSiteAt } from "./io.js";
 import { JUPITER_SITES, jupiterPlaceName, jupiterSiteAt } from "./jupiter.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
 import { MARS_SITES, marsPlaceName, marsSiteAt } from "./mars.js";
@@ -50,6 +52,9 @@ const KINDS = {
   mesa: "Hill",
   ridge: "Ridge",
   region: "Region",
+  ring: "Impact rings",
+  chaos: "Chaos",
+  macula: "Dark spot",
   storm: "Storm",
   belt: "Belt",
   zone: "Zone",
@@ -161,5 +166,32 @@ export const PLACES = {
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("jupiter", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("jupiter", ms) },
     ],
+  },
+  // (Its map is the USGS's, from Galileo's and Voyager's pictures, with Galileo's colour.
+  // Its volcanoes change it from year to year. Jupiter is always overhead at 0° N 0° E,
+  // the middle of the map, which is one of its sites.)
+  io: {
+    sites: IO_SITES,
+    siteAt: ioSiteAt,
+    placeName: ioPlaceName,
+    map: "textures/io.jpg",
+    search: "Search Io: Loki, Pele…",
+    mapName: "Map of Io",
+    hint: "Click a dot to stand at that place (volcanoes, mountains, under Jupiter, the poles), or anywhere else for that exact spot. The side always facing Jupiter is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Galileo’s and Voyager’s pictures, up to 2001: Io’s volcanoes have changed it since. The shading shows where it is night right now: a day on Io lasts 42 hours.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("io", ms) }],
+  },
+  // (Its map is the USGS's, from Galileo's and Voyager's pictures, in grey: only a few
+  // of Galileo's were in colour. Its south pole was never photographed.)
+  europa: {
+    sites: EUROPA_SITES,
+    siteAt: europaSiteAt,
+    placeName: europaPlaceName,
+    map: "textures/europa.jpg",
+    search: "Search Europa: Pwyll, Conamara Chaos…",
+    mapName: "Map of Europa",
+    hint: "Click a dot to stand at that place (craters, impact scars, patches of chaos, dark spots, under Jupiter, the poles), or anywhere else for that exact spot. The side always facing Jupiter is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Galileo’s and Voyager’s pictures, in grey: the sharp patches are where Galileo looked closely, and its south pole was never photographed. The long dark lines are its cracks and ridges. The shading shows where it is night right now: a day on Europa lasts three and a half days.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("europa", ms) }],
   },
 };

@@ -35,3 +35,15 @@ export const JUPITER_POLAR_KM = 66854;
 // that size, for something to stand on (see WORLDS.jupiter).
 export const JUPITER_CORE_KM = 10000;
 export const JUPITER_DAY_DAYS = 0.41358; // (9 hours 56 minutes: the shortest day of any planet)
+
+// Io, the innermost of Jupiter's four big moons: its mean radius (it's a little
+// stretched towards Jupiter, by 15 km), and a day, sunrise to sunrise. It keeps one
+// face to Jupiter, so it turns once each time round it, in 42 hours 28 minutes; going
+// round the Sun with Jupiter adds about a minute to that.
+export const IO_RADIUS_KM = 1821.6;
+export const IO_DAY_DAYS = 1.769861; // (42 hours 29 minutes)
+
+// Europa, the next one out: smaller than the Moon, an ice shell over an ocean. It
+// keeps one face to Jupiter too, going round in 3 days 13 hours.
+export const EUROPA_RADIUS_KM = 1560.8;
+export const EUROPA_DAY_DAYS = 3.554094; // (3 days 13 hours 18 minutes)

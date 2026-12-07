@@ -1,17 +1,16 @@
 // Standing on Phobos or Deimos, Mars's two little moons: the places on them worth
-// knowing, and the light Mars throws on them. Latitudes and longitudes are as the
-// IAU's gazetteer of planetary names has them (east longitudes, from −180° to 180°;
-// 0° N 0° E is the middle of the side that always faces Mars); `km` is how big a
-// place is across. Both are lumpy, but here they're taken as round, their mean size.
+// knowing (the light Mars throws on them is in planetshine.js). Latitudes and
+// longitudes are as the IAU's gazetteer of planetary names has them (east
+// longitudes, from −180° to 180°; 0° N 0° E is the middle of the side that always
+// faces Mars); `km` is how big a place is across. Both are lumpy, but here they're
+// taken as round, their mean size.
 //
 // Most of Phobos's names come from Gulliver's Travels (1726): in it, Jonathan Swift
 // has the astronomers of the flying island Laputa find two moons of Mars, 151 years
 // before Asaph Hall did.
 
-import { A, AU_KM, D2R, SUN_ILLUMINANCE } from "./astro.js";
-import { DEIMOS_RADIUS_KM, MARS_RADIUS_KM, PHOBOS_RADIUS_KM } from "./constants.js";
+import { DEIMOS_RADIUS_KM, PHOBOS_RADIUS_KM } from "./constants.js";
 import { placeNameFrom, siteAt } from "./sites.js";
-import { WORLDS } from "./worlds.js";
 
 /** Their shapes (km across, the longest way, along their orbit, and up through their poles), how far out from Mars's middle they go round (km), and their pull at the ground (times the Earth's). */
 export const MARS_MOON_FACTS = {
@@ -296,41 +295,3 @@ export const phobosSiteAt = (lat, lon) => siteAt(PHOBOS_SITES, PHOBOS_RADIUS_KM,
 export const phobosPlaceName = (lat, lon) => placeNameFrom(PHOBOS_SITES, PHOBOS_RADIUS_KM, lat, lon);
 export const deimosSiteAt = (lat, lon) => siteAt(DEIMOS_SITES, DEIMOS_RADIUS_KM, lat, lon);
 export const deimosPlaceName = (lat, lon) => placeNameFrom(DEIMOS_SITES, DEIMOS_RADIUS_KM, lat, lon);
-
-// Mars sends back about 17% of the sunlight that falls on it, full (its geometric albedo).
-const MARS_ALBEDO = 0.17;
-
-/**
- * Mars as seen from `pos` (J2000, AU, from the Earth's centre) at `ms`: { phaseAngle
- * (degrees: 0 is full), km (to its centre), sunAU (its distance from the Sun), dir
- * (a unit vector to it, J2000) }.
- */
-export function marsFrom(pos, ms) {
-  const t = A.MakeTime(new Date(ms));
-  const m = WORLDS.mars.centre(ms);
-  const toMars = { x: m.x - pos.x, y: m.y - pos.y, z: m.z - pos.z };
-  const e = A.HelioVector(A.Body.Earth, t);
-  const sun = { x: -(e.x + m.x), y: -(e.y + m.y), z: -(e.z + m.z) }; // (from Mars)
-  const r = Math.hypot(toMars.x, toMars.y, toMars.z);
-  const s = Math.hypot(sun.x, sun.y, sun.z);
-  const cos = -(toMars.x * sun.x + toMars.y * sun.y + toMars.z * sun.z) / (r * s);
-  return {
-    phaseAngle: Math.acos(Math.max(-1, Math.min(1, cos))) / D2R,
-    km: r * AU_KM,
-    sunAU: s,
-    dir: { x: toMars.x / r, y: toMars.y / r, z: toMars.z / r },
-  };
-}
-
-/**
- * Light from Mars on its moons (lux, on a surface facing it), as earthshine on the
- * Moon (see lunar.js): a lit sphere at its phase. From the middle of Phobos's near
- * side, a full Mars gives over a thousand lux, as much as a dull, overcast day at
- * home, so its nights there are bright.
- */
-export function marsshineLux(mars) {
-  const a = mars.phaseAngle * D2R;
-  const phase = (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI;
-  const sunlight = SUN_ILLUMINANCE / (mars.sunAU * mars.sunAU);
-  return sunlight * MARS_ALBEDO * (MARS_RADIUS_KM / mars.km) ** 2 * phase;
-}

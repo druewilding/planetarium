@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, or in Jupiter) at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Io, Europa, or in Jupiter) at any moment, or lift off above it. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -45,14 +45,15 @@ first.
   `overlays.eqj`, which turns with the sky. The world frame is the horizon: y up, −z north, x east.
 - **Real brightness:** everything is in cd/m² and lux, and the eye adapts (`exposure`). Whether anything faint shows
   comes from the sky's brightness right behind it: Schaefer's limiting magnitude for points, and surface contrast with
-  Ricco's area for extended things (`deepsky.js`).
+  Ricco's area for extended things (`deepsky.js`). With no air (or Atmosphere off), the eye adapts to the sunlit
+  ground, as bright as the world's `rock` (`groundAlbedo`: no darker than the Earth's, as drawn), so pale Io doesn't glare white.
 - **JavaScript and GLSL twins:** the same sums live in JS (for labels, picking, the info panel) and in shaders (for
   drawing): `airmass` and `limitingMag` in `deepsky.js` and `glsl.SEEING`, `seeing()` and `scene/deepsky.js`, the
   projection in `projection.js` and `glsl.PROJECTION`, the red ring round the Earth in `eclipses.js` (`ringLight`) and
   `bentSun` in `scene/earth.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
-  from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos and Jupiter now, other worlds later).
-- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos" or "jupiter". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
+  from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Io and Europa now, other worlds later).
+- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io" or "europa". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
   zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
   applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
   From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet
@@ -61,20 +62,21 @@ first.
   and the Moon in `sky.far`, drawn as planets are. A planet with moons of its own (Mars, Jupiter: `moons` in its `WORLDS`
   entry) has them overhead: `moonsOf` treats the planet you're on (`underfoot`) as the ground, not a disc beside
   them, `updateNearMoons` draws them as lumpy ellipsoids (`shapeKm` in `satellites.js`), and `moonsOverSun` takes
-  what they cover out of the Sun's light. A planet's moon you can stand on (Phobos, Deimos: `orbits` and `satellite`
-  in its `WORLDS` entry, `planetAbove`) is out among the planets too (`isPlanetWorld`): its centre and axes come
+  what they cover out of the Sun's light. A planet's moon you can stand on (Phobos, Deimos, Io, Europa: `orbits` and `satellite`
+  in its `WORLDS` entry, `planetAbove`, `MOON_WORLDS`) is out among the planets too (`isPlanetWorld`): its centre and axes come
   from its orbit (`moonOffset` in `satellites.js`; x towards the planet, as the IAU's longitudes have it), and the
   planet it goes round, a quarter of the sky from Phobos, is drawn as that planet's globe at true size (never
   enlarged: `shownRadius`), not a disc; it hides what's behind it (`behindPlanetAbove`, and close up `satelliteGeometry`
-  works with true angles), can cover the Sun (`skyFromPlanet`), lights the ground (`marsshineLux` in `marsmoons.js`)
-  and helps set the eye. The moon you stand on is `underfoot` in `moonsOf`. Place names scale with the world's size
+  works with true angles), can cover the Sun (`skyFromPlanet`), lights the ground (`planetshineLux` in `planetshine.js`)
+  and helps set the eye. Its globe's radius there is `globeRadiusKm` (Jupiter's clouds, not its core). The card's
+  text for each such moon is data (`ON_MOON_WORLD`, `FROM_SIBLING` in `ui/info.js`), so a new one is mostly an entry there, with its sites file, map and `SEARCH` and `SIBLING_SEARCH` (its globe is made from `MOON_WORLDS`). The moon you stand on is `underfoot` in `moonsOf`. Place names scale with the world's size
   (`siteAt`). Each world's settings are in its `WORLDS` entry (whether it's `airless`, its `albedo`
   from above, how high you go over it, `heights`, and how long its `day` is), so a new world is mostly one entry
   there. `airless()` in `main.js` (`hasAir` in `worlds.js`) is for anything about air: the black sky by day, twilight,
   refraction, the eye set by the ground, the haze. `offEarth()` is for whatever only makes sense on the Earth (its
   terrain, light pollution, the Sun's path today (off it, `updateDayPath` draws it through a whole day there), Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
   rest. Rise and set off the Earth come from `riseSetOn` in `sites.js`; each world's places and map are in
-  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`, `marsmoons.js`, `jupiter.js`). Each world with air has its own entry in
+  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`, `marsmoons.js`, `jupiter.js`, `io.js`, `europa.js`). Each world with air has its own entry in
   `ATMOSPHERES` (`scene/atmosphere.js`): Mars's dust scatters differently in each colour (`mie`, `mieExtinction` and
   `mieG` can each be one number or three). The sky texture is half floats (at most 65,504 cd/m²), so an atmosphere whose sky gets brighter than that sets `store` to keep it smaller there (Mars: an eighth), and `skyAt` scales it back up. Flights between the planets swing round the Sun (`voyage.js`). On the way, the world ahead is drawn as its own globe long before you change over to it (`arriving` in `main.js`: enlarged like a planet's disc, easing to true size slowly enough that it never shrinks on screen (`enlargedOnArrival`), cross-faded from its point, lit as it will be close up), so nothing swaps; and far from the Earth (`OUT_AU`), `computeSky` places bodies by the light reaching you there, not the Earth.
 - **Clouds** (`clouds()` in `main.js`: a world's `clouds` deck, Venus's `VENUS_CLOUDS` in `clouds.js` and
@@ -111,7 +113,10 @@ first.
   sky from your spot on the ground (`skyFromGround`) for what's up and when it rises, but distances, sizes and
   brightness in its Facts come from where you really are (`here`, via `fromYou` in `info.js`). `computeSky` with
   `above` corrects the Moon's and planets' brightness for the viewpoint (astronomy-engine's `Illumination` is
-  geocentric).
+  geocentric). Rising, the land sinks (`sinkLand`) and fades into the globe below (`landFall`): hills as if all at
+  their typical distance, flat ground to the globe's own horizon (`belowRadius`), so the two meet as one fades;
+  `uSunk` makes the shaders use the sunk edge (`landAlt`) with no hills too. Globes are drawn on shells whose
+  distance decides what's in front (`shellOrder` in `earth.js`): a planet with moons is behind the moons' globes.
 - **Brave adds noise to pixels read through a canvas.** Never read data images that way: PNG tiles are decoded by
   hand (`png.js`). (Averaging a picture is fine: `earth.js` reads the day map at 1° for the eye's adaptation.)
 - **The Earth close up** (`earthpatch.js`, `scene/earthpatch.js`): an 8 × 8 patch of NASA GIBS tiles (Blue Marble,

@@ -25,8 +25,8 @@ import { jupiterDepthText, jupiterHeightNote, kmText, overJupiter } from "./jupi
 import { createLightPollution } from "./lightpollution.js";
 import { readLink, writeLink } from "./link.js";
 import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
-import { marsFrom, marsshineLux } from "./marsmoons.js";
 import { PLACES } from "./places.js";
+import { planetFrom, planetshineLux } from "./planetshine.js";
 import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
 import { approachPoint, approachShare, arrivalView, rideFrame } from "./ride.js";
 import {
@@ -114,6 +114,7 @@ import {
   landFall,
   latLonOf,
   litPartInView,
+  MOON_WORLDS,
   nextHeight,
   placeUnder,
   planetAbove,
@@ -289,6 +290,7 @@ async function main() {
     // The land's skyline, for every sky shader (see glsl.LAND).
     uHorizon: { value: createSkylineTexture() },
     uTerrain: { value: 0 },
+    uSunk: { value: 0 }, // 1 while the land's sunk below you, rising: its skyline counts with no hills too
     uSeeThrough: { value: 0 },
   };
 
@@ -415,11 +417,11 @@ async function main() {
   scene.add(mercuryGlobe.mesh);
   const marsGlobe = createEarth(shared, glsl, { world: "mars" });
   scene.add(marsGlobe.mesh);
-  // Phobos and Deimos seen from above them (taken as round). (Standing on one, Mars is
-  // the globe in the sky, so its map's wanted too.)
-  const phobosGlobe = createEarth(shared, glsl, { world: "phobos" });
-  const deimosGlobe = createEarth(shared, glsl, { world: "deimos" });
-  scene.add(phobosGlobe.mesh, deimosGlobe.mesh);
+  // The planets' moons you can stand on (Phobos and Deimos, taken as round, Io, Europa)
+  // seen from above them. (Standing on one, its planet is the globe in the sky, so its
+  // map's wanted too.)
+  const moonGlobes = Object.fromEntries(MOON_WORLDS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
+  for (const g of Object.values(moonGlobes)) scene.add(g.mesh);
   // Jupiter seen from above: the top of its clouds, from Hubble's map.
   const jupiterGlobe = createEarth(shared, glsl, { world: "jupiter" });
   scene.add(jupiterGlobe.mesh);
@@ -430,9 +432,8 @@ async function main() {
     const g = {
       mercury: mercuryGlobe,
       mars: marsGlobe,
-      phobos: phobosGlobe,
-      deimos: deimosGlobe,
       jupiter: jupiterGlobe,
+      ...moonGlobes,
     }[to];
     if (!g) return;
     worldMaps[to] ??= loadTexture(PLACES[to].map)
@@ -1106,8 +1107,9 @@ async function main() {
       : `Rise straight up from where you’re standing, high above ${name}`;
     layersPanel.setPlace(
       up ? "space" : offEarth() ? "moon" : "ground",
-      // (On Mars, its two little moons; on Jupiter, its many.)
-      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : null),
+      // (On Mars, its two little moons; on Jupiter, its many; on one of their moons, the
+      // others, enlarged as the Sun is, so passing close by it they can seem to cover it.)
+      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : WORLDS[world].orbits ? "other moons" : null),
       hasAir(world),
       clouds() ? WORLDS[world].name : false,
       WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)
@@ -1826,9 +1828,8 @@ async function main() {
     mercury: mercuryGlobe,
     venus: venusGlobe,
     mars: marsGlobe,
-    phobos: phobosGlobe,
-    deimos: deimosGlobe,
     jupiter: jupiterGlobe,
+    ...moonGlobes,
   };
   const globe = () => globes[world];
   /**
@@ -1975,22 +1976,23 @@ async function main() {
       const c = WORLDS.mars.centre(clock.ms);
       aim(marsGlobe, "mars", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
     }
-    // Phobos or Deimos below you, up above it: dark rock, in Mars's shadow now and then,
-    // and on its side facing Mars, lit by Mars.
-    for (const id of ["phobos", "deimos"]) {
+    // A planet's moon below you, up above it (Phobos, Deimos, Io, Europa): in its planet's shadow
+    // now and then, and on its side facing the planet, lit by it.
+    for (const id of MOON_WORLDS) {
       const g = globes[id];
       g.mesh.visible = (world === id && isAloft() && aloft.km > 0.005) || fadingIn(id);
       if (!g.mesh.visible) continue;
       const bright = WORLDS[id].albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
       const c = WORLDS[id].centre(clock.ms);
-      const mars = marsFrom(c, clock.ms);
-      aim(g, id, c, WORLDS.mars.centre(clock.ms), {
+      const planet = planetAbove(id);
+      const p = planetFrom(planet, c, clock.ms);
+      aim(g, id, c, WORLDS[planet].centre(clock.ms), {
         sunE: sky.sun.illuminance,
         airGlow: 0,
         local,
-        earthshine: marsshineLux(mars),
-        shineDir: toVector3(mars.dir).applyMatrix4(frame).normalize(),
+        earthshine: planetshineLux(planet, p),
+        shineDir: toVector3(p.dir).applyMatrix4(frame).normalize(),
         shineSeen: 1,
       });
     }
@@ -2015,9 +2017,11 @@ async function main() {
         }
       );
     }
-    // Jupiter's clouds below you, up above them: as Venus's, with its big moons' shadows on them.
+    // Jupiter's clouds below you, up above them: as Venus's, with its big moons' shadows on
+    // them. (Or, from Io, overhead, true to size, 19° across.)
+    const jupiterAbove = planetAbove(world) === "jupiter";
     jupiterGlobe.mesh.visible =
-      (world === "jupiter" && isAloft() && aloft.km > WORLDS.jupiter.clouds.top) || fadingIn("jupiter");
+      (world === "jupiter" && isAloft() && aloft.km > WORLDS.jupiter.clouds.top) || jupiterAbove || fadingIn("jupiter");
     if (jupiterGlobe.mesh.visible) {
       const bright = WORLDS.jupiter.albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
@@ -2032,7 +2036,13 @@ async function main() {
         "jupiter",
         c,
         { x: 0, y: 0, z: 0 },
-        { sunE: sky.sun.illuminance, airGlow, local, starlit: WORLDS.jupiter.clouds.starlit, casters }
+        {
+          sunE: sky.sun.illuminance,
+          airGlow: jupiterAbove ? 0 : airGlow,
+          local,
+          starlit: WORLDS.jupiter.clouds.starlit,
+          casters,
+        }
       );
     }
   }
@@ -3583,6 +3593,10 @@ async function main() {
   // distance, so it keeps its shape as it drops (the real near ridges would drop
   // faster than the far mountains beside them, tearing the skyline into walls).
   // With no hills, the land meets the sky about 5 km away (the horizon, standing).
+  // Rising over it, though, its edge is the world's own: the horizon of the ball below
+  // you (see belowRadius), where its globe's edge is, so the two meet as one fades
+  // into the other. (Over the flat ground of Io, sinking as hills do, it would hang
+  // level for a while, half faded, with Jupiter showing through it.)
   const FLAT_KM = 5;
   const sunk = new Float32Array(SKYLINE_SAMPLES);
   let landSunk = false;
@@ -3607,8 +3621,9 @@ async function main() {
     sunkFor = { km, p };
     const d = typicalDistance(p);
     let top = -90;
+    const dip = -(90 - Math.max(0, aloft.belowRadius) * R2D);
     for (let j = 0; j < SKYLINE_SAMPLES; j++) {
-      sunk[j] = sinkAngle(p ? p.altitude[j] : 0, km, d);
+      sunk[j] = p ? sinkAngle(p.altitude[j], km, d) : dip;
       top = Math.max(top, sunk[j]);
     }
     ground.setSkylineAltitudes(sunk, Math.max(top, 0));
@@ -3618,6 +3633,14 @@ async function main() {
   // ---- Frame loop ----
   const ZENITH = new THREE.Vector3(0, 1, 0);
   const GROUND_ALBEDO = 0.11; // as drawn in bodies.js
+  /**
+   * How much light the ground you're on sends back, for the eye: at least the Earth's, as
+   * drawn, but on Io, with its pale sulphur, five times as much, which would glare white.
+   */
+  const groundAlbedo = () => {
+    const rock = WORLDS[world].rock;
+    return rock ? Math.max(GROUND_ALBEDO, 0.2126 * rock[0] + 0.7152 * rock[1] + 0.0722 * rock[2]) : GROUND_ALBEDO;
+  };
   let last = performance.now();
   let firstFrame = true;
   let lastNight = -1;
@@ -3762,9 +3785,11 @@ async function main() {
     const moonE = offEarth() ? 0 : sky.moon.illuminance;
     const earthshine = onMoon() ? earthshineLux(earthFrom(youFromEarth(), clock.ms)) : 0;
     // (On Phobos or Deimos, Mars lights the ground as the Earth does the Moon's, but far more:
-    // a full Mars overhead on Phobos, as much as a dull day at home.)
-    const marsAbove = planetAbove(world) === "mars" ? sky.planets.find(isPlanetAbove) : null;
-    const marsshine = marsAbove ? marsshineLux(marsFrom(youFromEarth(), clock.ms)) : 0;
+    // a full Mars overhead on Phobos, as much as a dull day at home. On Io, Jupiter.)
+    const planetUp = planetAbove(world) ? sky.planets.find(isPlanetAbove) : null;
+    const planetshine = planetUp
+      ? planetshineLux(planetAbove(world), planetFrom(planetAbove(world), youFromEarth(), clock.ms))
+      : 0;
     atmosphere.render(sky.sun.trueDir, sunE * skyFade * direct, sky.moon.trueDir, moonE * skyFade, ambient);
 
     // Eye adaptation from the average sky brightness.
@@ -3794,7 +3819,7 @@ async function main() {
       moonE * Math.max(0, sky.moon.trueDir.y) * mean(tMoon) * overHills(sky.moon) +
       (onMoon() ? earthshine * Math.max(0, sky.earth.trueDir.y) : 0) +
       // (However much of it is up: at Phobos's poles, half of it, though its middle's on the horizon.)
-      (marsAbove ? marsshine * risenSun(marsAbove.alt, marsAbove.angularRadius * R2D) : 0);
+      (planetUp ? planetshine * risenSun(planetUp.alt, planetUp.angularRadius * R2D) : 0);
     const groundE = groundLight(sunE);
     // Eye adaptation, worked out fresh every frame (no lag, so changing the time
     // never makes the sky dip and then brighten back). Adapting to the average
@@ -3813,7 +3838,7 @@ async function main() {
     const groundShare = (skylineAlt(view.state.az) - lowest) / view.state.fov;
     const groundHold = 1 - smooth(2, 40, km);
     if ((!layers.atmosphere || airless()) && layers.ground && groundHold > 0) {
-      groundAdapt = 3 * ((GROUND_ALBEDO * groundE) / Math.PI) * groundGlare(view.state.fov, groundShare);
+      groundAdapt = 3 * ((groundAlbedo() * groundE) / Math.PI) * groundGlare(view.state.fov, groundShare);
     }
     // Up high, the eye adapts to the sunlit Earth as much of it as fills the view
     // (look away from it into the black, and the stars come out).
@@ -3865,12 +3890,13 @@ async function main() {
       }
     }
     // From Phobos or Deimos, Mars hangs huge in the sky, and sets the eye as the world below
-    // you does from up above it. (In full sunlight, even with the Sun behind Mars from here.
-    // Only while any of it's up: with the ground turned off, too.)
-    const marsUp = marsAbove && (isAloft() || marsAbove.alt + marsAbove.angularRadius * R2D > 0);
-    if (marsUp && !behindLand(marsAbove.dir, marsAbove.angularRadius * R2D))
+    // you does from up above it (and Jupiter, from Io). (In full sunlight, even with the Sun
+    // behind it from here. Only while any of it's up: with the ground turned off, too.)
+    const planetSeen = planetUp && (isAloft() || planetUp.alt + planetUp.angularRadius * R2D > 0);
+    if (planetSeen && !behindLand(planetUp.dir, planetUp.angularRadius * R2D))
       earthLight +=
-        ((WORLDS.mars.albedo * sky.sun.illuminance) / Math.PI) * inView(marsAbove.angularRadius, marsAbove.trueDir);
+        ((WORLDS[planetAbove(world)].albedo * sky.sun.illuminance) / Math.PI) *
+        inView(planetUp.angularRadius, planetUp.trueDir);
     adapt += earthLight;
     // (Letting go of the ground evenly in brightness, a ratio at a time, as the eye does.)
     if (groundAdapt > adapt) adapt = (groundAdapt + 0.5) ** groundHold * (adapt + 0.5) ** (1 - groundHold) - 0.5;
@@ -3916,6 +3942,7 @@ async function main() {
     // below, the land fades into the Earth beneath (and the other way coming down).
     const fall = landFall(world, km);
     ground.mesh.visible = fall < 1;
+    shared.uSunk.value = isAloft() && fall < 1 ? 1 : 0;
     if (isAloft() && fall < 1) sinkLand(km);
     else if (landSunk && !isAloft()) {
       landSunk = false;

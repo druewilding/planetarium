@@ -14,7 +14,7 @@
 import { Vector3 } from "three";
 
 import { A, altAz, AU_KM, D2R, planetPole, PLANETS, SUN_RADIUS_KM, sunVisibleFraction } from "./astro.js";
-import { DEIMOS_RADIUS_KM, PHOBOS_RADIUS_KM } from "./constants.js";
+import { DEIMOS_RADIUS_KM, EUROPA_RADIUS_KM, IO_RADIUS_KM, PHOBOS_RADIUS_KM } from "./constants.js";
 import { ELARA, HIMALIA } from "./moon-states.js";
 
 // H: brightness (absolute magnitude) at 1 AU from the Sun and from you; albedo: how
@@ -30,7 +30,7 @@ const JUPITER_MOONS_DEFS = [
     id: "Io",
     name: "Io",
     key: "io",
-    radiusKm: 1821.6,
+    radiusKm: IO_RADIUS_KM,
     H: -1.68,
     albedo: 0.63,
     periodDays: 1.769,
@@ -41,7 +41,7 @@ const JUPITER_MOONS_DEFS = [
     id: "Europa",
     name: "Europa",
     key: "europa",
-    radiusKm: 1560.8,
+    radiusKm: EUROPA_RADIUS_KM,
     H: -1.41,
     albedo: 0.67,
     periodDays: 3.551,

@@ -132,13 +132,14 @@ vec4 projectView(vec4 viewPos) {
 export const LAND = /* glsl */ `
 uniform sampler2D uHorizon;
 uniform float uTerrain;
+uniform float uSunk;
 uniform float uSeeThrough;
 
 // Skyline altitude (radians) towards a direction; 0 for a flat horizon.
 float landAlt(vec3 d) {
   float az = atan(d.x, -d.z);
   float s = texture2D(uHorizon, vec2(fract(az / 6.28318530718 + 0.5 / ${SKYLINE_SAMPLES}.0), 0.5)).r;
-  return radians(s) * step(0.001, uTerrain);
+  return radians(s) * step(0.001, max(uTerrain, uSunk));
 }
 
 // 1 when looking through see-through ground (below the land), else 0.
