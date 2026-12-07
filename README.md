@@ -460,7 +460,7 @@ planetarium/
 │   ├── jupiter.js         # in Jupiter: its places and bands, its days and years, and what's at each depth
 │   ├── io.js              # on Io: its places, its size and pull
 │   ├── europa.js          # on Europa: its places, its size and pull
-│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on Io)
+│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on Io and Europa)
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
 │   ├── jupiterair.js      # Jupiter's air: its clouds, the dark below them, and the glow all the way to the core
 │   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead

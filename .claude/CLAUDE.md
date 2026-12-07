@@ -46,7 +46,7 @@ first.
 - **Real brightness:** everything is in cd/m² and lux, and the eye adapts (`exposure`). Whether anything faint shows
   comes from the sky's brightness right behind it: Schaefer's limiting magnitude for points, and surface contrast with
   Ricco's area for extended things (`deepsky.js`). With no air (or Atmosphere off), the eye adapts to the sunlit
-  ground, as bright as the world's `rock` (`groundAlbedo`: no darker than the Moon's), so pale Io doesn't glare white.
+  ground, as bright as the world's `rock` (`groundAlbedo`: no darker than the Earth's, as drawn), so pale Io doesn't glare white.
 - **JavaScript and GLSL twins:** the same sums live in JS (for labels, picking, the info panel) and in shaders (for
   drawing): `airmass` and `limitingMag` in `deepsky.js` and `glsl.SEEING`, `seeing()` and `scene/deepsky.js`, the
   projection in `projection.js` and `glsl.PROJECTION`, the red ring round the Earth in `eclipses.js` (`ringLight`) and

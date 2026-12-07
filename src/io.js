@@ -42,7 +42,7 @@ export const IO_SITES = [
     kind: "point",
     lat: 0,
     lon: 180,
-    note: "The middle of the side that always faces away from Jupiter: from here Jupiter is never seen, and nothing ever covers the Sun.",
+    note: "The middle of the side that always faces away from Jupiter: from here Jupiter is never seen, and it never covers the Sun.",
   },
   {
     id: "north",

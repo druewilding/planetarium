@@ -974,7 +974,7 @@ export function createInfo({
     return html;
   }
 
-  /** The Sun from Phobos, Deimos or Io: as from its planet, but in a black sky, with the planet to hide it. */
+  /** The Sun from Phobos, Deimos, Io or Europa: as from its planet, but in a black sky, with the planet to hide it. */
   function sunOnMoonWorld(s, full) {
     const sun = s.sky.sun;
     const covered = 1 - sun.visibleFraction;
@@ -1251,7 +1251,7 @@ export function createInfo({
     };
   }
 
-  // ---------------------------------------------------------------- On Phobos, Deimos and Io
+  // ---------------------------------------------------------------- On Phobos, Deimos, Io and Europa
   // Moons you can stand on: their planet hangs huge and still in the sky over the side
   // facing it, and everything else wheels past behind it, once every 7 hours 39 minutes
   // on Phobos, every 42 hours on Io.
@@ -1333,11 +1333,11 @@ export function createInfo({
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
   const planetSizeText = (id) =>
     id === "Jupiter"
-      ? `${sig(JUPITER_EQUATOR_KM * 2, 4).toLocaleString("en-GB")} km across the equator`
+      ? `${sig(JUPITER_EQUATOR_KM * 2, 4)} km across the equator`
       : `${sig(MARS_RADIUS_KM * 2, 4)} km across`;
   const planetSpinText = (id) => (id === "Jupiter" ? hoursText(JUPITER_SPIN_DAYS) : spinText());
 
-  /** The moon you're standing on itself (Phobos, Deimos, Io). */
+  /** The moon you're standing on itself (Phobos, Deimos, Io, Europa). */
   function moonWorldUnderfoot(s) {
     const { spot, sky } = s;
     const w = WORLDS[s.standingOn];
@@ -1352,14 +1352,14 @@ export function createInfo({
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
         <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"} · ${side}</dd>
-        <dt>From the middle</dt><dd>${sig(distanceOn(w.radiusKm, spot, { lat: 0, lon: 0 }), 2).toLocaleString("en-GB")} km from 0° N 0° E, under ${planet}</dd>
+        <dt>From the middle</dt><dd>${sig(distanceOn(w.radiusKm, spot, { lat: 0, lon: 0 }), 2)} km from 0° N 0° E, under ${planet}</dd>
       </dl>
       ${siteNote(s)}
       <div class="section"><h4>Facts</h4><dl>
         <dt>Size</dt><dd>${size} km${facts.size.length === 1 ? " across" : ""}${facts.lumpy ? " (drawn here as if it were round)" : ""}</dd>
         <dt>Gravity</dt><dd>${facts.gravity}</dd>
         <dt>Escape speed</dt><dd>${facts.escape}</dd>
-        <dt>From ${planet}’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - planetKm, 2).toLocaleString("en-GB")} km above its ${planet === "Jupiter" ? "clouds" : "ground"}</dd>
+        <dt>From ${planet}’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - planetKm, 2)} km above its ${planet === "Jupiter" ? "clouds" : "ground"}</dd>
         <dt>Goes round ${planet} in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>A day</dt><dd>${hoursText(w.day.days)}, sunrise to sunrise</dd>
       </dl>
@@ -1380,7 +1380,7 @@ export function createInfo({
     const days = WORLDS[s.standingOn].day.days;
     html += `<div class="section"><h4>Facts</h4><dl>
         <dt>Across the sky</dt><dd>${across.toFixed(0)}°, ${Math.round(across / 0.52)} times as wide as the full Moon from home</dd>
-        <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3).toLocaleString("en-GB")} km to its middle</dd>
+        <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3)} km to its middle</dd>
         <dt>Size</dt><dd>${planetSizeText(p.id)}</dd>
         <dt>Turns once in</dt><dd>${planetSpinText(p.id)}</dd>
       </dl>
@@ -1401,7 +1401,7 @@ export function createInfo({
     },
     io: {
       Europa:
-        "From Io, Europa is a white disc: at its nearest, over the far side of Io from Jupiter, it’s a little wider than the full Moon from home, and at its furthest, beyond Jupiter, a fifth as wide. Io goes round twice for each time Europa does, so Europa drifts slowly back across the sky, rising and setting every three and a half days.",
+        "From Io, Europa is a white disc: at its nearest, over the far side of Io from Jupiter, it’s a little wider than the full Moon from home, and at its furthest, beyond Jupiter, a third as wide. Io goes round twice for each time Europa does, so Europa drifts slowly back across the sky, rising and setting every three and a half days.",
       Ganymede:
         "From Io, Ganymede, the biggest moon in the Solar System, is a disc patched dark and light: at its nearest, over the far side of Io from Jupiter, about as wide as the full Moon from home. Io goes round four times for each time Ganymede does, so Ganymede rises and sets about every two and a third days.",
       Callisto:
@@ -1409,7 +1409,7 @@ export function createInfo({
       Amalthea:
         "From Io, Amalthea is a small dark red sliver that never strays more than 26° from Jupiter: it goes round closer in, and faster, crossing in front of Jupiter one way and going behind it the other about every 16 hours.",
       Thebe:
-        "From Io, Thebe is a faint star that never strays more than 32° from Jupiter, swinging from one side of it to the other and back about every 18 hours.",
+        "From Io, Thebe is a faint star that never strays more than 32° from Jupiter, swinging from one side of it to the other and back about every 26 hours.",
     },
     europa: {
       Io: "From Europa, Io never strays more than 39° from Jupiter: it goes round closer in, twice for each time Europa does, swinging from one side of Jupiter to the other and back every three and a half days. At its nearest, crossing in front of Jupiter, it’s one and a half times as wide as the full Moon from home, yellow and orange, its volcanoes’ dark spots just big enough to make out; then it goes behind Jupiter.",
@@ -1438,14 +1438,14 @@ export function createInfo({
       <div class="section"><h4>Facts</h4><dl>
         <dt>Brightness</dt><dd>mag ${f.mag.toFixed(1)}</dd>
         <dt>Apparent size</dt><dd>${seen < 1 ? `${(seen * 60).toFixed(0)}″` : seen < 60 ? `${seen.toFixed(1)}′` : `${(seen / 60).toFixed(2)}°`}</dd>
-        <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3).toLocaleString("en-GB")} km</dd>
+        <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3)} km</dd>
         <dt>Goes round ${m.parent} in</dt><dd>${periodText(m.def.periodDays)}</dd>
-        <dt>Size</dt><dd>${m.def.shapeKm ? `${sig(2 * a, 3)} × ${sig(2 * b, 3)} × ${sig(2 * c, 3)} km` : `${sig(m.def.radiusKm * 2, 4).toLocaleString("en-GB")} km across`}</dd>
+        <dt>Size</dt><dd>${m.def.shapeKm ? `${sig(2 * a, 3)} × ${sig(2 * b, 3)} × ${sig(2 * c, 3)} km` : `${sig(m.def.radiusKm * 2, 4)} km across`}</dd>
       </dl>
       ${note ? `<p class="note">${note}</p>` : ""}</div>`;
   }
 
-  /** The overview, standing on Phobos, Deimos or Io. */
+  /** The overview, standing on Phobos, Deimos, Io or Europa. */
   function moonWorldOverview(s) {
     const { sky, spot } = s;
     const planet = planetAboveOf(s);
