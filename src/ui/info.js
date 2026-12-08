@@ -2243,7 +2243,7 @@ export function createInfo({
   const MOONS_NOTE = {
     Mars: "Mars has just these two little moons. They’re so small, and so close to bright Mars, that they’re hard to see even in a big telescope.",
     Jupiter:
-      "Jupiter has nearly a hundred known moons. The planetarium has the four big Galilean moons, little Amalthea and Thebe close in (lost in Jupiter’s glare in all but big telescopes) and Himalia and Elara far out: the rest are far too faint to see without a very big telescope.",
+      "Jupiter has at least 115 known moons. The planetarium has the four big Galilean moons, little Amalthea and Thebe close in (lost in Jupiter’s glare in all but big telescopes) and Himalia and Elara far out: the rest are far too faint to see without a very big telescope.",
     Saturn:
       "Saturn has nearly three hundred known moons. Only its seven big, round ones are in the planetarium: the rest are small and faint, or lost in the glare of Saturn and its rings.",
     Uranus:
