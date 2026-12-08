@@ -160,3 +160,58 @@ describe("the Moon's orbit, seen from far off", () => {
     expect((closest * 180) / Math.PI).toBeLessThan(0.002);
   });
 });
+
+describe("a planet's orbit, seen from close by it", () => {
+  /**
+   * How far (degrees) the drawn line strays from where Mars really goes, seen from `you`
+   * (`km` from Mars's centre, along `d`), over the three days either side of now.
+   */
+  function strayFromMars(km, d) {
+    const orbits = createOrbits(shared, glsl);
+    const at = (ms) => A.HelioVector(A.Body.Mars, new Date(ms));
+    const mars = at(MS);
+    const earth = A.HelioVector(A.Body.Earth, new Date(MS));
+    const k = km / AU_KM;
+    const youSun = new Vector3(mars.x + k * d[0], mars.y + k * d[1], mars.z + k * d[2]);
+    orbits.update(MS, { x: youSun.x - earth.x, y: youSun.y - earth.y, z: youSun.z - earth.z }, { planetOrbits: true });
+    const line = orbits.layers.planetOrbits.children[3]; // (the Earth's, Mercury's, Venus's, then Mars's)
+    // Mars's true path, a minute apart, as directions from you.
+    const path = [];
+    for (let s = -3 * 86400; s <= 3 * 86400; s += 60) {
+      const p = at(MS + s * 1000);
+      path.push(new Vector3(p.x, p.y, p.z).sub(youSun).normalize());
+    }
+    const pos = line.geometry.attributes.position.array;
+    let worst = 0;
+    for (let i = 0; i < line.geometry.drawRange.count; i++) {
+      const v = new Vector3().fromArray(pos, i * 3).normalize();
+      // Its nearest point along the path, if it's beside this stretch of it.
+      let best = Infinity;
+      let near = -1;
+      for (let j = 0; j < path.length; j++) {
+        const a = v.angleTo(path[j]);
+        if (a < best) [best, near] = [a, j];
+      }
+      // (Not beside this stretch: another part of the orbit, further round.)
+      if (near <= 0 || near >= path.length - 1 || best > 5 * (Math.PI / 180)) continue;
+      // Off the arc between the path's points either side.
+      for (const j of [near - 1, near]) {
+        const n = path[j]
+          .clone()
+          .cross(path[j + 1])
+          .normalize();
+        const off = Math.asin(Math.abs(v.dot(n)));
+        best = Math.min(best, off);
+      }
+      worst = Math.max(worst, best);
+    }
+    return (worst * 180) / Math.PI;
+  }
+
+  test("from Phobos's height, it follows where Mars really goes, without corners", () => {
+    // (Each straight piece of the line may bend 0.05° from the curve: see MAX_BEND. Before, the
+    // curve through a point every two days was up to 15 km off, and the line strayed up to 0.14°.)
+    expect(strayFromMars(9400, [0, 0, 1])).toBeLessThan(0.08);
+    expect(strayFromMars(3000, [0.3, -0.5, 0.8])).toBeLessThan(0.08);
+  });
+});
