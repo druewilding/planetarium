@@ -75,6 +75,8 @@ const KINDS = {
   track: "Storm track",
   belt: "Belt",
   jet: "Jet stream",
+  cap: "Haze",
+  drift: "Cloud track",
   zone: "Zone",
   point: "",
 };
@@ -212,7 +214,7 @@ export const PLACES = {
     search: "Search Uranus: Polar cap, Berg…",
     mapName: "Map of Uranus’s clouds",
     hint: "Click a dot to go over that place (the poles, the cap of haze round the north pole, where storms have been seen), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Hubble’s map of the tops of the clouds from 2025, when only the north could be seen: the south, in a night decades long, is filled in from the north’s bands. The shading shows where it is night right now: a day on Uranus lasts 17 hours, but now much of the north has the Sun all day, and the south none.",
-    describe: (s) => (s.id === "cap" ? "Haze" : s.year ? `${KINDS[s.kind]} · ${s.year}` : KINDS[s.kind]),
+    describe: (s) => (s.year ? `${KINDS[s.kind]} · ${s.year}` : KINDS[s.kind]),
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("uranus", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("uranus", ms) },

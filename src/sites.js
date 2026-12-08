@@ -23,11 +23,14 @@ export function formatLatLon(lat, lon) {
  * At a landing or point (within a few km), on a crater (or a mountain or volcano),
  * near any of those, or a cliff or channel (`near` true), or else in a sea, plain,
  * basin or highland (taken as round: they roughly are), the smallest that holds
- * it. Null if none.
+ * it. A jet stream (`jet`) is a band all the way round, `km` wide, at its latitude;
+ * a polar cap (`cap`) is round, `km` across, and only near it a little past its edge.
+ * Null if none.
  */
 export function siteAt(sites, radiusKm, lat, lon) {
   const here = { lat, lon };
-  const d = (s) => distanceOn(radiusKm, here, s);
+  // (A jet stream runs all the way round: how far from it is how far north or south.)
+  const d = (s) => (s.kind === "jet" ? Math.abs(lat - s.lat) * D2R * radiusKm : distanceOn(radiusKm, here, s));
   // (How close is "at" or "near" a place: a few km, and 40 km, or on a world as small as
   // Phobos, about a kilometre, and a few km: there, near a crater is only a few km past its rim.)
   const atKm = Math.min(5, radiusKm / 10);
@@ -42,7 +45,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
   const narrow = (s) => s.kind === "catena" || s.kind === "stripe";
   const inReach = (s) => (narrow(s) ? Math.min(s.km / 2, nearKm) : s.km / 2);
   const inside = sites
-    .filter((s) => (isPeak(s) || narrow(s)) && d(s) <= inReach(s))
+    .filter((s) => (isPeak(s) || narrow(s) || s.kind === "jet" || s.kind === "cap") && d(s) <= inReach(s))
     .sort((a, b) => (narrow(a) && narrow(b) ? d(a) - d(b) : a.km - b.km));
   if (inside.length) return { site: inside[0], near: false };
   let best = null;
@@ -50,11 +53,13 @@ export function siteAt(sites, radiusKm, lat, lon) {
     const km = d(s);
     const peak = isPeak(s);
     const near =
-      s.kind === "landing" || peak
-        ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), nearKm < 40 ? (s.km ?? 0) / 2 + nearKm : Infinity)
-        : ["scarp", "channel", "chasma", "ridge", "catena", "stripe"].includes(s.kind)
-          ? s.km / 2 // (a long cliff: along it, roughly)
-          : 0;
+      s.kind === "cap"
+        ? s.km / 2 + Math.max(nearKm, s.km / 20) // (a little past its edge: its band's beyond that)
+        : s.kind === "landing" || peak
+          ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), nearKm < 40 ? (s.km ?? 0) / 2 + nearKm : Infinity)
+          : ["scarp", "channel", "chasma", "ridge", "catena", "stripe"].includes(s.kind)
+            ? s.km / 2 // (a long cliff: along it, roughly)
+            : 0;
     if (near > 0 && km <= near && (!best || km < best.km)) best = { km, site: s };
   }
   if (best) return { site: best.site, near: true };

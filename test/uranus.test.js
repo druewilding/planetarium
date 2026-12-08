@@ -168,10 +168,14 @@ describe("places on Uranus", () => {
   it("names a spot after the pole, the cap or the jet stream it's at or near, or else its region", () => {
     expect(uranusPlaceName(89.9999, 0)).toBe("North pole");
     expect(uranusPlaceName(80, 40)).toBe("Polar cap");
+    expect(uranusPlaceName(62, 40)).toBe("Polar cap");
+    expect(uranusPlaceName(centric(60), 60)).toBe("Northern jet stream");
+    expect(uranusPlaceName(centric(60), -100)).toBe("Northern jet stream");
+    expect(uranusPlaceName(56, 0)).toBe("Northern Mid-latitudes");
     expect(uranusPlaceName(0, 100)).toBe("Equatorial Region");
     expect(uranusPlaceName(-70, 0)).toBe("South Polar Region");
     expect(uranusPlaceName(30, 0)).toBe("Northern Mid-latitudes");
-    expect(uranusPlaceName(45, 0)).toBe("Near Polar cap");
+    expect(uranusPlaceName(50, 0)).toBe("Northern Mid-latitudes");
     expect(uranusBand(centric(65)).name).toBe("North Polar Region");
     expect(centric(90)).toBeCloseTo(90, 6);
     expect(centric(45)).toBeCloseTo(43.7, 1);
@@ -196,6 +200,7 @@ describe("places on Uranus", () => {
     expect(PLACES.uranus.describe(URANUS_SITES.find((s) => s.id === "cap"))).toBe("Haze");
     expect(PLACES.uranus.describe(URANUS_SITES.find((s) => s.id === "darkspot"))).toBe("Storm track · 2006");
     expect(PLACES.uranus.describe(URANUS_SITES.find((s) => s.id === "jet"))).toBe("Jet stream");
+    expect(PLACES.uranus.describe(URANUS_SITES.find((s) => s.id === "berg"))).toBe("Cloud track · 2005");
   });
 });
 

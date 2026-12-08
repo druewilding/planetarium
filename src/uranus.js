@@ -54,19 +54,20 @@ export function uranusBand(lat) {
 }
 
 /**
- * `kind`: storm (round a pole, its edge `km` across), track (a latitude a storm kept to:
- * its dot is anywhere along it, with the `year` it was last seen), jet (a jet stream all
- * the way round), zone (a band all the way round) or point.
+ * `kind`: cap (of haze, round a pole, `km` across), track (a latitude a storm kept to: its
+ * dot is anywhere along it, with the `year` it was last seen), drift (the same, for a
+ * bright cloud), jet (a jet stream all the way round, `km` wide), zone (a band all the way
+ * round) or point.
  */
 export const URANUS_SITES = [
   {
     id: "cap",
     name: "Polar cap",
-    kind: "storm",
+    kind: "cap",
     lat: 90,
     lon: 0,
-    km: 20000,
-    note: "A cap of bright haze over the north pole, out to about 55° N, that has grown thicker and brighter since 2014 as summer has come to the north: Hubble watches it every year. The south pole had one when Voyager 2 flew past in 1986, in the south’s summer. Its edge is a dark band, and along it small, bright clouds of methane ice come and go.",
+    km: 26500,
+    note: "A cap of bright haze over the north pole, out to about 60° N, that has grown thicker and brighter since 2014 as summer has come to the north: Hubble watches it every year. The south pole had one when Voyager 2 flew past in 1986, in the south’s summer. Its edge is a dark band, and along it small, bright clouds of methane ice come and go.",
   },
   {
     id: "north",
@@ -90,6 +91,7 @@ export const URANUS_SITES = [
     kind: "jet",
     lat: centric(60),
     lon: 60,
+    km: 1500,
     note: "The fastest wind on Uranus blows round here, at up to 900 km an hour, the way Uranus turns. Over the equator, the wind blows the other way, at a few hundred km an hour, as on Neptune: why the two ice giants’ winds are so alike, and so unlike Jupiter’s and Saturn’s, is still argued.",
   },
   {
@@ -104,7 +106,7 @@ export const URANUS_SITES = [
   {
     id: "berg",
     name: "Berg",
-    kind: "track",
+    kind: "drift",
     year: 2005,
     lat: centric(-34),
     lon: 0,
@@ -120,7 +122,7 @@ export const URANUS_SITES = [
   },
 ];
 
-/** The site you're at or near (a pole, the polar cap: see sites.js), or null. */
+/** The site you're at or near (a pole, the polar cap, the jet stream: see sites.js), or null. */
 export const uranusSiteAt = (lat, lon) => siteAt(URANUS_SITES, URANUS_RADIUS_KM, lat, lon);
 
 /** A name for a place on Uranus: the pole or cap it's at or near, or else the region it's in. */
@@ -139,7 +141,7 @@ const HEIGHT_NOTES = {
     "Thirty thousand kilometres above the clouds: Uranus is 55° across below you, smooth and blue-green, as Voyager 2 saw it in 1986.",
   "-2000": "Two thousand kilometres above the clouds: Uranus fills most of the sky below you.",
   "-100":
-    "Just above the clouds, under a deep blue-green sky: the methane in the air takes the red out of the sunlight. It’s −197 °C here, and higher up, at −224 °C, is the coldest air of any planet.",
+    "Just above the clouds, under a deep blue-green sky: the methane in the air takes the red out of the sunlight. It’s −197 °C at the cloud tops below you, and about −220 °C up here: near the coldest air of any planet, −224 °C, a little higher still.",
   5: "Into the top deck of clouds, of methane ice, at about −195 °C, in air a little thicker than at home: a thin, pale blue-green fog.",
   60: "In the thick deck of hydrogen sulphide ice, at about −155 °C, in air four and a half times as thick as at home: the gas that makes rotten eggs smell, found here in 2018 from the way it takes in sunlight.",
   180: "In a deck of ammonium hydrosulphide, at about −70 °C, in air thirty times as thick as at home: the sunlight is almost gone. No one has seen this deep into Uranus: from here on, it’s all worked out from models.",
