@@ -21,9 +21,12 @@ import {
   sunInConstellation,
 } from "../constellations.js";
 import { deepTimeNote, howToSee } from "../deepsky.js";
+import { DIONE_FACTS } from "../dione.js";
 import { lunarEclipsesFrom, nextTotalSolarEclipse, solarEclipsesFrom } from "../eclipses.js";
+import { ENCELADUS_FACTS } from "../enceladus.js";
 import { EUROPA_FACTS } from "../europa.js";
 import { GANYMEDE_FACTS } from "../ganymede.js";
+import { IAPETUS_FACTS } from "../iapetus.js";
 import { IO_FACTS } from "../io.js";
 import {
   JUPITER_APHELION_MKM,
@@ -64,8 +67,10 @@ import {
   MERCURY_SPIN_DAYS,
   MERCURY_YEAR_DAYS,
 } from "../mercury.js";
+import { MIMAS_FACTS } from "../mimas.js";
 import { PLACES } from "../places.js";
 import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
+import { RHEA_FACTS } from "../rhea.js";
 import {
   ECLIPSE_SEEN,
   fromTheMoon,
@@ -101,6 +106,7 @@ import {
 } from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
+import { TETHYS_FACTS } from "../tethys.js";
 import {
   dateSpanParts,
   formatDateTime,
@@ -111,6 +117,7 @@ import {
   formatYearDate,
   startOfLocalDay,
 } from "../timezone.js";
+import { TITAN_FACTS } from "../titan.js";
 import { planTonight } from "../tonight.js";
 import { VENUS_DAY_DAYS, VENUS_GROUND, VENUS_SPIN_DAYS, VENUS_YEAR_DAYS } from "../venus.js";
 import { isPlanetWorld, planetAbove, theWorld, WORLDS } from "../worlds.js";
@@ -451,6 +458,14 @@ export function createInfo({
     europa: { days: 4, stepHours: 0.2 },
     ganymede: { days: 8, stepHours: 0.4 },
     callisto: { days: 18, stepHours: 1 },
+    // (Saturn's: Mimas turns once in under a day, Titan in 16 days, Iapetus in 80.)
+    mimas: { days: 1, stepHours: 0.05 },
+    enceladus: { days: 1.5, stepHours: 0.08 },
+    tethys: { days: 2, stepHours: 0.1 },
+    dione: { days: 3, stepHours: 0.15 },
+    rhea: { days: 5, stepHours: 0.25 },
+    titan: { days: 17, stepHours: 1 },
+    iapetus: { days: 82, stepHours: 4 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
@@ -470,6 +485,15 @@ export function createInfo({
     europa: { days: 8, stepHours: 0.2 },
     ganymede: { days: 14, stepHours: 0.3 },
     callisto: { days: 14, stepHours: 0.3 },
+    // (Saturn's: from Mimas, Enceladus rises every three days; from Tethys and Dione, each
+    // other or Rhea about every week; from Titan and Iapetus, each other every 20 days.)
+    mimas: { days: 3.5, stepHours: 0.05 },
+    enceladus: { days: 5.5, stepHours: 0.08 },
+    tethys: { days: 6.5, stepHours: 0.1 },
+    dione: { days: 7.5, stepHours: 0.15 },
+    rhea: { days: 7.5, stepHours: 0.2 },
+    titan: { days: 21, stepHours: 0.5 },
+    iapetus: { days: 21, stepHours: 0.5 },
   };
   /** Where you are in Jupiter or Saturn: "60 km above the clouds", "150 km below the clouds", "At the core". */
   const depthText = (s, world = s.standingOn) => GIANT[world].depthText(s.heightKm ?? 0);
@@ -480,10 +504,12 @@ export function createInfo({
   /** The world you're on, by name: "Mercury", "Venus". */
   const worldName = (s) => WORLDS[s.standingOn].name;
   const clouded = (s) => cloudsHide(s.clouds, s.atmosphere);
-  /** A note that it can't be seen from here, for anything in the sky, in or under Venus's clouds. */
+  /** What wraps the world you're on: "clouds" (Venus, Jupiter, Saturn), or "haze" (Titan). */
+  const cloudWord = (s) => WORLDS[s.standingOn].clouds?.word ?? "clouds";
+  /** A note that it can't be seen from here, for anything in the sky, in or under Venus's clouds (or Titan's haze). */
   const behindClouds = (s, what = "it") =>
     clouded(s)
-      ? `<p class="note">You can’t see ${what} from ${s.clouds === "in" ? "in" : "under"} the clouds, which hide the whole sky: its place is marked all the same. ${s.clouds === "in" ? "Go up above them" : "Rise above the clouds"} to see it, or turn off Atmosphere in the layers.</p>`
+      ? `<p class="note">You can’t see ${what} from ${s.clouds === "in" ? "in" : "under"} the ${cloudWord(s)}, which ${cloudWord(s) === "haze" ? "hides" : "hide"} the whole sky: its place is marked all the same. ${s.clouds === "in" ? `Go up above ${cloudWord(s) === "haze" ? "it" : "them"}` : `Rise above the ${cloudWord(s)}`} to see it, or turn off Atmosphere in the layers.</p>`
       : "";
   const RADIUS_KM = { sun: SUN_RADIUS_KM, earth: EARTH_RADIUS_KM, moon: MOON_RADIUS_KM };
 
@@ -1005,7 +1031,7 @@ export function createInfo({
     return html;
   }
 
-  /** The Sun from Phobos, Deimos or one of Jupiter's big moons: as from its planet, but in a black sky, with the planet to hide it. */
+  /** The Sun from a planet's moon (Phobos, Io, Titan…): as from its planet, but in a black sky (on Titan, an orange one), with the planet to hide it. */
   function sunOnMoonWorld(s, full) {
     const sun = s.sky.sun;
     const covered = 1 - sun.visibleFraction;
@@ -1032,7 +1058,7 @@ export function createInfo({
       <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth</dd>
       <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
     </dl>
-    <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. With no air, the sky stays black all day, full of stars.</p>
+    <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. ${ON_MOON_WORLD[s.standingOn].daySky ?? "With no air, the sky stays black all day, full of stars."}</p>
     <p class="note">${ON_MOON_WORLD[s.standingOn].eclipses}</p></div>`;
     return html;
   }
@@ -1356,7 +1382,7 @@ export function createInfo({
     };
   }
 
-  // ---------------------------------------------------------------- On Phobos, Deimos and Jupiter's big moons
+  // ---------------------------------------------------------------- On Phobos, Deimos, and Jupiter's and Saturn's big moons
   // Moons you can stand on: their planet hangs huge and still in the sky over the side
   // facing it, and everything else wheels past behind it, once every 7 hours 39 minutes
   // on Phobos, every 42 hours on Io.
@@ -1465,6 +1491,122 @@ export function createInfo({
       eclipses:
         "For three years at a time, around the start of spring and of autumn on Jupiter, Callisto passes through Jupiter’s shadow every time round: then Jupiter covers the Sun for up to nearly five hours, in the middle of the day on the side facing Jupiter. For the three years in between, Jupiter’s tilt carries its shadow above or below Callisto, and the Sun never goes behind it.",
     },
+    mimas: {
+      size: MIMAS_FACTS.size,
+      orbitKm: MIMAS_FACTS.orbitKm,
+      gravity: "About a 150th of the Earth’s",
+      escape: `${MIMAS_FACTS.escapeMs} m/s, or ${(Math.round(MIMAS_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      about: [
+        "The smallest of Saturn’s round moons, a ball of ice 400 km across, battered all over by craters, and one of them, Herschel, a third as wide as Mimas itself. Under its ice there may be a young ocean: Cassini found Mimas rocks back and forth a little as it goes round, as it would if its ice floated on water.",
+        "It goes round just outside the rings, and its pull shapes them: anything at the outer edge of the B ring goes round exactly twice for each time Mimas does, and Mimas’s regular tugs keep the Cassini Division clear. Its pull on Tethys, and Tethys’s on it, swing it back and forth along its orbit, every 71 years.",
+      ],
+      hangs: "38° wide, seventy times the full Moon",
+      shine: "about as brightly as a dim room at home",
+      turning:
+        "Saturn turns much faster than Mimas goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are all but edge on from here, a thin line through it, and their shadow lies across its clouds.",
+      eclipses:
+        "For about six years around the start of spring and of autumn on Saturn, Mimas passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to two and a quarter hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. Around midsummer and midwinter, Saturn’s tilt carries its shadow above or below Mimas, and the Sun never goes behind it.",
+    },
+    enceladus: {
+      size: ENCELADUS_FACTS.size,
+      orbitKm: ENCELADUS_FACTS.orbitKm,
+      gravity: "About a 90th of the Earth’s",
+      escape: `${ENCELADUS_FACTS.escapeMs} m/s, or ${(Math.round(ENCELADUS_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      about: [
+        "A ball of ice 500 km across, the whitest thing in the Solar System: it sends back nearly all the sunlight that falls on it, as fresh snow does. Under its ice there’s an ocean of salty water, all the way round, kept from freezing by Saturn’s pull squeezing it. From cracks round its south pole, the tiger stripes, jets of water vapour and ice spray out into space, and some of it falls back as snow, so its ground is always fresh.",
+        "Cassini flew through the jets, and found salt, grains of rock, hydrogen and other chemicals of life in them: signs that the ocean’s floor is warm, with hot springs like those on the Earth’s sea floor, where life thrives. It’s one of the best places in the Solar System to look for life.",
+      ],
+      hangs: "29° wide, nearly sixty times the full Moon",
+      shine: "about as brightly as a dim room at home",
+      turning:
+        "Saturn turns much faster than Enceladus goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are edge on from here, a thin line through it, and their shadow lies across its clouds. Mimas, closer in, crosses in front of it, swinging from one side to the other every three days.",
+      eclipses:
+        "For about five years around the start of spring and of autumn on Saturn, Enceladus passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to two and a half hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. Around midsummer and midwinter, Saturn’s tilt carries its shadow above or below Enceladus, and the Sun never goes behind it.",
+    },
+    tethys: {
+      size: TETHYS_FACTS.size,
+      orbitKm: TETHYS_FACTS.orbitKm,
+      gravity: "About a 70th of the Earth’s",
+      escape: `${TETHYS_FACTS.escapeMs} m/s, or ${(Math.round(TETHYS_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      about: [
+        "A ball of nearly pure water ice, 1,060 km across, so light for its size that there can be hardly any rock in it. On the side it leads with is Odysseus, a crater two fifths as wide as Tethys; and a canyon, Ithaca Chasma, runs three quarters of the way round it.",
+        "Two little moons share its orbit, Telesto, 60° ahead of it, and Calypso, 60° behind, held there by Saturn’s pull and Tethys’s together.",
+      ],
+      hangs: "23° wide, 45 times the full Moon",
+      shine: "about as brightly as twilight at home, a little after sunset",
+      turning:
+        "Saturn turns much faster than Tethys goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Tethys’s orbit is tipped a degree to the rings, so they open a little, as a thin ellipse round it, and close again, each time round. Mimas and Enceladus, closer in, cross in front of it.",
+      eclipses:
+        "For about four years around the start of spring and of autumn on Saturn, Tethys passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to three hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. The rest of the time, Saturn’s tilt carries its shadow above or below Tethys, and the Sun never goes behind it.",
+    },
+    dione: {
+      size: DIONE_FACTS.size,
+      orbitKm: DIONE_FACTS.orbitKm,
+      gravity: "About a 40th of the Earth’s, a seventh of the Moon’s",
+      escape: `${DIONE_FACTS.escapeMs} m/s, or ${(Math.round(DIONE_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      about: [
+        "A ball of ice and rock 1,120 km across, cratered on the side it leads with, and streaked on the side it trails with by bright cliffs of ice, where its ground cracked and pulled apart. Deep under the ice there may be an ocean, perhaps a hundred kilometres down.",
+        "Two little moons share its orbit, Helene, 60° ahead of it, and Polydeuces, 60° behind. Cassini found a whiff of oxygen round it, far too thin to see, or breathe.",
+      ],
+      hangs: "18° wide, 35 times the full Moon",
+      shine: "about as brightly as twilight at home, soon after sunset",
+      turning:
+        "Saturn turns much faster than Dione goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are a thin, bright line across it, all but edge on. Mimas, Enceladus and Tethys, closer in, each cross in front of it.",
+      eclipses:
+        "For about three years around the start of spring and of autumn on Saturn, Dione passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to three and a quarter hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. The rest of the time, Saturn’s tilt carries its shadow above or below Dione, and the Sun never goes behind it.",
+    },
+    rhea: {
+      size: RHEA_FACTS.size,
+      orbitKm: RHEA_FACTS.orbitKm,
+      gravity: "About a 37th of the Earth’s, a sixth of the Moon’s",
+      escape: `${RHEA_FACTS.escapeMs} m/s, or ${(Math.round(RHEA_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      about: [
+        "Saturn’s second biggest moon, 1,530 km across, three quarters ice and a quarter rock, old and crowded with craters, with bright cliffs on the side it trails with, as on Dione. Cassini found a whiff of oxygen and carbon dioxide round it, far too thin to see.",
+        "Giovanni Cassini found it in 1672, the third of Saturn’s moons ever seen, after Titan and Iapetus.",
+      ],
+      hangs: "13° wide, 25 times the full Moon",
+      shine: "about as brightly as late twilight at home, when the streetlights come on",
+      turning:
+        "Saturn turns much faster than Rhea goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are a thin, bright line across it, opening a little and closing again as Rhea goes round. The four moons closer in each cross in front of it.",
+      eclipses:
+        "For about two years around the start of spring and of autumn on Saturn, Rhea passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to nearly four hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. The rest of the time, Saturn’s tilt carries its shadow above or below Rhea, and the Sun never goes behind it.",
+    },
+    titan: {
+      size: TITAN_FACTS.size,
+      orbitKm: TITAN_FACTS.orbitKm,
+      gravity: "About a seventh of the Earth’s, a little less than the Moon’s",
+      escape: `${TITAN_FACTS.escapeKms} km/s, or ${(Math.round(TITAN_FACTS.escapeKms * 36) * 100).toLocaleString("en-GB")} km/h`,
+      about: [
+        "Saturn’s biggest moon, bigger than the planet Mercury, and the only moon with thick air: nitrogen, as at home, half as thick again at the ground. It’s so cold, −179 °C, that methane plays the part water does on the Earth: it makes clouds, falls as rain, carves river valleys, and fills lakes and seas round the north pole. The ground is ice as hard as rock, strewn with dark sand that fell from the haze, blown into dunes round the equator.",
+        "An orange haze, made as sunlight breaks up the methane high up, hides the ground from outside: only radar and infrared cameras saw through it. ESA’s Huygens probe landed here in January 2005, the furthest landing ever made from the Earth, and NASA’s Dragonfly, a flying drone, is due here in the mid 2030s. Under the ice, deep down, there’s an ocean of salty water.",
+      ],
+      hangs: "nearly 6° wide, eleven times the full Moon",
+      planetNote:
+        "Titan keeps one face to Saturn, so from this side Saturn never moves in the sky: above the haze, it would hang nearly 6° wide, eleven times the full Moon from home. From the ground, though, the haze hides it completely, day and night: rise above the haze to see it.",
+      turning:
+        "Saturn turns much faster than Titan goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are a thin, bright line across it, opening a little and closing again as Titan goes round.",
+      daySky:
+        "Under the haze, the sky is a dim orange all day, and the Sun a small, dull orange disc in it; at night it’s dark, with no stars.",
+      eclipses:
+        "For about eleven months around the start of spring and of autumn on Saturn, Titan passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to nearly six hours, in the middle of the day on the side facing Saturn. For the rest of its 15-year seasons, Saturn’s tilt carries its shadow above or below Titan, and the Sun never goes behind it.",
+    },
+    iapetus: {
+      size: IAPETUS_FACTS.size,
+      orbitKm: IAPETUS_FACTS.orbitKm,
+      gravity: "About a 44th of the Earth’s",
+      escape: `${IAPETUS_FACTS.escapeMs} m/s, or ${(Math.round(IAPETUS_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      lumpy: true,
+      about: [
+        "Far out from Saturn, 1,470 km across and a little squashed, with two faces: the side it leads with as dark as coal, the rest as bright as snow. Dust from Saturn’s little outer moons sweeps onto the leading side; darkened, its ice warms in the sunshine and boils off, to freeze again on the colder, brighter side. Round its equator runs a ridge up to 20 km high, which gives it the look of a walnut.",
+        "Giovanni Cassini found it in 1671, and saw it only ever west of Saturn: he rightly guessed that one side was dark. Arthur C. Clarke’s novel 2001: A Space Odyssey sends its astronauts here.",
+      ],
+      hangs: "a little under 2° wide, nearly four times the full Moon",
+      shine: "about as brightly as the full Moon at home",
+      turning:
+        "Iapetus’s orbit is tipped 15° to the rings, so from here you see them open, a narrow ellipse round Saturn, from above for half of each time round, then from below. Saturn turns once in 10 and a half hours, its bands and storms carried across its face. Titan, the next moon in, swings from one side of Saturn to the other every 20 days.",
+      eclipses:
+        "Iapetus’s orbit is tipped so far that Saturn’s shadow nearly always misses it. Only a few times round, every 14 or 15 years, does it pass through it (in 2022, 2036 and 2052): then Saturn covers the Sun for up to ten hours, in the middle of the day on the side facing Saturn.",
+    },
   };
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
@@ -1521,12 +1663,13 @@ export function createInfo({
         <dt>Size</dt><dd>${planetSizeText(p.id)}</dd>
         <dt>Turns once in</dt><dd>${planetSpinText(p.id)}</dd>
       </dl>
-      <p class="note">${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and often goes behind it.</p>
+      <p class="note">${facts.planetNote ?? `${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and now and then goes behind it.`}</p>
       <p class="note">${facts.turning}</p></div>`;
     return html;
   }
 
   // Each moon from the one you're standing on: Mars's from each other, and Jupiter's from each of its big four.
+  // (Saturn's from each other are worked out from their orbits: see siblingNote.)
   const FROM_SIBLING = {
     phobos: {
       Deimos:
@@ -1583,6 +1726,71 @@ export function createInfo({
     },
   };
 
+  // How Saturn's moons look from each other, at their nearest (see siblingNote).
+  const SATURN_MOON_LOOKS = {
+    Mimas: "a grey-white disc",
+    Enceladus: "a brilliant white disc",
+    Tethys: "a white disc",
+    Dione: "a pale grey disc",
+    Rhea: "a pale grey disc",
+    Titan: "a dull orange ball",
+    Iapetus: "a disc, half bright and half dark",
+  };
+  /** How wide something `deg` across looks, beside the full Moon from home: "twice as wide as", "a third as wide as". */
+  function asWideAsTheMoon(deg) {
+    const r = deg / 0.52;
+    if (r >= 1.25) {
+      const halves = Math.round(r * 2) / 2;
+      const times = { 1.5: "one and a half times", 2: "twice" }[halves] ?? `${halves} times`;
+      return `${times} as wide as the full Moon from home`;
+    }
+    if (r >= 0.85) return "about as wide as the full Moon from home";
+    const FRACTIONS = [
+      [3 / 4, "three quarters"],
+      [2 / 3, "two thirds"],
+      [1 / 2, "half"],
+      [2 / 5, "two fifths"],
+      [1 / 3, "a third"],
+      [1 / 4, "a quarter"],
+      [1 / 5, "a fifth"],
+      [1 / 6, "a sixth"],
+      [1 / 8, "an eighth"],
+      [1 / 10, "a tenth"],
+      [1 / 15, "a fifteenth"],
+      [1 / 20, "a twentieth"],
+    ];
+    const [, words] = FRACTIONS.reduce((a, b) => (Math.abs(Math.log(b[0] / r)) < Math.abs(Math.log(a[0] / r)) ? b : a));
+    return `${words} as wide as the full Moon from home`;
+  }
+  /**
+   * One of Saturn's moons, from another: worked out from their orbits (there are 42
+   * pairs). One closer in swings from side to side of Saturn, crossing in front of it
+   * one way and going behind it the other; one further out rises and sets as yours laps
+   * it. Either way, how wide it is at its nearest, beside the full Moon from home.
+   */
+  function siblingNote(world, m) {
+    const you = SATELLITES.find((x) => x.id === WORLDS[world].satellite);
+    const a = you.orbit.a;
+    const b = m.def.orbit.a;
+    const lapDays = 1 / Math.abs(1 / m.def.periodDays - 1 / you.periodDays);
+    // (Roughly: "36 hours", "6 days 2 hours".)
+    const lap = lapDays < 2 ? `${Math.round(lapDays * 24)} hours` : periodText(lapDays);
+    const nearestKm = Math.abs(a - b);
+    const across = ((2 * m.def.radiusKm) / nearestKm) * R2D;
+    // (Under a minute of arc, the eye can't make it out as a disc.)
+    const looks =
+      across * 60 < 1
+        ? "a star, too small to see as a disc by eye"
+        : `${SATURN_MOON_LOOKS[m.id]}, ${asWideAsTheMoon(across)}`;
+    const from = `From ${WORLDS[world].name}`;
+    const haze = world === "titan" ? " From Titan’s ground, though, the haze hides it." : "";
+    if (b < a) {
+      const strays = Math.round(Math.asin(b / a) * R2D);
+      return `${from}, ${m.name} never strays more than ${strays}° from Saturn: it goes round closer in, swinging from one side of Saturn to the other and back every ${lap}, crossing in front of it one way and going behind it the other. At its nearest, in front of Saturn, it’s ${looks}.${haze}`;
+    }
+    return `${from}, ${m.name} is ${looks} at its nearest, over the far side of ${WORLDS[world].name} from Saturn. ${WORLDS[world].name} laps it every ${lap}, so it rises and sets every ${lap}.${haze}`;
+  }
+
   /** One moon of the planet, seen from the moon of it you're on: Deimos from Phobos, Europa from Io. */
   function moonFromMoon(s, m) {
     const toSun = s.sky.sun.vecAU.clone().sub(m.vecAU);
@@ -1590,7 +1798,8 @@ export function createInfo({
     const f = moonsOf(fromYou(s), m.parent).find((x) => x.id === m.id) ?? m; // (from where you really are)
     const [a, b, c] = m.def.shapeKm ?? [m.def.radiusKm, m.def.radiusKm, m.def.radiusKm];
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60;
-    const note = FROM_SIBLING[s.standingOn]?.[m.id];
+    const note =
+      FROM_SIBLING[s.standingOn]?.[m.id] ?? (m.parent === "Saturn" ? siblingNote(s.standingOn, m) : undefined);
     return `<dl>${position(m, null)}
         <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${m.light < 0.5 ? `, dark in ${m.parent}’s shadow` : ""}${m.behind ? `, behind ${m.parent}` : ""}</dd>
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, SIBLING_SEARCH[s.standingOn])}</dl>
@@ -2017,7 +2226,7 @@ export function createInfo({
     Jupiter:
       "Jupiter has nearly a hundred known moons. The planetarium has the four big Galilean moons, little Amalthea and Thebe close in (lost in Jupiter’s glare in all but big telescopes) and Himalia and Elara far out: the rest are far too faint to see without a very big telescope.",
     Saturn:
-      "Saturn has nearly three hundred known moons. Only the six brightest are in the planetarium: the rest are small and faint, or lost in the glare of Saturn and its rings.",
+      "Saturn has nearly three hundred known moons. Only its seven big, round ones are in the planetarium: the rest are small and faint, or lost in the glare of Saturn and its rings.",
     Uranus:
       "Uranus has nearly thirty known moons. Only the five big ones are in the planetarium: the rest are small, dark and far too faint.",
     Neptune:
@@ -2053,6 +2262,8 @@ export function createInfo({
     Phobos:
       "Mars’ bigger moon, a lumpy rock found by Asaph Hall in 1877. It goes round faster than Mars turns, so seen from Mars it rises in the west, and it’s slowly spiralling in.",
     Deimos: "Mars’ smaller, outer moon, found by Asaph Hall six days before Phobos, in 1877.",
+    Mimas:
+      "The smallest of Saturn’s round moons, with one huge crater, Herschel, a third as wide as itself, which makes it look like the Death Star from Star Wars. William Herschel found it in 1789.",
     Enceladus:
       "One of the whitest things in the Solar System: fresh snow from geysers at its south pole. William Herschel found it in 1789.",
     Tethys: "Found by Giovanni Cassini in 1684, with Dione.",
@@ -2115,6 +2326,8 @@ export function createInfo({
 
   // Saturn's moons as you see them from its clouds.
   const FROM_SATURN = {
+    Mimas:
+      "From the clouds Mimas is a small grey-white disc, a third as wide as the full Moon from home: the nearest of the big moons, 125,000 km above the clouds, just outside the rings. It goes round in under a day, so it rises about every 20 hours, and each time round it goes dark in Saturn’s shadow.",
     Enceladus:
       "From the clouds Enceladus is a small white disc, about a third as wide as the full Moon from home: the brightest thing in the Solar System, its fresh ice sending back nearly all the sunlight that falls on it. From cracks near its south pole, jets of water vapour and ice spray out from an ocean under its ice, and feed Saturn’s faint, wide E ring. It goes round in 33 hours, rising about every 16.",
     Tethys:

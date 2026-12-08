@@ -1,6 +1,6 @@
 // Moons of other planets: Mars' two little ones; Jupiter's four big ones, found by
 // Galileo in 1610, with little Amalthea and Thebe close in and Himalia and Elara far
-// out; Saturn's six brightest, Titan the biggest; Uranus' five big ones; Neptune's
+// out; Saturn's seven big ones, Titan the biggest; Uranus' five big ones; Neptune's
 // Triton; and Pluto's Charon.
 //
 // Nothing here assumes you're on the Earth. A moon is placed by where it is from
@@ -17,10 +17,17 @@ import { A, altAz, AU_KM, D2R, planetPole, PLANETS, SUN_RADIUS_KM, sunVisibleFra
 import {
   CALLISTO_RADIUS_KM,
   DEIMOS_RADIUS_KM,
+  DIONE_RADIUS_KM,
+  ENCELADUS_RADIUS_KM,
   EUROPA_RADIUS_KM,
   GANYMEDE_RADIUS_KM,
+  IAPETUS_RADIUS_KM,
   IO_RADIUS_KM,
+  MIMAS_RADIUS_KM,
   PHOBOS_RADIUS_KM,
+  RHEA_RADIUS_KM,
+  TETHYS_RADIUS_KM,
+  TITAN_RADIUS_KM,
 } from "./constants.js";
 import { ELARA, HIMALIA } from "./moon-states.js";
 
@@ -198,10 +205,39 @@ const ORBIT_MOONS_DEFS = [
     },
   },
   {
+    id: "Mimas",
+    name: "Mimas",
+    parent: "Saturn",
+    radiusKm: MIMAS_RADIUS_KM,
+    H: 3.3,
+    albedo: 0.962,
+    color: [0.93, 0.93, 0.93],
+    fitKm: 912,
+    // (Its pull on Tethys, and Tethys's on it, swing it back and forth along its orbit by
+    // 43° either way, every 71 years: a swing that isn't quite a sine, so two terms.)
+    orbit: {
+      pole: [40.6, 83.5],
+      a: 185535.1,
+      e: 0.019661,
+      i: 1.57322,
+      node: 173.0026,
+      nodeRate: -365.06744,
+      peri: 145.602,
+      periRate: 365.58555,
+      lon: 160.35181,
+      n: 381.994493175,
+      lonAccel: 0.02123,
+      libration: [
+        [43.443393, 25814.77, 140.77755],
+        [0.712001, 8600.729, 62.28459],
+      ],
+    },
+  },
+  {
     id: "Enceladus",
     name: "Enceladus",
     parent: "Saturn",
-    radiusKm: 252.1,
+    radiusKm: ENCELADUS_RADIUS_KM,
     H: 2.1,
     albedo: 1.375,
     color: [0.96, 0.98, 1.0],
@@ -225,7 +261,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Tethys",
     name: "Tethys",
     parent: "Saturn",
-    radiusKm: 531.1,
+    radiusKm: TETHYS_RADIUS_KM,
     H: 0.7,
     albedo: 1.229,
     color: [0.95, 0.95, 0.95],
@@ -249,7 +285,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Dione",
     name: "Dione",
     parent: "Saturn",
-    radiusKm: 561.4,
+    radiusKm: DIONE_RADIUS_KM,
     H: 0.8,
     albedo: 0.998,
     color: [0.94, 0.93, 0.92],
@@ -272,7 +308,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Rhea",
     name: "Rhea",
     parent: "Saturn",
-    radiusKm: 763.5,
+    radiusKm: RHEA_RADIUS_KM,
     H: 0.1,
     albedo: 0.949,
     color: [0.93, 0.92, 0.9],
@@ -295,7 +331,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Titan",
     name: "Titan",
     parent: "Saturn",
-    radiusKm: 2574.7,
+    radiusKm: TITAN_RADIUS_KM,
     H: -1.28,
     albedo: 0.22,
     color: [1.0, 0.76, 0.45],
@@ -318,7 +354,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Iapetus",
     name: "Iapetus",
     parent: "Saturn",
-    radiusKm: 734.3,
+    radiusKm: IAPETUS_RADIUS_KM,
     // One side is snow-bright, the side it leads with as dark as coal: brightest seen
     // from behind (west of Saturn), about this much fainter seen from the front.
     H: 0.8,

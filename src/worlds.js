@@ -1,6 +1,7 @@
 // The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, Mars's
 // little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
-// Io, Europa, Ganymede and Callisto, and Saturn (in it, too). Each has a centre (in
+// Io, Europa, Ganymede and Callisto, and Saturn (in it, too) and its seven big moons,
+// Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -15,7 +16,9 @@
 // longitudes (the IAU's gazetteer gives all four big moons' in west longitudes: here
 // they're turned round. Its downloadable files for Ganymede and Callisto are already
 // in east longitudes, from 0° to 360°). On Saturn, east longitudes, as its magnetic
-// field turns (System III), the frame Hubble's map of it is in.
+// field turns (System III), the frame Hubble's map of it is in. On Saturn's moons, as on
+// Jupiter's: 0° N 0° E faces Saturn, with east longitudes (the gazetteer's files are in
+// east longitudes, from 0° to 360°).
 
 import { Matrix4 } from "three";
 
@@ -26,11 +29,17 @@ import {
   CALLISTO_RADIUS_KM,
   DEIMOS_DAY_DAYS,
   DEIMOS_RADIUS_KM,
+  DIONE_DAY_DAYS,
+  DIONE_RADIUS_KM,
   EARTH_RADIUS_KM,
+  ENCELADUS_DAY_DAYS,
+  ENCELADUS_RADIUS_KM,
   EUROPA_DAY_DAYS,
   EUROPA_RADIUS_KM,
   GANYMEDE_DAY_DAYS,
   GANYMEDE_RADIUS_KM,
+  IAPETUS_DAY_DAYS,
+  IAPETUS_RADIUS_KM,
   IO_DAY_DAYS,
   IO_RADIUS_KM,
   JUPITER_CORE_KM,
@@ -41,13 +50,21 @@ import {
   MARS_RADIUS_KM,
   MERCURY_DAY_DAYS,
   MERCURY_RADIUS_KM,
+  MIMAS_DAY_DAYS,
+  MIMAS_RADIUS_KM,
   MOON_DAY_DAYS,
   PHOBOS_DAY_DAYS,
   PHOBOS_RADIUS_KM,
+  RHEA_DAY_DAYS,
+  RHEA_RADIUS_KM,
   SATURN_CORE_KM,
   SATURN_DAY_DAYS,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
+  TETHYS_DAY_DAYS,
+  TETHYS_RADIUS_KM,
+  TITAN_DAY_DAYS,
+  TITAN_RADIUS_KM,
   VENUS_DAY_DAYS,
   VENUS_RADIUS_KM,
 } from "./constants.js";
@@ -55,6 +72,7 @@ import { JUPITER_CLOUDS } from "./jupiterair.js";
 import { moonOffset, MOONS_OF } from "./satellites.js";
 import { SATURN_CLOUDS } from "./saturnair.js";
 import { earthAxes } from "./space.js";
+import { TITAN_HAZE } from "./titanair.js";
 
 /**
  * Which way a body is turned at an instant: its own axes (x out through
@@ -464,12 +482,146 @@ export const WORLDS = {
     heights: { rise: 5000, highest: 30000, glideEnd: 3000, leave: 100 },
     day: { days: CALLISTO_DAY_DAYS, stepHours: 1, markDays: 1 },
   },
+  // Mimas: the innermost of Saturn's big moons, 186,000 km from its middle, going round in
+  // under a day. Saturn hangs 38° across over the side facing it, its rings edge on.
+  mimas: {
+    id: "mimas",
+    name: "Mimas",
+    radiusKm: MIMAS_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Mimas",
+    centre: (ms) => moonCentre("Mimas", "saturn", ms),
+    axes: (ms) => lockedAxes("Mimas", ms),
+    airless: true,
+    albedo: 0.6,
+    rock: [0.62, 0.62, 0.6], // (grey-white ice, crowded with craters)
+    // (Saturn's pull outdoes its own only about 300 km up: as over Phobos, you can go higher, to see it whole)
+    heights: { rise: 300, highest: 3000, glideEnd: 200, leave: 20 },
+    day: { days: MIMAS_DAY_DAYS, stepHours: 0.1, markDays: 1 },
+  },
+  // Enceladus: 238,000 km out, going round in 33 hours. Saturn hangs 29° across over the side
+  // facing it. The jets from its south pole make a thin cloud round it, far too thin to see from the ground: no air.
+  enceladus: {
+    id: "enceladus",
+    name: "Enceladus",
+    radiusKm: ENCELADUS_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Enceladus",
+    centre: (ms) => moonCentre("Enceladus", "saturn", ms),
+    axes: (ms) => lockedAxes("Enceladus", ms),
+    airless: true,
+    albedo: 0.81,
+    rock: [0.92, 0.94, 0.96], // (fresh, brilliant white snow: the whitest ground in the Solar System)
+    // (Saturn's pull outdoes its own about 700 km up: you can go higher, to see it whole)
+    heights: { rise: 500, highest: 5000, glideEnd: 300, leave: 30 },
+    day: { days: ENCELADUS_DAY_DAYS, stepHours: 0.1, markDays: 1 },
+  },
+  // Tethys: 295,000 km out, going round in 45 hours. Saturn hangs 23° across over the side facing it.
+  tethys: {
+    id: "tethys",
+    name: "Tethys",
+    radiusKm: TETHYS_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Tethys",
+    centre: (ms) => moonCentre("Tethys", "saturn", ms),
+    axes: (ms) => lockedAxes("Tethys", ms),
+    airless: true,
+    albedo: 0.8,
+    rock: [0.85, 0.85, 0.84], // (nearly pure water ice)
+    // (Saturn's pull outdoes its own about 1,600 km up)
+    heights: { rise: 1000, highest: 8000, glideEnd: 600, leave: 50 },
+    day: { days: TETHYS_DAY_DAYS, stepHours: 0.2, markDays: 1 },
+  },
+  // Dione: 377,000 km out, going round in 2 days 18 hours. Saturn hangs 18° across over the side facing it.
+  dione: {
+    id: "dione",
+    name: "Dione",
+    radiusKm: DIONE_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Dione",
+    centre: (ms) => moonCentre("Dione", "saturn", ms),
+    axes: (ms) => lockedAxes("Dione", ms),
+    airless: true,
+    albedo: 0.6,
+    rock: [0.64, 0.63, 0.61], // (ice, a little darker on the side it trails with)
+    // (Saturn's pull outdoes its own about 2,700 km up)
+    heights: { rise: 1500, highest: 10000, glideEnd: 800, leave: 50 },
+    day: { days: DIONE_DAY_DAYS, stepHours: 0.25, markDays: 1 },
+  },
+  // Rhea: Saturn's second biggest moon, 527,000 km out, going round in four and a half days.
+  // Saturn hangs 13° across over the side facing it.
+  rhea: {
+    id: "rhea",
+    name: "Rhea",
+    radiusKm: RHEA_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Rhea",
+    centre: (ms) => moonCentre("Rhea", "saturn", ms),
+    axes: (ms) => lockedAxes("Rhea", ms),
+    airless: true,
+    albedo: 0.6,
+    rock: [0.64, 0.62, 0.59], // (old, cratered ice)
+    // (Saturn's pull outdoes its own about 5,000 km up)
+    heights: { rise: 2500, highest: 15000, glideEnd: 1200, leave: 80 },
+    day: { days: RHEA_DAY_DAYS, stepHours: 0.5, markDays: 1 },
+  },
+  // Titan: Saturn's biggest moon, 1,222,000 km out, going round in 16 days, under air
+  // half as thick again as the Earth's, and a haze that hides the ground (see titanair.js).
+  // Saturn hangs nearly 6° across over the side facing it, but from the ground the haze hides it.
+  titan: {
+    id: "titan",
+    name: "Titan",
+    radiusKm: TITAN_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Titan",
+    centre: (ms) => moonCentre("Titan", "saturn", ms),
+    axes: (ms) => lockedAxes("Titan", ms),
+    albedo: 0.22, // (the haze's top)
+    rock: [0.16, 0.13, 0.1], // (dark, damp sand and pebbles of ice, as Huygens saw them)
+    clouds: TITAN_HAZE,
+    // (Well short of where Saturn's pull outdoes its own, about 50,000 km out from its middle.)
+    // Down through the haze: above it, in its top, where Huygens opened its parachute, at
+    // the cold top of the lower air, out of the bottom of the haze, and near the ground.
+    heights: {
+      rise: 350,
+      highest: 40000,
+      glideEnd: 3000,
+      leave: 400,
+      arrive: 350,
+      stops: [1, 10, 30, 45, 150, 250, 350],
+    },
+    day: { days: TITAN_DAY_DAYS, stepHours: 2, markDays: 2 },
+  },
+  // Iapetus: far out, 3,561,000 km from Saturn's middle, going round in 79 days, on an
+  // orbit tipped 15° to the rings. Saturn hangs under 2° across over the side facing it.
+  iapetus: {
+    id: "iapetus",
+    name: "Iapetus",
+    radiusKm: IAPETUS_RADIUS_KM,
+    companion: null,
+    orbits: "Saturn",
+    satellite: "Iapetus",
+    centre: (ms) => moonCentre("Iapetus", "saturn", ms),
+    axes: (ms) => lockedAxes("Iapetus", ms),
+    airless: true,
+    albedo: 0.3,
+    rock: [0.3, 0.26, 0.22], // (its two sides: snow-white behind, coal-dark in front, where most places are)
+    // (Short of where Saturn's pull outdoes its own, about 35,000 km out from its middle)
+    heights: { rise: 3000, highest: 30000, glideEnd: 1500, leave: 100 },
+    day: { days: IAPETUS_DAY_DAYS, stepHours: 4, markDays: 4 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth, Venus, Mars, Jupiter and Saturn do; the Moon, Mercury and the moons don't). */
+/** Whether a world has air (the Earth, Venus, Mars, Jupiter, Saturn and Titan do; the Moon, Mercury and the other moons don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
@@ -478,10 +630,10 @@ export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
  */
 export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
 
-/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four): the planet it goes round's world ("mars"), or null. */
+/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
 
-/** The worlds that are a planet's moons (Phobos, Deimos, Io, Europa, Ganymede, Callisto). */
+/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
 /** The giant planets you can go into (Jupiter, Saturn): no ground, only air, squashed by their turning. */

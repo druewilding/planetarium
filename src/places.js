@@ -4,8 +4,11 @@
 
 import { A } from "./astro.js";
 import { CALLISTO_SITES, callistoPlaceName, callistoSiteAt } from "./callisto.js";
+import { DIONE_SITES, dionePlaceName, dioneSiteAt } from "./dione.js";
+import { ENCELADUS_SITES, enceladusPlaceName, enceladusSiteAt } from "./enceladus.js";
 import { EUROPA_SITES, europaPlaceName, europaSiteAt } from "./europa.js";
 import { GANYMEDE_SITES, ganymedePlaceName, ganymedeSiteAt } from "./ganymede.js";
+import { IAPETUS_SITES, iapetusPlaceName, iapetusSiteAt } from "./iapetus.js";
 import { IO_SITES, ioPlaceName, ioSiteAt } from "./io.js";
 import { JUPITER_SITES, jupiterPlaceName, jupiterSiteAt } from "./jupiter.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
@@ -19,7 +22,11 @@ import {
   phobosSiteAt,
 } from "./marsmoons.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "./mercury.js";
+import { MIMAS_SITES, mimasPlaceName, mimasSiteAt } from "./mimas.js";
+import { RHEA_SITES, rheaPlaceName, rheaSiteAt } from "./rhea.js";
 import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
+import { TETHYS_SITES, tethysPlaceName, tethysSiteAt } from "./tethys.js";
+import { TITAN_SITES, titanPlaceName, titanSiteAt } from "./titan.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
 
@@ -42,6 +49,7 @@ const KINDS = {
   landing: "Landing",
   crater: "Crater",
   sea: "Sea",
+  lake: "Lake",
   basin: "Basin",
   plain: "Plain",
   scarp: "Cliff",
@@ -61,6 +69,7 @@ const KINDS = {
   sulcus: "Grooved band",
   facula: "Pale patch",
   catena: "Crater chain",
+  stripe: "Tiger stripe",
   storm: "Storm",
   track: "Storm track",
   belt: "Belt",
@@ -242,5 +251,89 @@ export const PLACES = {
     hint: "Click a dot to stand at that place (impact scars, craters, a chain of craters, under Jupiter, the poles), or anywhere else for that exact spot. The side always facing Jupiter is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Galileo’s and Voyager’s pictures, in grey: the sharp patches are where Galileo looked closely, and its south pole was never photographed. The bright spots are the fresh ice of young craters. The shading shows where it is night right now: a day on Callisto lasts nearly 17 days.",
     describe: (s) => KINDS[s.kind],
     overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("callisto", ms) }],
+  },
+  // (Its map is NASA's, from Cassini's pictures, in grey: see tools/fetch-saturn-moon-maps.sh.)
+  mimas: {
+    sites: MIMAS_SITES,
+    siteAt: mimasSiteAt,
+    placeName: mimasPlaceName,
+    map: "textures/mimas.jpg",
+    search: "Search Mimas: Herschel, Arthur…",
+    mapName: "Map of Mimas",
+    hint: "Click a dot to stand at that place (Herschel, craters, valleys, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Cassini’s pictures, in grey. The shading shows where it is night right now: a day on Mimas lasts under 23 hours.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("mimas", ms) }],
+  },
+  // (The USGS's map, from Cassini's pictures, in grey.)
+  enceladus: {
+    sites: ENCELADUS_SITES,
+    siteAt: enceladusSiteAt,
+    placeName: enceladusPlaceName,
+    map: "textures/enceladus.jpg",
+    search: "Search Enceladus: Baghdad Sulcus, Ali Baba…",
+    mapName: "Map of Enceladus",
+    hint: "Click a dot to stand at that place (the tiger stripes the jets come from, grooved bands, plains, craters, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Cassini’s pictures, in grey: the tiger stripes are along the bottom edge, round the south pole. The shading shows where it is night right now: a day on Enceladus lasts 33 hours.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("enceladus", ms) }],
+  },
+  // (The USGS's map, from Cassini's pictures, in grey.)
+  tethys: {
+    sites: TETHYS_SITES,
+    siteAt: tethysSiteAt,
+    placeName: tethysPlaceName,
+    map: "textures/tethys.jpg",
+    search: "Search Tethys: Odysseus, Ithaca Chasma…",
+    mapName: "Map of Tethys",
+    hint: "Click a dot to stand at that place (Odysseus, the canyon Ithaca Chasma, craters, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Cassini’s pictures, in grey. The shading shows where it is night right now: a day on Tethys lasts 45 hours.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("tethys", ms) }],
+  },
+  // (The USGS's map, from Cassini's and Voyager's pictures, in grey.)
+  dione: {
+    sites: DIONE_SITES,
+    siteAt: dioneSiteAt,
+    placeName: dionePlaceName,
+    map: "textures/dione.jpg",
+    search: "Search Dione: Padua Chasmata, Evander…",
+    mapName: "Map of Dione",
+    hint: "Click a dot to stand at that place (bright ice cliffs, a long ridge, craters, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Cassini’s and Voyager’s pictures, in grey: the bright cliffs are on the right, on the side Dione trails behind it. The shading shows where it is night right now: a day on Dione lasts 2 days 18 hours.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("dione", ms) }],
+  },
+  // (The USGS's map, from Cassini's and Voyager's pictures, in grey.)
+  rhea: {
+    sites: RHEA_SITES,
+    siteAt: rheaSiteAt,
+    placeName: rheaPlaceName,
+    map: "textures/rhea.jpg",
+    search: "Search Rhea: Inktomi, Tirawa…",
+    mapName: "Map of Rhea",
+    hint: "Click a dot to stand at that place (Inktomi’s bright rays, old basins, ice cliffs, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Cassini’s and Voyager’s pictures, in grey. The shading shows where it is night right now: a day on Rhea lasts four and a half days.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("rhea", ms) }],
+  },
+  // (Cassini's near-infrared map of its ground, through the haze, from the USGS.)
+  titan: {
+    sites: TITAN_SITES,
+    siteAt: titanSiteAt,
+    placeName: titanPlaceName,
+    map: "textures/titan.jpg",
+    search: "Search Titan: Kraken Mare, Huygens…",
+    mapName: "Map of Titan",
+    hint: "Click a dot to stand at that place (where Huygens landed, the seas and lakes, dunes, craters, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s Cassini’s map of the ground in near-infrared light, which gets through the haze: no eye could see it from above. The dark patches round the equator are seas of dunes, the bright ones uplands; the seas of methane are in the far north. The shading shows where it is night right now: a day on Titan lasts 16 days.",
+    describe: (s) => (s.kind === "landing" ? `Landing · ${s.year}` : KINDS[s.kind]),
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("titan", ms) }],
+  },
+  // (The USGS's map, from Cassini's and Voyager's pictures, in grey.)
+  iapetus: {
+    sites: IAPETUS_SITES,
+    siteAt: iapetusSiteAt,
+    placeName: iapetusPlaceName,
+    map: "textures/iapetus.jpg",
+    search: "Search Iapetus: Cassini Regio, Turgis…",
+    mapName: "Map of Iapetus",
+    hint: "Click a dot to stand at that place (the dark side, the bright lands, the ridge round the equator, basins, under Saturn, the poles), or anywhere else for that exact spot. The side always facing Saturn is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Cassini’s and Voyager’s pictures, in grey: the dark side, on the left, is the side Iapetus leads with. The shading shows where it is night right now: a day on Iapetus lasts 80 days.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("iapetus", ms) }],
   },
 };

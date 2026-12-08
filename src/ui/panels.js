@@ -29,7 +29,7 @@ export const LAYER_GROUPS = [
         label: "Atmosphere",
         hint: (_other, clouded) =>
           clouded
-            ? `Turn off to clear away the air and ${clouded}’s clouds: a Moon-like black sky, and the stars`
+            ? `Turn off to clear away the air and ${clouded}: a Moon-like black sky, and the stars`
             : "Turn off to see a Moon-like black sky",
       },
       {
@@ -254,7 +254,7 @@ export function createLayersPanel({ onChange }) {
    */
   /**
    * `air`: on a world with air ("air" rows show there, on the ground too); `clouded`:
-   * on one wrapped in clouds, its name (Venus, Jupiter), for the hints that say what turning a layer off clears.
+   * on one wrapped in clouds, what they are (“Venus’s clouds”, “Titan’s haze”), for the hints that say what turning a layer off clears.
    */
   /** `huge`: a body huge in the sky that's never enlarged (Mars, from Phobos), or null. */
   function setPlace(place, other = "Moon", air = place === "ground", clouded = false, huge = null) {

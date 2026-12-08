@@ -85,6 +85,8 @@ import {
   WATER_ROWS,
 } from "./terrain.js";
 import { formatDateFrom, formatDateTime, formatTime, startOfLocalDay } from "./timezone.js";
+import { titanHeightNote } from "./titan.js";
+import { hazeTopsMap } from "./titanair.js";
 import { createTrail } from "./trail.js";
 import { createCompass } from "./ui/compass.js";
 import { createInfo } from "./ui/info.js";
@@ -454,7 +456,8 @@ async function main() {
       ...giantGlobes,
       ...moonGlobes,
     }[to];
-    if (!g) return;
+    // (Titan's, seen from above, is the top of its haze: see below.)
+    if (!g || (WORLDS[to].clouds && WORLDS[to].orbits)) return;
     worldMaps[to] ??= loadTexture(PLACES[to].map)
       .then(({ texture, mean }) => {
         texture.colorSpace = THREE.NoColorSpace;
@@ -472,6 +475,18 @@ async function main() {
   // (see cloudTopsMap), and far brighter than the Moon's rock.
   const venusGlobe = createEarth(shared, glsl, { world: "venus" });
   scene.add(venusGlobe.mesh);
+  // And Titan: the top of its orange haze (see hazeTopsMap), hiding its ground.
+  {
+    const tops = hazeTopsMap();
+    const texture = new THREE.DataTexture(tops.data, tops.width, tops.height);
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.needsUpdate = true;
+    moonGlobes.titan.setMap(texture, tops.mean, WORLDS.titan.albedo / WORLDS.moon.albedo);
+  }
   {
     const tops = cloudTopsMap();
     const texture = new THREE.DataTexture(tops.data, tops.width, tops.height);
@@ -1153,7 +1168,7 @@ async function main() {
       // others, enlarged as the Sun is, so passing close by it they can seem to cover it.)
       WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : WORLDS[world].orbits ? "other moons" : null),
       hasAir(world),
-      clouds() ? WORLDS[world].name : false,
+      clouds() ? `${WORLDS[world].name}’s ${clouds().word ?? "clouds"}` : false,
       WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)
     );
     resetBtn.querySelector("span").textContent = up ? `Face ${name}` : "Reset view";
@@ -1737,7 +1752,10 @@ async function main() {
     // (Down through Venus's clouds: where you're heading.)
     const c = clouds();
     if (c && to < heights().stops.at(-1) * 1.001)
-      showToast({ venus: heightNote, jupiter: jupiterHeightNote, saturn: saturnHeightNote }[world](to), 6000);
+      showToast(
+        { venus: heightNote, jupiter: jupiterHeightNote, saturn: saturnHeightNote, titan: titanHeightNote }[world](to),
+        6000
+      );
   }
   riseBtn.addEventListener("click", () => (isAloft() ? comeDown() : riseUp()));
   $("alt-up").addEventListener("click", () => changeHeight(true));
@@ -1848,7 +1866,7 @@ async function main() {
     if (isAloft())
       showToast(
         clouds()
-          ? `You’re just above the clouds of ${theWorld(v.to)}, over ${overPlace(v.to, worldSpot.name)}. Go down into them with −, or Land to go right down to ${giant(v.to) ? `the core, ${kmText(WORLDS[v.to].clouds.top)} below` : "the ground"}. The clock still keeps the time back home in ${loc.name}.`
+          ? `You’re just above the ${clouds().word ?? "clouds"} of ${theWorld(v.to)}, over ${overPlace(v.to, worldSpot.name)}. Go down into ${clouds().word ? "it" : "them"} with −, or Land to go right down to ${giant(v.to) ? `the core, ${kmText(WORLDS[v.to].clouds.top)} below` : "the ground"}. The clock still keeps the time back home in ${loc.name}.`
           : `You’re high above ${theWorld(v.to)}, over ${worldSpot.name}. Go lower with −, or Land to go right down to the ground. The clock still keeps the time back home in ${loc.name}.`,
         10000
       );
@@ -2024,7 +2042,9 @@ async function main() {
     // now and then, and on its side facing the planet, lit by it.
     for (const id of MOON_WORLDS) {
       const g = globes[id];
-      g.mesh.visible = (world === id && isAloft() && aloft.km > 0.005) || fadingIn(id);
+      // (Titan's, from above its haze.)
+      const top = WORLDS[id].clouds?.top ?? 0.005;
+      g.mesh.visible = (world === id && isAloft() && aloft.km > top) || fadingIn(id);
       if (!g.mesh.visible) continue;
       const bright = WORLDS[id].albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
@@ -2033,7 +2053,8 @@ async function main() {
       const p = planetFrom(planet, c, clock.ms);
       aim(g, id, c, WORLDS[planet].centre(clock.ms), {
         sunE: sky.sun.illuminance,
-        airGlow: 0,
+        airGlow: WORLDS[id].clouds ? airGlow : 0, // (close above Titan's haze, in the thin air over it)
+        starlit: WORLDS[id].clouds?.starlit ?? 0,
         local,
         earthshine: planetshineLux(planet, p),
         shineDir: toVector3(p.dir).applyMatrix4(frame).normalize(),
@@ -2509,7 +2530,8 @@ async function main() {
    */
   function hiddenBy() {
     if (!selection || !sky || selection.type === "feature" || isWorldBelow(selection)) return null;
-    if (cloudVeil > 0.5) return "clouds";
+    // (Through Titan's haze, the Sun still shows, a dim orange disc.)
+    if (cloudVeil > 0.5 && !(selection.type === "sun" && clouds()?.colours)) return "clouds";
     if (!isAloft()) return null;
     const d = selectionDir();
     return d && behindLand(d, 0) ? "world" : null; // (up above, the world's the land: see behindLand)
@@ -3774,8 +3796,9 @@ async function main() {
       km - top < atm.height ? transmittance({ ...atm, observerHeight: Math.max(km - top, 0.01) }, dir) : [1, 1, 1];
     const depth = clouds().above(km);
     if (depth <= 0) return t;
-    const k = Math.exp(-depth / Math.max(dir.y, 0.03));
-    return t.map((c) => c * k);
+    // (Titan's haze soaks up blue light more than red: see titanair.js.)
+    const colours = clouds().colours ?? [1, 1, 1];
+    return t.map((c, i) => c * Math.exp((-depth * colours[i]) / Math.max(dir.y, 0.03)));
   }
   /** How high the Sun is (degrees) over the place below you (or where you stand). */
   const sunUpBelow = () => {

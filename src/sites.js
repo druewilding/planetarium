@@ -1,4 +1,4 @@
-// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big moons): naming where you
+// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Saturn and their big moons): naming where you
 // are after the landing site, crater or plain you're at, near or in, and when
 // things rise and set there, where a day lasts a month or more.
 
@@ -37,10 +37,13 @@ export function siteAt(sites, radiusKm, lat, lon) {
   if (pin) return { site: pin, near: false };
   const isPeak = (s) => ["crater", "ring", "mountain", "volcano", "patera", "mesa", "storm"].includes(s.kind);
   // (Inside more than one, the smallest: a crater high on a mountain's slopes, say. A chain of
-  // craters is long and narrow: in it only close to its middle, and near it along its length.)
+  // craters, or one of Enceladus's tiger stripes, is long and narrow: in it only close to its
+  // middle, and near it along its length. Inside two of those, the nearer.)
+  const narrow = (s) => s.kind === "catena" || s.kind === "stripe";
+  const inReach = (s) => (narrow(s) ? Math.min(s.km / 2, nearKm) : s.km / 2);
   const inside = sites
-    .filter((s) => (isPeak(s) && d(s) <= s.km / 2) || (s.kind === "catena" && d(s) <= Math.min(s.km / 2, nearKm)))
-    .sort((a, b) => a.km - b.km);
+    .filter((s) => (isPeak(s) || narrow(s)) && d(s) <= inReach(s))
+    .sort((a, b) => inReach(a) - inReach(b) || d(a) - d(b));
   if (inside.length) return { site: inside[0], near: false };
   let best = null;
   for (const s of sites) {
@@ -49,7 +52,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
     const near =
       s.kind === "landing" || peak
         ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), nearKm < 40 ? (s.km ?? 0) / 2 + nearKm : Infinity)
-        : ["scarp", "channel", "chasma", "ridge", "catena"].includes(s.kind)
+        : ["scarp", "channel", "chasma", "ridge", "catena", "stripe"].includes(s.kind)
           ? s.km / 2 // (a long cliff: along it, roughly)
           : 0;
     if (near > 0 && km <= near && (!best || km < best.km)) best = { km, site: s };
@@ -57,7 +60,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
   if (best) return { site: best.site, near: true };
   const wide = sites.filter(
     (s) =>
-      ["sea", "basin", "plain", "highland", "corona", "region", "chaos", "macula", "sulcus", "facula"].includes(
+      ["sea", "lake", "basin", "plain", "highland", "corona", "region", "chaos", "macula", "sulcus", "facula"].includes(
         s.kind
       ) && d(s) < s.km / 2
   );

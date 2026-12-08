@@ -38,7 +38,21 @@ describe("standing on Io", () => {
     expect(isPlanetWorld("io")).toBe(true);
     expect(hasAir("io")).toBe(false);
     expect(theWorld("io")).toBe("Io");
-    expect(MOON_WORLDS).toEqual(["phobos", "deimos", "io", "europa", "ganymede", "callisto"]);
+    expect(MOON_WORLDS).toEqual([
+      "phobos",
+      "deimos",
+      "io",
+      "europa",
+      "ganymede",
+      "callisto",
+      "mimas",
+      "enceladus",
+      "tethys",
+      "dione",
+      "rhea",
+      "titan",
+      "iapetus",
+    ]);
   });
 
   it("has Jupiter straight overhead at 0° N 0° E, 19° across", () => {
