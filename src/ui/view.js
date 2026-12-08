@@ -29,6 +29,18 @@ export function overviewZoom(fov, aloft) {
 }
 
 /**
+ * How far Look at it zooms in on a moon close by, big enough to see as a disc (`acrossDeg`,
+ * its width): one of the moons of the planet you're on, or of the planet your moon goes
+ * round (Ganymede from Callisto, Io from Europa). As the Moon from home, with sky round
+ * it: about 25 times as wide as it is, or, already zoomed in closer (`fov`), as you are,
+ * so long as all of it still fits. Never closer than `closest` (Look at it's telescope view).
+ */
+export function nearMoonZoom(acrossDeg, fov, closest) {
+  const fits = Math.max(closest, 2.4 * acrossDeg);
+  return Math.max(fits, Math.min(fov, Math.max(closest, 25 * acrossDeg)));
+}
+
+/**
  * Where the view goes when what the motor drive's following goes out of sight (sets,
  * say), so you're not left zoomed right in on nothing: on the ground, back out to the
  * usual view, the horizon near the bottom (`horizonAlt`), still facing `az`, the way

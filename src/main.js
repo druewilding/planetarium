@@ -97,6 +97,7 @@ import {
   lostSightText,
   MAX_FOV,
   MIN_FOV,
+  nearMoonZoom,
   orbitFov,
   outOfSightView,
   overviewZoom,
@@ -2562,12 +2563,13 @@ async function main() {
       }
       fov = mag > FAINT_MAG ? MIN_FOV : LOOK_FOV;
       // (A moon of the world you're on is right overhead, and big: Phobos, from Mars, is
-      // 12′ across. Look as at the Moon from home, with sky round it: Phobos fills a
-      // twenty-fifth of the view, Deimos, a dot, a little more.)
+      // 12′ across. So are the other moons of the planet your moon goes round: Ganymede,
+      // from Callisto, a third of a degree. Look as at the Moon from home, with sky round
+      // it: Phobos fills a twenty-fifth of the view, Deimos, a dot, a little more.)
       const planet = selection.type === "satellite" && sky.planets.find((p) => p.id === selection.parent);
-      if (planet?.underfoot) {
+      if (planet?.underfoot || isPlanetAbove(planet)) {
         const m = moonsOf(sky, selection.parent).find((x) => x.id === selection.id);
-        fov = Math.min(here, Math.max(LOOK_FOV, 25 * 2 * m.angularRadius * R2D));
+        fov = nearMoonZoom(2 * m.angularRadius * R2D, here, fov); // (no closer than for a point, or a faint one)
       }
       // (The planet your moon goes round, a quarter of the sky from Phobos: all of it, with sky round it.)
       const above = selection.type === "planet" && sky.planets.find((p) => p.id === selection.id);
