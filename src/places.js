@@ -390,7 +390,7 @@ for (const [world, [search, what, day]] of Object.entries(URANUS_MOON_PLACES)) {
     map: `textures/${world}.jpg`,
     search: `Search ${name}: ${search}…`,
     mapName: `Map of ${name}`,
-    hint: `Click a dot to stand at that place (${what}), or anywhere else for that exact spot. The side always facing Uranus is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Voyager 2’s pictures, in grey: it saw only the southern half, in 1986, so the northern half is made up, filled in from the south. The shading shows where it is night right now: ${name} turns once in ${day}, but it lies on its side, so the south is in a night that lasts until about 2050.`,
+    hint: `Click a dot to stand at that place (${what}), or anywhere else for that exact spot. The side always facing Uranus is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Voyager 2’s pictures, in grey: it saw only the southern half, in 1986, so the northern half is made up, filled in from the south. The shading shows where it is night right now: ${name} turns once in ${day}, but it lies on its side, so most of the south is in a night that lasts until about 2050.`,
     describe: (s) => KINDS[s.kind],
     overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead(world, ms) }],
   };

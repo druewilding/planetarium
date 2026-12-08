@@ -153,6 +153,16 @@ describe("places on Uranus's moons", () => {
     expect(uranusMoonPlaceName("oberon")(-46.1, 44.4)).toBe("Hamlet");
   });
 
+  it("say Uranus is as wide from each as the card does, and give the next equinox as around 2050", () => {
+    for (const [world, m] of Object.entries(MOONS)) {
+      const note = URANUS_MOON_SITES[world].find((s) => s.id === "suburanus").note;
+      // (The card's "Across the sky": its width over the full Moon's, 0.52°, rounded.)
+      const times = Math.round(m.across / 0.52);
+      expect(note).toMatch(new RegExp(`(nearly )?(${times}|ten) times`));
+      for (const s of URANUS_MOON_SITES[world]) expect(s.note).not.toMatch(/2049/);
+    }
+  });
+
   it("put Wunda on the side Umbriel trails with, and Arden on the side Miranda leads with", () => {
     const at = (world, id) => URANUS_MOON_SITES[world].find((s) => s.id === id);
     expect(at("umbriel", "wunda").lon).toBeCloseTo(-90, -1);

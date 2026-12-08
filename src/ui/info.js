@@ -483,7 +483,7 @@ export function createInfo({
     titan: { days: 17, stepHours: 1 },
     iapetus: { days: 82, stepHours: 4 },
     // (Uranus's: Miranda turns once in 34 hours, Oberon in 13 and a half days. For decades
-    // at a time, though, the Sun doesn't rise or set over most of them: see uranusMoonDay.)
+    // at a time, though, the Sun doesn't rise or set over most of them: see `dayNote` in uranusMoon.)
     miranda: { days: 1.5, stepHours: 0.08 },
     ariel: { days: 3, stepHours: 0.15 },
     umbriel: { days: 4.5, stepHours: 0.25 },
@@ -1095,7 +1095,7 @@ export function createInfo({
       <dt>Light travel time</dt><dd>${formatDuration((f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
       <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 60).toFixed(1)}′ · ${Math.round(k * 100)}% as wide as from the Earth</dd>
       <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth${WORLDS[s.standingOn].clouds ? `, above the ${cloudWord(s)}` : ""}</dd>
-      <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
+      <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise${ON_MOON_WORLD[s.standingOn].dayNote ? " near the equator" : ""}</dd>
     </dl>
     <p class="note">${ON_MOON_WORLD[s.standingOn].dayNote ?? `How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. ${ON_MOON_WORLD[s.standingOn].daySky ?? "With no air, the sky stays black all day, full of stars."}`}</p>
     <p class="note">${ON_MOON_WORLD[s.standingOn].eclipses}</p>
@@ -1485,7 +1485,7 @@ export function createInfo({
       hangs,
       planetText: `${name} keeps one face to Uranus, so from this side Uranus never moves in the sky: it hangs ${hangs}, while the stars wheel past behind it. But both lie on their sides, and until the 2040s the Sun shines on them from far off to the north, so Uranus is always about half lit, its bright half to the north, lighting the ground ${shineNow}. Only in the years around 2050, when the Sun crosses Uranus’s equator, will it go from full to new and back every ${day}: full at midnight, when it will light the ground ${shineFull}, and dark at noon, when the Sun is close behind it.`,
       turning: `Uranus turns faster than ${name} goes round it, once in 17 hours 14 minutes, but it has few marks to see it by: faint bands, and a pale cap of haze over its north pole. Its narrow, dark rings, edge on from here, aren’t drawn. ${inside}`,
-      dayNote: `How a day works here: ${name} keeps one face to Uranus, as the Moon does to the Earth, so it turns once each time it goes round, every ${day}. But it lies on its side, as Uranus does, so for decades at a time the Sun circles over one pole. Since around 2007 that’s been the north: there the Sun never sets, and in the south, where every named place is, it never rises. Only near the equator does it rise and set each time ${name} turns. Around 2050 the Sun crosses the equator, and the south has its turn, for 42 years. With no air, the sky stays black all day, full of stars.`,
+      dayNote: `How a day works here: ${name} keeps one face to Uranus, as the Moon does to the Earth, so it turns once each time it goes round, every ${day}. But it lies on its side, as Uranus does, so for decades at a time the Sun circles over one pole. Since around 2007 that’s been the north: over most of it the Sun never sets, and over most of the south, where Voyager saw every named place, it never rises. Only near the equator (in 2026, within about 15° of it) does it rise and set each time ${name} turns. Around 2050 the Sun crosses the equator, and the south has its turn, for 42 years. With no air, the sky stays black all day, full of stars.`,
       eclipses: `Uranus covers the Sun only in the few years around its equinoxes, when the Sun crosses its equator, and ${name}’s orbit with it: the last were around 2007, and the next run from ${from} to ${to}. Then ${name} passes through Uranus’s shadow every time round, and Uranus covers the Sun for up to ${hours}, in the middle of the day on the side facing it. The rest of the time, Uranus’s shadow falls far to one side of ${name}, and the Sun never goes behind it.`,
     };
   }
@@ -1809,7 +1809,7 @@ export function createInfo({
         <dt>Escape speed</dt><dd>${facts.escape}</dd>
         <dt>From ${planet}’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - planetKm, 2)} km above its ${GIANT[planet.toLowerCase()] ? "clouds" : "ground"}</dd>
         <dt>Goes round ${planet} in</dt><dd>${periodText(def.periodDays)}</dd>
-        <dt>A day</dt><dd>${dayText(w.day.days)}, sunrise to sunrise</dd>
+        <dt>A day</dt><dd>${dayText(w.day.days)}, sunrise to sunrise${facts.dayNote ? " near the equator" : ""}</dd>
       </dl>
       ${facts.about.map((t) => `<p class="note">${t}</p>`).join("\n      ")}</div>`;
   }

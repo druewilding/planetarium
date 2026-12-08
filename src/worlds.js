@@ -683,7 +683,7 @@ export const WORLDS = {
     day: { days: IAPETUS_DAY_DAYS, stepHours: 4, markDays: 4 },
   },
   // Miranda: the innermost of Uranus's big moons, 130,000 km from its middle, going round in
-  // 34 hours. Uranus hangs 22° across over the side facing it.
+  // 34 hours. Uranus hangs nearly 23° across over the side facing it.
   miranda: {
     id: "miranda",
     name: "Miranda",

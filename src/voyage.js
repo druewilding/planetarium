@@ -133,11 +133,13 @@ const MOON_TO_PLANET_END = 0.7;
 
 /**
  * How high over the world `to` a glide there from `from` ends (km, over its `radiusKm`), when
- * you set off `outKm` from its centre: a third of its `glideEnd` over it (see ARRIVE_NEARER),
- * or, from one of its own moons, if that's no nearer it than the moon, 70% of the way out
- * to you. (Uranus's, 40,000 km over its clouds, is further out than Miranda goes round,
- * and Saturn's further than Mimas: going there, you'd head out through the moon you're
- * leaving, and come back in past it.)
+ * you set off `outKm` from its centre: a third of its `glideEnd` over it (or a third of the way
+ * down from it to `arrive`, over a world you hover above: see ARRIVE_NEARER). Or, from one of
+ * its own moons, if that's no nearer it than the moon, 70% of the way out to you: a guard,
+ * as today every planet's end is nearer it than all its moons that you can stand on. (Before
+ * ARRIVE_NEARER, Uranus's was further out than Miranda goes round, and Saturn's further than
+ * Mimas, Enceladus and Tethys: going there, you headed out through the moon you were
+ * leaving, and came back in past it.)
  */
 export function glideEndKm(from, to, outKm) {
   const { glideEnd, arrive = 0 } = WORLDS[to].heights;

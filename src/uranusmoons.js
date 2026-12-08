@@ -8,7 +8,7 @@
 // the south poles faced the Sun. It saw only their southern halves, so every named place
 // is in the south. Uranus and its moons lie on their sides, so for decades at a time
 // one pole faces the Sun: since about 2007 it's been the north, and the south, with all
-// the places Voyager saw, is in a night that lasts until about 2049.
+// the places Voyager saw, is in a night that lasts until about 2050.
 //
 // Miranda's places are named after the settings of Shakespeare's plays, and its craters
 // after people in The Tempest; Ariel's after kindly spirits, Umbriel's after dark ones;
@@ -61,7 +61,7 @@ function points(name, across) {
       kind: "point",
       lat: 90,
       lon: 0,
-      note: `${name}’s north pole. Uranus sits on the horizon here, half of it hidden, and never sets. ${name} lies on its side, as Uranus does, so this pole faces the Sun for half of Uranus’s 84-year year: the Sun rose here around 2007, and won’t set until around 2049. In between, it circles round the sky, highest in 2030, 82° up.`,
+      note: `${name}’s north pole. Uranus sits on the horizon here, half of it hidden, and never sets. ${name} lies on its side, as Uranus does, so this pole faces the Sun for half of Uranus’s 84-year year: the Sun rose here around 2007, and won’t set until around 2050. In between, it circles round the sky, highest in 2030, 82° up.`,
     },
     {
       id: "south",
@@ -69,14 +69,14 @@ function points(name, across) {
       kind: "point",
       lat: -90,
       lon: 0,
-      note: `${name}’s south pole. Uranus sits on the horizon here, half of it hidden, and never sets. ${name} lies on its side, as Uranus does, so this pole is turned away from the Sun for half of Uranus’s 84-year year: the Sun set here around 2007, and won’t rise until around 2049. Voyager 2 saw it in 1986, in the middle of its long summer day.`,
+      note: `${name}’s south pole. Uranus sits on the horizon here, half of it hidden, and never sets. ${name} lies on its side, as Uranus does, so this pole is turned away from the Sun for half of Uranus’s 84-year year: the Sun set here around 2007, and won’t rise until around 2050. Voyager 2 saw it in 1986, in the middle of its long summer day.`,
     },
   ];
 }
 
 /** `kind`: crater, corona (a patch of grooves and ridges), scarp (a cliff), region, or point. */
 export const MIRANDA_SITES = [
-  ...points("Miranda", "22° across: 43 times as wide as the full Moon from home"),
+  ...points("Miranda", "nearly 23° across: 44 times as wide as the full Moon from home"),
   {
     id: "verona",
     name: "Verona Rupes",
@@ -144,7 +144,7 @@ export const MIRANDA_SITES = [
 
 /** `kind`: crater, chasma (a rift valley), or point. */
 export const ARIEL_SITES = [
-  ...points("Ariel", "15° across: 29 times as wide as the full Moon from home"),
+  ...points("Ariel", "15° across: 30 times as wide as the full Moon from home"),
   {
     id: "kachina",
     name: "Kachina Chasmata",
@@ -188,7 +188,7 @@ export const ARIEL_SITES = [
     lat: -68.7,
     lon: -80.3,
     km: 78,
-    note: "Ariel’s biggest named crater, 78 km across, near the south pole, since bent out of shape as the ground round it moved. It’s named after a spirit of the Aboriginal people of Australia who brings the day: here, until around 2049, it’s night.",
+    note: "Ariel’s biggest named crater, 78 km across, near the south pole, since bent out of shape as the ground round it moved. It’s named after a spirit of the Aboriginal people of Australia who brings the day: here, until around 2050, it’s night.",
   },
   {
     id: "domovoy",
