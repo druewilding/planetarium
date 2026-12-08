@@ -138,8 +138,17 @@ export function refractionDeg(altDeg) {
   return r;
 }
 
-/** Lift a unit world direction by refraction (in place). */
+// Whether the Earth's air bends light: off with the Atmosphere or Refraction layer,
+// or anywhere but on or over the Earth (see main.js), as the shaders' uRefract is.
+let refracting = true;
+/** Turn refraction on or off for everything placed on the CPU (refract, computeSky). */
+export function setRefraction(on) {
+  refracting = on;
+}
+
+/** Lift a unit world direction by refraction (in place), unless it's turned off (setRefraction). */
 export function refract(v) {
+  if (!refracting) return v;
   const alt = Math.asin(Math.max(-1, Math.min(1, v.y)));
   const alt2 = alt + refractionDeg(alt * R2D) * D2R;
   const h = Math.hypot(v.x, v.z);

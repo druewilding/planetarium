@@ -14,6 +14,7 @@ import {
   PLANETS,
   R2D,
   refract,
+  setRefraction,
   SUN_ILLUMINANCE,
 } from "./astro.js";
 import { climb, GROUND_KM } from "./climb.js";
@@ -3089,7 +3090,8 @@ async function main() {
   let moonPathReal = 0;
   function updatePaths(now) {
     const dayStart = startOfLocalDay(clock.ms, loc);
-    const locKey = `${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
+    // (With whether the air bends light, so the paths are redrawn when it's turned off.)
+    const locKey = `${loc.lat.toFixed(3)},${loc.lon.toFixed(3)},${refracting()}`;
     if (layers.sunPath) {
       const eqd = A.Equator(Body.Sun, sky.time, sky.obs, true, true);
       overlays.updateSunPath(eqd.dec);
@@ -3883,6 +3885,9 @@ async function main() {
     return Math.asin(Math.max(-1, Math.min(1, toSun.dot(aloft.dir)))) * R2D;
   };
 
+  /** Whether the Earth's air bends the light you see: on or over the Earth, with its air shown. */
+  const refracting = () => layers.atmosphere && layers.refraction && world === "earth";
+
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -3895,6 +3900,7 @@ async function main() {
     updateVoyage(dt);
     updateRide(dt);
     turnWithWorld();
+    setRefraction(refracting());
     sky = moonsOverSun(computeSky(clock.ms, loc, abovePoint()));
     const viewpoint = craftViewpoint();
     sky.spacecraft = spacecraftIn(sky, viewpoint.from, viewpoint.air);
@@ -3950,8 +3956,9 @@ async function main() {
             }
           : { ...ownAir, cityGlow: city };
     atmosphere.setParams(atm);
-    // (Refraction as the Earth's air bends light: under Venus's, you can't see the sky anyway.)
-    shared.uRefract.value = layers.atmosphere && layers.refraction && km < 2 && world === "earth" ? 1 : 0;
+    // (Refraction as the Earth's air bends light, fading as you rise, just as the planets and
+    // moons are lifted on the CPU, by refract and computeSky's `air`.)
+    shared.uRefract.value = refracting() ? air : 0;
     // (Over Venus, its thin upper air, and then its clouds: 1.086 magnitudes for each 1 of depth.)
     shared.uExtK.value = venus
       ? atm.extinctionK * Math.min(1, Math.exp(-(km - deck.top) / 5)) + 1.086 * Math.min(venus.depth, 100)
