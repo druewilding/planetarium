@@ -55,10 +55,12 @@ describe("standing on Io", () => {
     ]);
   });
 
-  it("has Jupiter straight overhead at 0° N 0° E, 19° across", () => {
+  it("has Jupiter straight overhead at 0° N 0° E, nearly 20° across", () => {
     const jupiter = jupiterIn(skyOn({ lat: 0, lon: 0 }, ms));
     expect(jupiter.alt).toBeGreaterThan(89.5);
     expect(jupiter.angularRadius * 2 * R2D).toBeCloseTo(19, 0);
+    // (Across its equator, as the notes have it.)
+    expect(2 * Math.asin(71492 / (jupiter.dist * 149597870.7)) * R2D).toBeCloseTo(19.5, 0);
   });
 
   it("keeps Jupiter in the same place in the sky, while the stars wheel past", () => {

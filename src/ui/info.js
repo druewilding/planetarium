@@ -1437,7 +1437,7 @@ export function createInfo({
         "A little bigger than the Moon, and the most volcanic place known. The pulls of Europa and Ganymede keep its path round Jupiter a little oval, so Jupiter’s tides stretch and squeeze it, its ground rising and falling by up to 100 metres every 42 hours. The heat keeps hundreds of volcanoes erupting at once, and lava covers the ground so fast that not a single crater has been found on it. Its yellows, oranges and reds are sulphur, its whites frost, and its black spots fresh lava.",
         "Io goes round inside Jupiter’s magnetic field, which sweeps past it faster than it moves, stripping about a tonne of its sulphur and oxygen away every second into a glowing ring round Jupiter. The radiation here would kill you within a day.",
       ],
-      hangs: "19° wide, nearly forty times the full Moon",
+      hangs: "nearly 20° wide, nearly forty times the full Moon",
       shine: "about as brightly as a room lit by one lamp",
       turning:
         "Jupiter turns much faster than Io goes round it, so its bands and storms are carried across its face, the whole way round every 13 hours. Now and then the shadows of Europa, Ganymede and Callisto cross its clouds: small black dots.",
@@ -1453,7 +1453,7 @@ export function createInfo({
         "A little smaller than the Moon, and the smoothest world known: a shell of ice, perhaps 15 to 25 km thick, over an ocean of salty water about 100 km deep, with twice as much water as all the Earth’s seas. Its ice is criss-crossed by long reddish-brown cracks and ridges, and has few craters: its surface is young, under 100 million years old, renewed from below. With water, salt and Jupiter’s tides to keep it warm, its ocean is one of the best places to look for life beyond the Earth.",
         "Europa goes round inside Jupiter’s magnetic field, and its ice is bathed in radiation that would kill you within days. NASA’s Europa Clipper, launched in October 2024, reaches Jupiter in 2030, to fly past Europa about 50 times.",
       ],
-      hangs: "12° wide, twenty-three times the full Moon",
+      hangs: "12° wide, twenty-four times the full Moon",
       shine: "about as brightly as twilight at home, just after sunset",
       turning:
         "Jupiter turns much faster than Europa goes round it, so its bands and storms are carried across its face, the whole way round every 11 hours. Every three and a half days, Io crosses in front of it, with its shadow, a black dot, on the clouds.",
@@ -1469,7 +1469,7 @@ export function createInfo({
         "The biggest moon in the Solar System, bigger than the planet Mercury, though only half as heavy: it’s half rock, half ice. A third of it is dark, old ground, crowded with craters; the rest is paler and younger, crossed by bands of long ridges and grooves, where the ice was pulled apart. Deep under the ice, perhaps 150 km down, there’s probably an ocean of salty water, with more water in it than all the Earth’s seas.",
         "It’s the only moon with a magnetic field of its own, found by Galileo in 1996, and has its own faint auroras round its poles. ESA’s JUICE, launched in April 2023, is due to go into orbit round it in December 2034: the first spacecraft ever to go round a moon other than ours.",
       ],
-      hangs: "7½° wide, fourteen times the full Moon",
+      hangs: "more than 7½° wide, fifteen times the full Moon",
       shine: "about as brightly as late twilight at home, when the streetlights come on",
       turning:
         "Jupiter turns much faster than Ganymede goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Every few days Io or Europa crosses in front of it, with its shadow, a black dot, on the clouds.",
@@ -1485,7 +1485,7 @@ export function createInfo({
         "Nearly as big as Mercury, and the most cratered world known: its dark, dusty ground is about four billion years old, crowded with craters, and nothing has wiped them away: no volcanoes, no flowing ice, none of the stretching that made Ganymede’s grooves. The bright spots are ice on craters’ rims; dark dust slides off them, slowly wearing them down. Deep under the ice there may be an ocean too: Galileo found Jupiter’s magnetic field bent round Callisto as if by salty water.",
         "It goes round outside Jupiter’s fiercest radiation, the only one of the four big moons where people could stay for long. In 2003, a NASA study chose it as the place to land people one day, to explore Jupiter’s moons from.",
       ],
-      hangs: "4° wide, eight times the full Moon",
+      hangs: "more than 4° wide, eight times the full Moon",
       shine: "about as brightly as twilight at home, as the first stars come out",
       turning:
         "Jupiter turns much faster than Callisto goes round it, so its bands and storms are carried across its face, the whole way round every 10 hours. Io, Europa and Ganymede each cross in front of it in turn, with their shadows, black dots, on the clouds.",
@@ -1651,7 +1651,9 @@ export function createInfo({
   /** The planet, from its moon you're standing on: Mars from Phobos, a quarter of the sky, always in the same place. */
   function planetFromItsMoon(s, p, full) {
     const f = fromYou(s).planets.find((x) => x.id === p.id) ?? p;
-    const across = 2 * f.angularRadius * R2D;
+    // (Across a giant's equator, as the notes have it: Saturn's is a tenth wider than its average.)
+    const equator = GIANT[p.id.toLowerCase()]?.equatorKm;
+    const across = (equator ? 2 * Math.asin(equator / (f.dist * AU_KM)) : 2 * f.angularRadius) * R2D;
     const name = worldName(s);
     const seen = partlyUp(p);
     let html = `<dl>${position(p, null)}

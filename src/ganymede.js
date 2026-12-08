@@ -31,7 +31,7 @@ export const GANYMEDE_SITES = [
     kind: "point",
     lat: 0,
     lon: 0,
-    note: "The middle of the side that always faces Jupiter, where Jupiter hangs straight overhead, 7½° across: fourteen times as wide as the full Moon from home. It never moves from there. Only its light changes, from a thin crescent to full and back every seven days, as Ganymede goes round it, and once each time round, at noon, it hides the Sun for between an hour and a half and three and a half hours.",
+    note: "The middle of the side that always faces Jupiter, where Jupiter hangs straight overhead, more than 7½° across: fifteen times as wide as the full Moon from home. It never moves from there. Only its light changes, from a thin crescent to full and back every seven days, as Ganymede goes round it, and once each time round, at noon, it hides the Sun for between an hour and a half and three and a half hours.",
   },
   {
     id: "farside",

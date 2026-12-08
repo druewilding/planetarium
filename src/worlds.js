@@ -408,7 +408,7 @@ export const WORLDS = {
   },
   // Io: the innermost of Jupiter's big moons, a little bigger than the Moon, 422,000 km
   // from Jupiter's middle, going round every 42 hours. It keeps one face to Jupiter,
-  // which hangs 19° across over that side, never moving. Its volcanoes breathe out a
+  // which hangs nearly 20° across over that side, never moving. Its volcanoes breathe out a
   // whiff of air, far too thin to colour the sky: here it has none.
   io: {
     id: "io",
@@ -446,7 +446,7 @@ export const WORLDS = {
     day: { days: EUROPA_DAY_DAYS, stepHours: 0.5, markDays: 1 },
   },
   // Ganymede: the third, the biggest moon in the Solar System, 1,070,000 km from
-  // Jupiter's middle, going round in a week. Jupiter hangs 7½° across over the side
+  // Jupiter's middle, going round in a week. Jupiter hangs more than 7½° across over the side
   // facing it. Like Europa's, its ice sends up a whiff of oxygen: no air.
   ganymede: {
     id: "ganymede",
@@ -465,7 +465,7 @@ export const WORLDS = {
     day: { days: GANYMEDE_DAY_DAYS, stepHours: 1, markDays: 1 },
   },
   // Callisto: the outermost, 1,883,000 km from Jupiter's middle, going round in 17
-  // days. Jupiter hangs 4° across over the side facing it. No air to speak of.
+  // days. Jupiter hangs more than 4° across over the side facing it. No air to speak of.
   callisto: {
     id: "callisto",
     name: "Callisto",

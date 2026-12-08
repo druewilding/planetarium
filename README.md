@@ -283,7 +283,7 @@ sky with no connection (the hills and place names need one the first time you vi
   spot's drift of about 15° a year). **Lift off** rises up to 3 million km, past all four big moons. (Its air below
   the clouds is a simple model, in `jupiterair.js`.)
 - **Go to Io:** Io's card has **Go there** too, and you land at the place nearest where you came from. Io keeps one
-  face to Jupiter, so over that side Jupiter hangs still in the black sky, 19° across (nearly forty times as wide
+  face to Jupiter, so over that side Jupiter hangs still in the black sky, nearly 20° across (nearly forty times as wide
   as the full Moon from home), its bands and storms carried across its face as it turns every 13 hours, the
   shadows of the other big moons now and then crossing its clouds. Its light goes from full to new and back every
   42 hours, a day there: full at midnight, lighting the ground about as brightly as a room lit by one lamp, and new
@@ -296,7 +296,7 @@ sky with no connection (the hills and place names need one the first time you vi
   seen erupting beyond the Earth, with its red ring; Prometheus, Tvashtar, Thor, Surt, Pillan, Amirani, Masubi and
   Culann; the Boösaule Montes, twice as high as Everest, and other mountains; its great regions, named after the
   places the Io of Greek myth wandered through; and the poles, each with its story. Lift off rises over its globe.
-- **Go to Europa:** the same, one moon further out. Jupiter hangs 12° across over the side facing it (twenty-three
+- **Go to Europa:** the same, one moon further out. Jupiter hangs 12° across over the side facing it (twenty-four
   times as wide as the full Moon from home), going from full to new and back every three and a half days, a day
   there; full at midnight, it lights the ice about as brightly as twilight at home, and every time round it covers
   the Sun at noon for nearly three hours. Io never strays more than 39° from Jupiter, crossing in front of it every
@@ -307,8 +307,8 @@ sky with no connection (the hills and place names need one the first time you vi
   rays reach 1,000 km; Cilix, which its longitudes are measured from; Tyre and Callanish, the rings of big
   impacts; Conamara and Murias Chaos, where the ice broke up and froze again; Thera Macula, perhaps over a lake
   inside the ice; Tara Regio, where Hubble found sea salt from the ocean below; and the poles, each with its story.
-- **Go to Ganymede:** the biggest moon in the Solar System, one further out. Jupiter hangs 7½° across over the side
-  facing it (fourteen times as wide as the full Moon from home), going from full to new and back every seven days, a
+- **Go to Ganymede:** the biggest moon in the Solar System, one further out. Jupiter hangs more than 7½° across over the side
+  facing it (fifteen times as wide as the full Moon from home), going from full to new and back every seven days, a
   day there; full at midnight, it lights the ground about as brightly as late twilight at home, and every time
   round it covers the Sun at noon, for between an hour and a half and three and a half hours, as Jupiter's seasons
   turn. Io and Europa swing from one side of Jupiter to the other, crossing in front of it, and Callisto rises and
@@ -318,7 +318,7 @@ sky with no connection (the hills and place names need one the first time you vi
   bands of grooved ice; Tros and Osiris, with their bright rays; Gilgamesh, Achelous, Kittu and Neith; Enki
   Catena, a chain of craters from a comet torn apart by Jupiter; Memphis Facula, the ghost of a flattened crater;
   and the poles, under their caps of frost.
-- **Go to Callisto:** the outermost, and the most cratered world known. Jupiter hangs 4° across (eight times as wide
+- **Go to Callisto:** the outermost, and the most cratered world known. Jupiter hangs more than 4° across (eight times as wide
   as the full Moon from home), going from full to new and back every 17 days, a day there, and lighting the ground
   about as brightly as twilight at home as the first stars come out. For three years at a time, every time round,
   it covers the Sun at noon for up to nearly five hours; for the three years in between, its shadow misses

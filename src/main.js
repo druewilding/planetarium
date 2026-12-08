@@ -2083,7 +2083,7 @@ async function main() {
       );
     }
     // Jupiter's or Saturn's clouds below you, up above them: as Venus's, with its big moons'
-    // shadows on them. (Or, from Io, Jupiter overhead, true to size, 19° across.) And
+    // shadows on them. (Or, from Io, Jupiter overhead, true to size, nearly 20° across.) And
     // Saturn's rings round it, with their shadow on its clouds.
     saturnRings.mesh.visible = false;
     for (const id of GIANTS) {

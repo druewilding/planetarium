@@ -30,10 +30,12 @@ describe("standing on Ganymede", () => {
     expect(theWorld("ganymede")).toBe("Ganymede");
   });
 
-  it("has Jupiter straight overhead at 0° N 0° E, 7½° across, and hidden from the far side", () => {
+  it("has Jupiter straight overhead at 0° N 0° E, more than 7½° across, and hidden from the far side", () => {
     const over = jupiterIn(skyOn({ lat: 0, lon: 0 }, ms));
     expect(over.alt).toBeGreaterThan(89.5);
     expect(over.angularRadius * 2 * R2D).toBeCloseTo(7.5, 0);
+    // (Across its equator, as the notes have it.)
+    expect(2 * Math.asin(71492 / (over.dist * 149597870.7)) * R2D).toBeCloseTo(7.7, 0);
     const far = jupiterIn(skyOn({ lat: 0, lon: 180 }, ms));
     expect(far.alt + far.angularRadius * R2D).toBeLessThan(0);
   });
