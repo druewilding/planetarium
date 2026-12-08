@@ -380,7 +380,7 @@ sky with no connection (the hills and place names need one the first time you vi
   seas and lakes of methane; Xanadu; the dunes of Shangri-La and Belet; Selk, where Dragonfly's due to land;
   Menrva; and Sotra Patera, perhaps an ice volcano. (The haze is a simple model, as Venus's clouds are, in
   `titanair.js`.)
-- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn, through a whole day there,
+- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -544,7 +544,7 @@ planetarium/
 │   ├── mimas.js           # on Mimas: its places, its size and pull (and enceladus.js, tethys.js, dione.js, rhea.js, iapetus.js)
 │   ├── titan.js           # on Titan: its places, its size and pull, and what's at each height
 │   ├── titanair.js        # Titan's haze: how much light gets through at each height, and its orange ball from outside
-│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on its big four)
+│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on its big four, Saturn's on its seven)
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
 │   ├── giantair.js        # a giant planet's air: its clouds, the dark below them, and the glow all the way to the core
 │   ├── jupiterair.js      # Jupiter's air, from giantair.js: the Galileo probe's measurements, and models below

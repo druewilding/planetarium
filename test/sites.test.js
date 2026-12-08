@@ -49,6 +49,24 @@ describe("siteAt and placeNameFrom", () => {
     expect(placeNameFrom(SITES, R, 50, -55)).toBe("Flat Plains");
   });
 
+  it("in a big crater beside the middle of a chain of craters, names the crater, the smaller", () => {
+    const sites = [
+      { id: "chain", name: "Long Catena", kind: "catena", lat: 0, lon: 0, km: 600 },
+      { id: "big", name: "Wide crater", kind: "crater", lat: 0, lon: 2, km: 100 },
+    ];
+    // (30 km from the chain's middle, inside its reach of 40 km, and inside the crater.)
+    expect(siteAt(sites, 2000, 0, (30 / (2000 * Math.PI)) * 180).site.id).toBe("big");
+  });
+
+  it("between two long, narrow ones (tiger stripes), names the nearer", () => {
+    const sites = [
+      { id: "a", name: "Stripe A", kind: "stripe", lat: 0, lon: 0, km: 150 },
+      { id: "b", name: "Stripe B", kind: "stripe", lat: 0, lon: 4, km: 130 },
+    ];
+    expect(siteAt(sites, 250, 0, 3).site.id).toBe("b");
+    expect(siteAt(sites, 250, 0, 1).site.id).toBe("a");
+  });
+
   it("falls back on the latitude and longitude", () => {
     expect(siteAt(SITES, R, -80, 170)).toBeNull();
     expect(placeNameFrom(SITES, R, -80, 170)).toBe(formatLatLon(-80, 170));

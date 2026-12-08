@@ -80,6 +80,7 @@ import {
   moonsOf,
   moonTowards,
   nextMoonEvents,
+  orbitTilt,
   SATELLITES,
 } from "../satellites.js";
 import {
@@ -1055,7 +1056,7 @@ export function createInfo({
       <dt>Distance</dt><dd>${((f.dist * AU_KM) / 1e6).toFixed(planet.id === "Mars" ? 1 : 0)} million km</dd>
       <dt>Light travel time</dt><dd>${formatDuration((f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
       <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 60).toFixed(1)}′ · ${Math.round(k * 100)}% as wide as from the Earth</dd>
-      <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth</dd>
+      <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth${WORLDS[s.standingOn].clouds ? `, above the ${cloudWord(s)}` : ""}</dd>
       <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
     </dl>
     <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. ${ON_MOON_WORLD[s.standingOn].daySky ?? "With no air, the sky stays black all day, full of stars."}</p>
@@ -1581,8 +1582,10 @@ export function createInfo({
         "An orange haze, made as sunlight breaks up the methane high up, hides the ground from outside: only radar and infrared cameras saw through it. ESA’s Huygens probe landed here in January 2005, the furthest landing ever made from the Earth, and NASA’s Dragonfly, a flying drone, is due here in the mid 2030s. Under the ice, deep down, there’s an ocean of salty water.",
       ],
       hangs: "nearly 6° wide, eleven times the full Moon",
+      shine: "about as brightly as late twilight at home (above the haze: under it, hardly at all)",
+      // (In or under the haze: above it, the usual note, with `hangs` and `shine`.)
       planetNote:
-        "Titan keeps one face to Saturn, so from this side Saturn never moves in the sky: above the haze, it would hang nearly 6° wide, eleven times the full Moon from home. From the ground, though, the haze hides it completely, day and night: rise above the haze to see it.",
+        "Titan keeps one face to Saturn, so from this side Saturn never moves in the sky: above the haze, it would hang nearly 6° wide, eleven times the full Moon from home. In or under the haze, though, it’s hidden completely, day and night: rise above the haze to see it.",
       turning:
         "Saturn turns much faster than Titan goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are a thin, bright line across it, opening a little and closing again as Titan goes round.",
       daySky:
@@ -1663,7 +1666,7 @@ export function createInfo({
         <dt>Size</dt><dd>${planetSizeText(p.id)}</dd>
         <dt>Turns once in</dt><dd>${planetSpinText(p.id)}</dd>
       </dl>
-      <p class="note">${facts.planetNote ?? `${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and now and then goes behind it.`}</p>
+      <p class="note">${(clouded(s) && facts.planetNote) || `${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and now and then goes behind it.`}</p>
       <p class="note">${facts.turning}</p></div>`;
     return html;
   }
@@ -1768,7 +1771,7 @@ export function createInfo({
    * one way and going behind it the other; one further out rises and sets as yours laps
    * it. Either way, how wide it is at its nearest, beside the full Moon from home.
    */
-  function siblingNote(world, m) {
+  function siblingNote(world, m, ms) {
     const you = SATELLITES.find((x) => x.id === WORLDS[world].satellite);
     const a = you.orbit.a;
     const b = m.def.orbit.a;
@@ -1776,7 +1779,7 @@ export function createInfo({
     // (Roughly: "36 hours", "6 days 2 hours".)
     const lap = lapDays < 2 ? `${Math.round(lapDays * 24)} hours` : periodText(lapDays);
     const nearestKm = Math.abs(a - b);
-    const across = ((2 * m.def.radiusKm) / nearestKm) * R2D;
+    const across = ((2 * (m.def.seenKm ?? m.def.radiusKm)) / nearestKm) * R2D;
     // (Under a minute of arc, the eye can't make it out as a disc.)
     const looks =
       across * 60 < 1
@@ -1786,6 +1789,13 @@ export function createInfo({
     const haze = world === "titan" ? " From Titan’s ground, though, the haze hides it." : "";
     if (b < a) {
       const strays = Math.round(Math.asin(b / a) * R2D);
+      // (From Iapetus, whose path is tipped about 15° to the others', the further out ones pass
+      // above or below Saturn more often than across it: past √2 of its radius, more than half
+      // the times round, as the share that cross is (2/π)·asin(radius / how far off they pass).)
+      const tilt = orbitTilt(you, m.def, ms);
+      if (b * Math.sin(tilt / R2D) > SATURN_EQUATOR_KM * Math.SQRT2) {
+        return `${from}, ${m.name} never strays more than ${strays}° from Saturn: it goes round closer in, swinging from one side of Saturn to the other and back every ${lap}. Its path is tipped ${Math.round(tilt)}° to ${WORLDS[world].name}’s, so it mostly passes above or below Saturn, crossing in front of it or going behind it only when it’s near where the two paths cross. At its nearest, it’s ${looks}.${haze}`;
+      }
       return `${from}, ${m.name} never strays more than ${strays}° from Saturn: it goes round closer in, swinging from one side of Saturn to the other and back every ${lap}, crossing in front of it one way and going behind it the other. At its nearest, in front of Saturn, it’s ${looks}.${haze}`;
     }
     return `${from}, ${m.name} is ${looks} at its nearest, over the far side of ${WORLDS[world].name} from Saturn. ${WORLDS[world].name} laps it every ${lap}, so it rises and sets every ${lap}.${haze}`;
@@ -1796,10 +1806,11 @@ export function createInfo({
     const toSun = s.sky.sun.vecAU.clone().sub(m.vecAU);
     const lit = (1 + Math.cos(toSun.angleTo(m.vecAU.clone().negate()))) / 2;
     const f = moonsOf(fromYou(s), m.parent).find((x) => x.id === m.id) ?? m; // (from where you really are)
-    const [a, b, c] = m.def.shapeKm ?? [m.def.radiusKm, m.def.radiusKm, m.def.radiusKm];
+    const seenKm = m.def.seenKm ?? m.def.radiusKm; // (Titan's haze top)
+    const [a, b, c] = m.def.shapeKm ?? [seenKm, seenKm, seenKm];
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60;
     const note =
-      FROM_SIBLING[s.standingOn]?.[m.id] ?? (m.parent === "Saturn" ? siblingNote(s.standingOn, m) : undefined);
+      FROM_SIBLING[s.standingOn]?.[m.id] ?? (m.parent === "Saturn" ? siblingNote(s.standingOn, m, s.ms) : undefined);
     return `<dl>${position(m, null)}
         <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${m.light < 0.5 ? `, dark in ${m.parent}’s shadow` : ""}${m.behind ? `, behind ${m.parent}` : ""}</dd>
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, SIBLING_SEARCH[s.standingOn])}</dl>
@@ -1808,12 +1819,12 @@ export function createInfo({
         <dt>Apparent size</dt><dd>${seen < 1 ? `${(seen * 60).toFixed(0)}″` : seen < 60 ? `${seen.toFixed(1)}′` : `${(seen / 60).toFixed(2)}°`}</dd>
         <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3)} km</dd>
         <dt>Goes round ${m.parent} in</dt><dd>${periodText(m.def.periodDays)}</dd>
-        <dt>Size</dt><dd>${m.def.shapeKm ? `${sig(2 * a, 3)} × ${sig(2 * b, 3)} × ${sig(2 * c, 3)} km` : `${sig(m.def.radiusKm * 2, 4)} km across`}</dd>
+        <dt>Size</dt><dd>${m.def.shapeKm ? `${sig(2 * a, 3)} × ${sig(2 * b, 3)} × ${sig(2 * c, 3)} km` : `${sig(m.def.radiusKm * 2, 4)} km across${m.def.seenKm ? `, ${sig(m.def.seenKm * 2, 3)} to the top of its haze` : ""}`}</dd>
       </dl>
       ${note ? `<p class="note">${note}</p>` : ""}</div>`;
   }
 
-  /** The overview, standing on Phobos, Deimos, or one of Jupiter's big four. */
+  /** The overview, standing on Phobos, Deimos, or one of Jupiter's or Saturn's big moons. */
   function moonWorldOverview(s) {
     const { sky, spot } = s;
     const planet = planetAboveOf(s);
@@ -1838,18 +1849,24 @@ export function createInfo({
     const link = (o) =>
       `<button class="jump" data-select="satellite" data-id="${o.id}" title="Look at ${o.name}">${o.name}</button>`;
     // (One other moon, from Phobos or Deimos: a section of its own. Several, from Io: a list.)
+    // (Over Titan: above, in or under its haze.)
+    const word = cloudWord(s);
+    const level = WORLDS[s.standingOn].clouds
+      ? ({ above: `above the ${word}`, in: `in the ${word}`, below: `under the ${word}` }[s.clouds] ?? "")
+      : "";
     const moons =
       others.length === 1
         ? `<div class="section"><h4>${link(others[0])}</h4><dl><dt>Now</dt><dd>${where(others[0])}</dd></dl></div>`
-        : `<div class="section"><h4>Moons</h4><dl>${others.map((o) => `<dt>${link(o)}</dt><dd>${where(o)}</dd>`).join("")}</dl></div>`;
+        : `<div class="section"><h4>${clouded(s) ? `Moons, behind the ${word}` : "Moons"}</h4><dl>${others.map((o) => `<dt>${link(o)}</dt><dd>${where(o)}</dd>`).join("")}</dl></div>`;
     return {
-      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On ${worldName(s)} · ${sunUp(sky) ? "day" : "night"}</p></div>`,
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On ${worldName(s)} · ${sunUp(sky) ? "day" : "night"}${level ? ` · ${level}` : ""}</p></div>`,
       body: `${siteNote(s)}
+      ${behindClouds(s, "the Sun, the stars or anything else in the sky")}
       <div class="section"><h4><button class="jump" data-select="planet" data-id="${planet.id}" title="Look at ${planet.name}">${planet.name}</button></h4>${planetFromItsMoon(s, planet, false)}</div>
       <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnMoonWorld(s, false)}</div>
       ${moons}
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
-      <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
+      <div class="section"><h4>${clouded(s) ? `Planets up now, behind the ${word}` : "Planets up now"}</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
       <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on ${worldName(s)}, or go back from the Earth’s card.</p>`,
       foot: "",
     };

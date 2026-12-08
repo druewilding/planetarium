@@ -43,7 +43,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
   const inReach = (s) => (narrow(s) ? Math.min(s.km / 2, nearKm) : s.km / 2);
   const inside = sites
     .filter((s) => (isPeak(s) || narrow(s)) && d(s) <= inReach(s))
-    .sort((a, b) => inReach(a) - inReach(b) || d(a) - d(b));
+    .sort((a, b) => (narrow(a) && narrow(b) ? d(a) - d(b) : a.km - b.km));
   if (inside.length) return { site: inside[0], near: false };
   let best = null;
   for (const s of sites) {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { computeSky } from "../src/astro.js";
+import { moonsOf, orbitTilt, SATELLITES } from "../src/satellites.js";
 import { titanHeightNote } from "../src/titan.js";
 import { HAZE, HAZE_COLOURS, hazeAbove, hazeLight, hazeTopsMap, inHaze, TITAN_HAZE } from "../src/titanair.js";
-import { globeRadiusKm, hasAir, nextHeight, WORLDS } from "../src/worlds.js";
+import { globeRadiusKm, hasAir, nextHeight, positionOn, surfaceFrame, WORLDS } from "../src/worlds.js";
 
 describe("Titan's haze", () => {
   it("is as thick overhead at the ground as Huygens found it, and clears above its top", () => {
@@ -62,5 +64,46 @@ describe("Titan as a world", () => {
     expect(titanHeightNote(150)).toMatch(/parachutes/);
     expect(titanHeightNote(30)).toMatch(/bottom of the haze/);
     expect(titanHeightNote(1)).toMatch(/ground/);
+  });
+});
+
+describe("Titan from outside", () => {
+  it("is as big as the top of its haze, seen from another of Saturn's moons", () => {
+    const ms = Date.parse("2026-12-08T00:00Z");
+    const at = new Date(ms);
+    const sky = computeSky(
+      at,
+      { lat: 55.68, lon: 12.57 },
+      {
+        posAU: positionOn("rhea", 0, 0, at, 0.002),
+        eqjToWorld: surfaceFrame("rhea", 0, 0, at),
+        air: 0,
+        world: "rhea",
+      }
+    );
+    const titan = moonsOf(sky, "Saturn").find((m) => m.id === "Titan");
+    expect(titan.def.seenKm).toBe(globeRadiusKm("titan"));
+    expect(Math.sin(titan.angularRadius) * titan.dist * 149597870.7).toBeCloseTo(globeRadiusKm("titan"), -1);
+  });
+});
+
+describe("how Saturn's moons' paths are tipped to each other", () => {
+  const ms = Date.parse("2026-12-08T00:00Z");
+  const sat = (id) => SATELLITES.find((m) => m.id === id);
+
+  it("is about 15° between Iapetus's and the others', and a degree or two between the rest", () => {
+    for (const id of ["Mimas", "Enceladus", "Tethys", "Dione", "Rhea", "Titan"]) {
+      expect(orbitTilt(sat("Iapetus"), sat(id), ms)).toBeGreaterThan(14);
+      expect(orbitTilt(sat("Iapetus"), sat(id), ms)).toBeLessThan(18);
+    }
+    expect(orbitTilt(sat("Rhea"), sat("Titan"), ms)).toBeLessThan(2);
+    expect(orbitTilt(sat("Dione"), sat("Enceladus"), ms)).toBeLessThan(0.5);
+    expect(orbitTilt(sat("Titan"), sat("Titan"), ms)).toBeCloseTo(0, 5);
+  });
+
+  it("carries Titan, seen from Iapetus, far above or below Saturn, but not from Rhea", () => {
+    const offKm = (from, id) => sat(id).orbit.a * Math.sin((orbitTilt(sat(from), sat(id), ms) * Math.PI) / 180);
+    expect(offKm("Iapetus", "Titan")).toBeGreaterThan(5 * 60268);
+    expect(offKm("Rhea", "Titan")).toBeLessThan(60268);
   });
 });

@@ -98,7 +98,8 @@ first.
   (`throughClouds`, `uExtK`). A flight there hovers at `heights.arrive`, and the height buttons step through
   `heights.stops` (`nextHeight`), with a note at each (`heightNote`, `jupiterHeightNote`, `saturnHeightNote`, `titanHeightNote`). Titan is both a moon world and a
   clouded one: its globe from above is the top of its haze (`hazeTopsMap`), not its map, which is only for the map
-  panel.
+  panel. Seen from another moon, it's as big as its haze top too (`seenKm` in `satellites.js`); from under the haze,
+  Saturn's globe is hidden (`cloudVeil`) and its light on the ground dimmed by the haze.
 - **Jupiter and Saturn** (`GIANTS` in `worlds.js`, `giant()` in `main.js`; their cards share `giantUnderfoot`,
   `giantOverview` and `sunOnGiant`, from the `GIANT` table in `ui/info.js`) have no ground. **Jupiter**'s `radiusKm`
   is its core's, 60,000 km below the clouds (`JUPITER_CORE_KM`; Saturn's, 46,000 km), so heights over it are from

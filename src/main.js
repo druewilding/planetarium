@@ -2089,7 +2089,9 @@ async function main() {
     for (const id of GIANTS) {
       const g = giantGlobes[id];
       const above = planetAbove(world) === id;
-      g.mesh.visible = (world === id && isAloft() && aloft.km > WORLDS[id].clouds.top) || above || fadingIn(id);
+      // (From under Titan's haze, Saturn's hidden, as the stars are: see cloudVeil.)
+      g.mesh.visible =
+        (world === id && isAloft() && aloft.km > WORLDS[id].clouds.top) || (above && cloudVeil <= 0.5) || fadingIn(id);
       if (!g.mesh.visible) continue;
       const bright = WORLDS[id].albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
@@ -3161,7 +3163,7 @@ async function main() {
     ];
     for (const m of moons) {
       const below = m.underfoot;
-      const km = below ? globeRadiusKm(world) : m.def.radiusKm * bodyScale();
+      const km = below ? globeRadiusKm(world) : (m.def.seenKm ?? m.def.radiusKm) * bodyScale();
       balls.push({ centre: m.vecAU, radius: km / AU_KM });
     }
     return balls;
@@ -3915,6 +3917,7 @@ async function main() {
     const moonThrough = throughEarth(sky.moon);
     const tSun = throughAir(atm, sunThrough ? ZENITH : sky.sun.trueDir);
     const tMoon = throughAir(atm, moonThrough ? ZENITH : sky.moon.trueDir);
+    const tPlanet = planetUp && clouds() ? throughAir(atm, planetUp.trueDir) : null;
     const mean = (t) => (t[0] + t[1] + t[2]) / 3;
     // Direct light only reaches the ground once the Sun or Moon is over the hills.
     const overHills = (b) => smooth(-0.3, 0.3, b.alt - skylineAlt(b.az));
@@ -3928,7 +3931,10 @@ async function main() {
       moonE * Math.max(0, sky.moon.trueDir.y) * mean(tMoon) * overHills(sky.moon) +
       (onMoon() ? earthshine * Math.max(0, sky.earth.trueDir.y) : 0) +
       // (However much of it is up: at Phobos's poles, half of it, though its middle's on the horizon.)
-      (planetUp ? planetshine * risenSun(planetUp.alt, planetUp.angularRadius * R2D) : 0);
+      // (Under Titan's haze, its light is dimmed on the way down, as the Sun's is.)
+      (planetUp
+        ? planetshine * risenSun(planetUp.alt, planetUp.angularRadius * R2D) * (clouds() ? mean(tPlanet) : 1)
+        : 0);
     const groundE = groundLight(sunE);
     // Eye adaptation, worked out fresh every frame (no lag, so changing the time
     // never makes the sky dip and then brighten back). Adapting to the average

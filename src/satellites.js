@@ -30,6 +30,7 @@ import {
   TITAN_RADIUS_KM,
 } from "./constants.js";
 import { ELARA, HIMALIA } from "./moon-states.js";
+import { HAZE } from "./titanair.js";
 
 // H: brightness (absolute magnitude) at 1 AU from the Sun and from you; albedo: how
 // much sunlight it sends back; color: as a point, and its surface crossing its
@@ -332,6 +333,8 @@ const ORBIT_MOONS_DEFS = [
     name: "Titan",
     parent: "Saturn",
     radiusKm: TITAN_RADIUS_KM,
+    // (From outside, what you see is the top of its haze, 300 km up: see titanair.js.)
+    seenKm: TITAN_RADIUS_KM + HAZE.top,
     H: -1.28,
     albedo: 0.22,
     color: [1.0, 0.76, 0.45],
@@ -650,6 +653,21 @@ export function orbitPosition(orbit, days) {
   const Z = sw * si * xp + cw * si * yp;
   const ax = axesOf(orbit.pole);
   return new Vector3().addScaledVector(ax.x, X).addScaledVector(ax.y, Y).addScaledVector(ax.z, Z);
+}
+
+/**
+ * How far apart two moons' paths are tipped (degrees), at `ms`: between their orbits' poles.
+ * (Iapetus's is tipped about 15° to the inner moons', round Saturn.)
+ */
+export function orbitTilt(a, b, ms) {
+  const days = (ms - Date.UTC(2000, 0, 1, 12)) / 86400000;
+  const pole = (def) => {
+    const quarter = def.periodDays / 4;
+    return orbitPosition(def.orbit, days)
+      .cross(orbitPosition(def.orbit, days + quarter))
+      .normalize();
+  };
+  return pole(a).angleTo(pole(b)) / D2R;
 }
 
 const KM_TO_AU = 1 / AU_KM;
@@ -1035,7 +1053,7 @@ export function moonsOf(sky, parent) {
       trueDir,
       dir,
       ...altAz(dir),
-      angularRadius: Math.asin(Math.min(1, m.radiusKm / (dist * AU_KM))),
+      angularRadius: Math.asin(Math.min(1, (m.seenKm ?? m.radiusKm) / (dist * AU_KM))),
       mag:
         m.H + 5 * Math.log10(toSun.length() * dist) + phase + side - 2.5 * Math.log10(Math.max(geometry.light, 1e-5)),
       ...geometry,
