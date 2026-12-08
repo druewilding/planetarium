@@ -118,7 +118,7 @@ export const URANUS_SITES = [
     kind: "zone",
     lat: 0,
     lon: -120,
-    note: "Here the wind blows against the way Uranus turns, at a few hundred km an hour. Overhead, edge on, run its rings: thirteen narrow bands of dark rubble, as dark as charcoal, the brightest, the epsilon ring, 26,000 km above you. They’re too faint to see by day, and aren’t drawn here. Its moons go round over the equator too, so from here they pass straight overhead.",
+    note: "Here the wind blows against the way Uranus turns, at a few hundred km an hour. Overhead, edge on, run its rings: thirteen narrow bands of dark rubble, as dark as charcoal, the brightest, the epsilon ring, 26,000 km above you. From here, right in their plane, they’re a hairline, hard to see at all: go up, high over the north or the south, to see them open out round Uranus, faint and dark beside its clouds. Its moons go round over the equator too, so from here they pass straight overhead.",
   },
 ];
 

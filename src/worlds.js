@@ -190,7 +190,7 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 //   drawn from above is their top.
 // - `equatorKm`, `poleKm`: a world squashed by its turning (Jupiter, Saturn, Uranus), the size of
 //   its globe across its equator and through its poles (see surfaceLift).
-// - `rings`: Saturn's, round its equator (see rings.js).
+// - `rings`: Saturn's and Uranus's, round their equators (see rings.js).
 // - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
 //   over a whole one (`days` long), a point every `stepHours`, a date every `markDays`.
 // - `orbits`: a moon of a planet (its id in PLANETS: "Mars"), and `satellite`, its own
@@ -454,8 +454,10 @@ export const WORLDS = {
     albedo: 0.49, // (the clouds' top)
     rock: [0.3, 0.3, 0.3], // (the core: lost in the white-hot glow round it, whatever it is)
     clouds: URANUS_CLOUDS,
+    rings: true,
     // (Well short of where the Sun's pull outdoes Uranus's: 70 million km. Oberon, the
-    // furthest out of its big moons, goes round 584,000 km out.) The stops: out among its
+    // furthest out of its big moons, goes round 584,000 km out; the rings end 26,000 km
+    // over the clouds.) The stops: out among its
     // moons, high over it, just above the clouds, into each of their decks, and on down to
     // the core (see uranusHeightNote in uranus.js).
     heights: {

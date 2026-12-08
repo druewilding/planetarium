@@ -73,6 +73,7 @@ import { MIMAS_FACTS } from "../mimas.js";
 import { PLACES } from "../places.js";
 import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
 import { RHEA_FACTS } from "../rhea.js";
+import { RING_SYSTEMS } from "../rings.js";
 import {
   ECLIPSE_SEEN,
   fromTheMoon,
@@ -1040,7 +1041,7 @@ export function createInfo({
         : "";
     const ringRow =
       ring && sun.alt > -1
-        ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by the ${ring.part}` : `The ${ring.part}: ${pct(ring.through)} of its light gets through`}</dd>`
+        ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by ${ring.part}` : `${ring.part[0].toUpperCase()}${ring.part.slice(1)}: ${pct(ring.through)} of its light gets through`}</dd>`
         : "";
     let html = `<dl>${position(sun, null)}${eclipseRow}${ringRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
     if (!full) return html;
@@ -1077,7 +1078,7 @@ export function createInfo({
         : "";
     const ringRow =
       ring && sun.alt > -1
-        ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by the ${ring.part}` : `The ${ring.part}: ${pct(ring.through)} of its light gets through`}</dd>`
+        ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by ${ring.part}` : `${ring.part[0].toUpperCase()}${ring.part.slice(1)}: ${pct(ring.through)} of its light gets through`}</dd>`
         : "";
     const id = WORLDS[s.standingOn].satellite;
     const events = moonEvents(id, s.ms, true);
@@ -1195,7 +1196,8 @@ export function createInfo({
       gravity: "A little less than the Earth’s, at the clouds",
       air: "Hydrogen, with a sixth helium, and a little methane, which makes it blue-green",
       cloudsText: "Methane ice on top, then hydrogen sulphide; deeper, from models, ammonium hydrosulphide and water",
-      rings: "Thirteen narrow rings of rubble as dark as charcoal (not drawn here)",
+      rings:
+        "Thirteen, narrow, of rubble as dark as charcoal: the brightest, the epsilon ring, 51,000 km from its middle",
       perihelion: URANUS_PERIHELION_MKM,
       aphelion: URANUS_APHELION_MKM,
       yearDays: URANUS_YEAR_DAYS,
@@ -1484,7 +1486,7 @@ export function createInfo({
       about,
       hangs,
       planetText: `${name} keeps one face to Uranus, so from this side Uranus never moves in the sky: it hangs ${hangs}, while the stars wheel past behind it. But both lie on their sides, and until the 2040s the Sun shines on them from far off to the north, so Uranus is always about half lit, its bright half to the north, lighting the ground ${shineNow}. Only in the years around 2050, when the Sun crosses Uranus’s equator, will it go from full to new and back every ${day}: full at midnight, when it will light the ground ${shineFull}, and dark at noon, when the Sun is close behind it.`,
-      turning: `Uranus turns faster than ${name} goes round it, once in 17 hours 14 minutes, but it has few marks to see it by: faint bands, and a pale cap of haze over its north pole. Its narrow, dark rings, edge on from here, aren’t drawn. ${inside}`,
+      turning: `Uranus turns faster than ${name} goes round it, once in 17 hours 14 minutes, but it has few marks to see it by: faint bands, and a pale cap of haze over its north pole. Its narrow rings, as dark as charcoal, are a faint line across it, all but edge on: its big moons go round in their plane. ${inside}`,
       dayNote: `How a day works here: ${name} keeps one face to Uranus, as the Moon does to the Earth, so it turns once each time it goes round, every ${day}. But it lies on its side, as Uranus does, so for decades at a time the Sun circles over one pole. Since around 2007 that’s been the north: over most of it the Sun never sets, and over most of the south, where Voyager saw every named place, it never rises. Only near the equator (in 2026, within about 15° of it) does it rise and set each time ${name} turns. Around 2050 the Sun crosses the equator, and the south has its turn, for 42 years. With no air, the sky stays black all day, full of stars.`,
       eclipses: `Uranus covers the Sun only in the few years around its equinoxes, when the Sun crosses its equator, and ${name}’s orbit with it: the last were around 2007, and the next run from ${from} to ${to}. Then ${name} passes through Uranus’s shadow every time round, and Uranus covers the Sun for up to ${hours}, in the middle of the day on the side facing it. The rest of the time, Uranus’s shadow falls far to one side of ${name}, and the Sun never goes behind it.`,
     };
@@ -2374,8 +2376,9 @@ export function createInfo({
     ["shadow", `Its shadow on ${planet}`],
     ["transit", `Crosses ${planet}`],
     ["eclipse", `In ${planet}’s shadow`],
-    // (Saturn's rings' shadow reaches some of its moons now and then, near its equinoxes.)
-    ...(WORLDS[planet.toLowerCase()].rings ? [["rings", `In the shadow of ${planet}’s rings`]] : []),
+    // (Saturn's rings' shadow reaches some of its moons now and then, near its equinoxes:
+    // Uranus's, hardly ever. See shadowOnMoons in rings.js.)
+    ...(RING_SYSTEMS[planet]?.shadowOnMoons ? [["rings", `In the shadow of ${planet}’s rings`]] : []),
     ["hidden", `Behind ${planet}`],
   ];
   /**
@@ -2578,7 +2581,7 @@ export function createInfo({
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, search)}</dl>
       <div class="section"><h4>Coming up</h4><dl>
         ${moonEventRow("eclipse", `In ${parent}’s shadow`, events.eclipse, s)}
-        ${WORLDS[parent.toLowerCase()].rings ? moonEventRow("rings", `In the shadow of ${parent}’s rings`, events.rings, s) : ""}
+        ${RING_SYSTEMS[parent]?.shadowOnMoons ? moonEventRow("rings", `In the shadow of ${parent}’s rings`, events.rings, s) : ""}
         ${GIANT[parent.toLowerCase()] ? moonEventRow("shadow", "Its shadow on the clouds", events.shadow, s) : ""}
       </dl></div>
       ${clouded(s) ? behindClouds(s, esc(m.name)) : ""}
