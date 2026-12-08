@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.8.0](https://github.com/druewilding/planetarium/compare/v2.7.0...v2.8.0) (2026-12-08)
+
+
+### Features
+
+* Draw Enceladus's jets, and the rings' shadow on Saturn's moons ([#121](https://github.com/druewilding/planetarium/issues/121)) ([48ed746](https://github.com/druewilding/planetarium/commit/48ed746a9d1ad1647e02c40a22c21ddbc319f880))
+* Go to Saturn, under its rings and down through its clouds to its core ([#119](https://github.com/druewilding/planetarium/issues/119)) ([3420f18](https://github.com/druewilding/planetarium/commit/3420f18df5e6fea9a298971daf0d4bc3365f1859))
+* Go to Uranus, lying on its side, and down through its clouds to its core ([#122](https://github.com/druewilding/planetarium/issues/122)) ([6276d8a](https://github.com/druewilding/planetarium/commit/6276d8ae17776013e2e552542be61fa24fac4e13))
+* Show the moons' orbits up above any planet or moon, and merge the Moon's and Earth's orbit settings into the moons' and planets' ([#118](https://github.com/druewilding/planetarium/issues/118)) ([58bbb8b](https://github.com/druewilding/planetarium/commit/58bbb8b643ff66351f2bf99b2b456c63a3e97ec8))
+* Stand on Ganymede and Callisto, completing Jupiter's four big moons ([#117](https://github.com/druewilding/planetarium/issues/117)) ([7f81289](https://github.com/druewilding/planetarium/commit/7f812897864b120faa670aa94d23c2ea6fc45f75))
+* Stand on Saturn's seven big moons, and go down through Titan's haze ([#120](https://github.com/druewilding/planetarium/issues/120)) ([ad11f84](https://github.com/druewilding/planetarium/commit/ad11f841bf6fc2ea177bde38a71d4d43761579b6))
+
 ## [2.7.0](https://github.com/druewilding/planetarium/compare/v2.6.0...v2.7.0) (2026-12-07)
 
 
