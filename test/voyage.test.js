@@ -377,9 +377,15 @@ describe("from a moon to its own planet", () => {
     }
   });
 
-  it("ends where it always has from Phobos, and to a planet from anywhere else", () => {
-    expect(glideEndKm("phobos", "mars", 9378)).toBe(WORLDS.mars.heights.glideEnd);
-    expect(glideEndKm("earth", "uranus", 3e9)).toBe(WORLDS.uranus.heights.glideEnd);
-    expect(glideEndKm("miranda", "uranus", 129848)).toBeCloseTo(0.7 * 129848 - WORLDS.uranus.radiusKm, 3);
+  it("ends a third as high as each world's glideEnd, from Phobos too, and from anywhere else", () => {
+    expect(glideEndKm("phobos", "mars", 9378)).toBeCloseTo(WORLDS.mars.heights.glideEnd / 3, 6);
+    expect(glideEndKm("earth", "moon", 384400)).toBeCloseTo(1000, 6);
+    // (Over a world you hover above, a third as high over where you stop.)
+    const { glideEnd, arrive } = WORLDS.uranus.heights;
+    expect(glideEndKm("earth", "uranus", 3e9)).toBeCloseTo(arrive + (glideEnd - arrive) / 3, 6);
+    // (From Miranda, that's nearer Uranus than Miranda is: as from anywhere else. From a moon
+    // nearer in than that, it would end 70% of the way out to you.)
+    expect(glideEndKm("miranda", "uranus", 129848)).toBeCloseTo(arrive + (glideEnd - arrive) / 3, 6);
+    expect(glideEndKm("miranda", "uranus", 60000)).toBeCloseTo(0.7 * 60000 - WORLDS.uranus.radiusKm, 6);
   });
 });

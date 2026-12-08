@@ -181,7 +181,8 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 // - `rock`: off the Earth, the colour of the bare ground you stand on (RGB albedo).
 // - `heights` (km): Lift off rises to `rise`, and you can go up to `highest` (well
 //   short of where something else's pull outdoes its own); a flight to it ends its
-//   glide `glideEnd` over it, and one from it first rises `leave`. A flight to a world
+//   glide a third of `glideEnd` over it (see glideEndKm in voyage.js), and one from it
+//   first rises `leave`. A flight to a world
 //   with `arrive` comes down only that far, and stays up; and through thick air, the
 //   height buttons stop at each of its `stops` (see nextHeight).
 // - `clouds`: where its clouds are, and what they do to the light (VENUS_CLOUDS in

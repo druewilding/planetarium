@@ -123,21 +123,27 @@ export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity)
   return scale ** (x * x * (3 - 2 * x));
 }
 
+// Every glide ends this share of each world's `glideEnd` over it (or over where you stop,
+// over a world you hover above: `arrive`), nearer than it used to, so you see more of the
+// way in before you turn and land.
+export const ARRIVE_NEARER = 1 / 3;
 // From a moon to its own planet, the glide ends at most this share of the way out to where
 // you set off, nearer the planet than the moon (see glideEndKm).
 const MOON_TO_PLANET_END = 0.7;
 
 /**
  * How high over the world `to` a glide there from `from` ends (km, over its `radiusKm`), when
- * you set off `outKm` from its centre: its usual `glideEnd`, or, from one of its own moons,
- * if that's no nearer it than the moon, 70% of the way out to you. (Uranus's usual end, 120,000 km over its clouds, is further out
- * than Miranda goes round, and Saturn's further than Mimas, Enceladus and Tethys: going
- * there, you'd head out through the moon you're leaving, and come back in past it.)
+ * you set off `outKm` from its centre: a third of its `glideEnd` over it (see ARRIVE_NEARER),
+ * or, from one of its own moons, if that's no nearer it than the moon, 70% of the way out
+ * to you. (Uranus's, 40,000 km over its clouds, is further out than Miranda goes round,
+ * and Saturn's further than Mimas: going there, you'd head out through the moon you're
+ * leaving, and come back in past it.)
  */
 export function glideEndKm(from, to, outKm) {
-  const usual = WORLDS[to].heights.glideEnd;
+  const { glideEnd, arrive = 0 } = WORLDS[to].heights;
+  const usual = arrive + (glideEnd - arrive) * ARRIVE_NEARER;
   const R = WORLDS[to].radiusKm;
-  // (From Phobos, Mars's usual end is nearer it already.)
+  // (From Phobos, Mars's is nearer it already.)
   if (WORLDS[from].orbits?.toLowerCase() !== to || R + usual < outKm) return usual;
   return MOON_TO_PLANET_END * outKm - R;
 }
