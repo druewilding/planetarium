@@ -59,7 +59,7 @@ describe("Saturn as a world", () => {
     expect(WORLDS.saturn.planet).toBe("Saturn");
     expect(WORLDS.saturn.rings).toBe(true);
     expect(WORLDS.saturn.moons).toEqual(expect.arrayContaining(["Titan", "Enceladus", "Iapetus"]));
-    expect(GIANTS).toEqual(["jupiter", "saturn"]);
+    expect(GIANTS).toEqual(["jupiter", "saturn", "uranus"]);
   });
 
   it("has its core 46,000 km below the clouds, whose top is its globe, squashed by a tenth", () => {

@@ -27,6 +27,7 @@ import { RHEA_SITES, rheaPlaceName, rheaSiteAt } from "./rhea.js";
 import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
 import { TETHYS_SITES, tethysPlaceName, tethysSiteAt } from "./tethys.js";
 import { TITAN_SITES, titanPlaceName, titanSiteAt } from "./titan.js";
+import { URANUS_SITES, uranusPlaceName, uranusSiteAt } from "./uranus.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
 
@@ -73,6 +74,7 @@ const KINDS = {
   storm: "Storm",
   track: "Storm track",
   belt: "Belt",
+  jet: "Jet stream",
   zone: "Zone",
   point: "",
 };
@@ -198,6 +200,22 @@ export const PLACES = {
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("saturn", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("saturn", ms) },
+    ],
+  },
+  // (Its map is Hubble's, of the tops of its clouds in 2025: the north, facing the Sun now,
+  // with the south, in the dark, filled in from the north's bands.)
+  uranus: {
+    sites: URANUS_SITES,
+    siteAt: uranusSiteAt,
+    placeName: uranusPlaceName,
+    map: "textures/uranus.jpg",
+    search: "Search Uranus: Polar cap, Berg…",
+    mapName: "Map of Uranus’s clouds",
+    hint: "Click a dot to go over that place (the poles, the cap of haze round the north pole, where storms have been seen), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Hubble’s map of the tops of the clouds from 2025, when only the north could be seen: the south, in a night decades long, is filled in from the north’s bands. The shading shows where it is night right now: a day on Uranus lasts 17 hours, but now much of the north has the Sun all day, and the south none.",
+    describe: (s) => (s.id === "cap" ? "Haze" : s.year ? `${KINDS[s.kind]} · ${s.year}` : KINDS[s.kind]),
+    overhead: [
+      { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("uranus", ms) },
+      { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("uranus", ms) },
     ],
   },
   // (Its map is the USGS's, from Galileo's and Voyager's pictures, with Galileo's colour.

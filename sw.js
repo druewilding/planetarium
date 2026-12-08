@@ -84,6 +84,8 @@ const APP_SHELL = [
   "./src/trail.js",
   "./src/tiles.js",
   "./src/timezone.js",
+  "./src/uranus.js",
+  "./src/uranusair.js",
   "./src/venus.js",
   "./src/version.js",
   "./src/voyage.js",
@@ -142,6 +144,7 @@ const APP_SHELL = [
   "./textures/moon.jpg",
   "./textures/phobos.jpg",
   "./textures/saturn.jpg",
+  "./textures/uranus.jpg",
   "./textures/venus.jpg",
 ];
 
