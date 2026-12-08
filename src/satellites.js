@@ -769,11 +769,12 @@ const GM = {
 
 /**
  * The orbit a moon is on right now, from where it is (`offset`, from its planet)
- * and how it's moving (`velocity`, per day), both in AU in any one frame: `n`
- * points round the ellipse, in that frame, from its planet. Null if it's not on
- * one (as it wouldn't be, for a moment, if the numbers were off).
+ * and how it's moving (`velocity`, per day), both in AU in any one frame: a function
+ * giving the point on the ellipse at eccentric anomaly `E` (radians), in that frame,
+ * from its planet. Null if it's not on one (as it wouldn't be, for a moment, if the
+ * numbers were off).
  */
-export function orbitPath(parent, offset, velocity, n = 128) {
+export function orbitEllipse(parent, offset, velocity) {
   const mu = GM[parent];
   const r = offset.clone().multiplyScalar(AU_KM);
   const v = velocity.clone().multiplyScalar(AU_KM / DAY_S);
@@ -790,14 +791,17 @@ export function orbitPath(parent, offset, velocity, n = 128) {
   const P = e > 1e-6 ? eVec.clone().divideScalar(e) : r.clone().divideScalar(rl);
   const Q = h.clone().normalize().cross(P);
   const b = a * Math.sqrt(1 - e * e);
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const E = (i / n) * 2 * Math.PI;
-    pts.push(
-      new Vector3().addScaledVector(P, (a * (Math.cos(E) - e)) / AU_KM).addScaledVector(Q, (b * Math.sin(E)) / AU_KM)
-    );
-  }
-  return pts;
+  return (E, out = new Vector3()) =>
+    out
+      .set(0, 0, 0)
+      .addScaledVector(P, (a * (Math.cos(E) - e)) / AU_KM)
+      .addScaledVector(Q, (b * Math.sin(E)) / AU_KM);
+}
+
+/** `n` points evenly round the orbit a moon is on right now (see orbitEllipse), or null. */
+export function orbitPath(parent, offset, velocity, n = 128) {
+  const at = orbitEllipse(parent, offset, velocity);
+  return at && Array.from({ length: n }, (_, i) => at((i / n) * 2 * Math.PI));
 }
 
 /**

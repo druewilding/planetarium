@@ -30,6 +30,11 @@ const BEHIND = 960;
 const MAX_STEP = (1.5 * Math.PI) / 180; // longest piece of line, as an angle on the sky
 const MAX_BEND = (0.05 * Math.PI) / 180; // split a piece that bends more than this
 const MAX_SPLITS = 14;
+// Nearer a planet than this (AU: from Callisto, Jupiter's 0.013 AU away), its orbit beside it
+// is drawn from finer samples (see localRing): LOCAL_SPAN of the ring's, each split LOCAL_SPLIT times.
+const NEAR_PLANET = 0.02;
+const LOCAL_SPAN = 3;
+const LOCAL_SPLIT = 48;
 const FADE_FROM = 0.01; // AU (1.5 million km): orbits nearer than this are drawn at full strength
 const FADE_POWER = 0.22; // then fainter by about two fifths for every ten times further away
 const FADE_LEAST = 0.15;
@@ -186,9 +191,10 @@ export function createOrbits(shared, glsl) {
   const moon = make("moon", 0.7);
   const earth = make("earth", 0.75);
   const planets = PLANETS.map((p) => ({ ...make(p.id, 0.9), name: p.name }));
+  // (The Earth's with the other planets': one setting for them all.)
   const planetGroup = new THREE.Group();
-  planetGroup.add(...planets.map((p) => p.line));
-  group.add(moon.line, earth.line, planetGroup);
+  planetGroup.add(earth.line, ...planets.map((p) => p.line));
+  group.add(moon.line, planetGroup);
 
   let months = { key: "", marks: [] };
   let names = [];
@@ -242,31 +248,43 @@ export function createOrbits(shared, glsl) {
 
   /** Draw ring `c` seen from `o` (same frame), with the Earth's centre at `e` (relative to you). */
   /** `close`: distances nearer than this (AU) all count as near, for the fade along it. */
-  function draw(orbit, c, o, e, close = 0) {
-    const rel = (s) => {
-      const p = pointAt(c, s, [0, 0, 0]);
+  /** `local`: a finer ring for the stretch of `c` from sample `from`, `span` samples long (see localRing). */
+  function draw(orbit, c, o, e, close = 0, local = null) {
+    const relTo = (ring) => (s) => {
+      const p = pointAt(ring, s, [0, 0, 0]);
       return [p[0] - o.x, p[1] - o.y, p[2] - o.z];
     };
     // Split a stretch of the curve until each piece is short, and straight, on the sky.
-    const piece = (s0, s1, a, b, depth) => {
+    const piece = (rel, s0, s1, a, b, depth) => {
       const sm = (s0 + s1) / 2;
       const m = rel(sm);
       const chord = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
       if (depth < MAX_SPLITS && (angle(a, b) > MAX_STEP || angle(m, chord) > MAX_BEND)) {
-        piece(s0, sm, a, m, depth + 1);
-        piece(sm, s1, m, b, depth + 1);
+        piece(rel, s0, sm, a, m, depth + 1);
+        piece(rel, sm, s1, m, b, depth + 1);
         return;
       }
       vertex(...a, e);
       vertex(...b, e);
     };
+    /** Samples `from` to `to` of `ring`, each piece split as it needs. */
+    const stretch = (ring, from, to) => {
+      const rel = relTo(ring);
+      let a = rel(from);
+      for (let i = from; i < to; i++) {
+        const b = rel(i + 1);
+        piece(rel, i, i + 1, a, b, 0);
+        a = b;
+      }
+    };
     count = 0;
     const last = c.open ? c.n - 1 : c.n;
-    let a = rel(0);
-    for (let i = 0; i < last; i++) {
-      const b = rel(i + 1);
-      piece(i, i + 1, a, b, 0);
-      a = b;
+    if (!local) stretch(c, 0, last);
+    else {
+      // Round the ring from the end of the fine stretch back to its start, then the fine stretch.
+      const end = local.from + local.span;
+      stretch(c, end, end + last - local.span);
+      stretch(local.ring, 0, local.ring.n - 1);
     }
     // Fainter the further away: against the nearest part of this orbit, and for
     // the whole orbit, the further away it is.
@@ -279,6 +297,27 @@ export function createOrbits(shared, glsl) {
     setAttribute(geom, "position", pos, 3, count);
     setAttribute(geom, "aFade", dist, 1, count);
     geom.setDrawRange(0, count);
+  }
+
+  /**
+   * The stretch of planet `p`'s orbit beside it at `ms`, from the sample of its ring
+   * before it to two after, sampled LOCAL_SPLIT times finer from `at` (a time's
+   * position), its ends on the ring's samples, so it joins up. The ring's smooth
+   * curve is a few km off the true one between its samples: nothing from far off,
+   * but from Phobos you can be a few hundred km from the line, where that bends it
+   * into sharp corners. Kept until the planet moves on past a sample.
+   */
+  function localRing(p, ms, at) {
+    const c = p.ring;
+    const from = Math.floor(indexAt(c, ms)) - 1;
+    if (p.local?.from === from && p.local.of === c) return p.local;
+    const step = c.step / LOCAL_SPLIT;
+    const ring = sample(c.epoch + from * c.step, step, LOCAL_SPAN * LOCAL_SPLIT + 1, at, true);
+    // (Its ends on the ring's own samples: across where the ring closes, a year or more apart.)
+    const wrap = (i) => (((i % c.n) + c.n) % c.n) * 3;
+    ring.pts.set(c.pts.subarray(wrap(from), wrap(from) + 3), 0);
+    ring.pts.set(c.pts.subarray(wrap(from + LOCAL_SPAN), wrap(from + LOCAL_SPAN) + 3), (ring.n - 1) * 3);
+    return { ring, from, span: LOCAL_SPAN, of: c };
   }
 
   /**
@@ -302,8 +341,8 @@ export function createOrbits(shared, glsl) {
   }
 
   /**
-   * Bring the orbits that are switched on (`on`: moonOrbit, earthOrbit,
-   * planetOrbits, and months for the marks) up to date, seen from `you` (J2000,
+   * Bring the orbits that are switched on (`on`: moonOrbits for the Moon's,
+   * planetOrbits for the Earth's and the other planets', and months for the marks) up to date, seen from `you` (J2000,
    * AU, from the Earth's centre) at `ms`. Each is drawn again only once you've
    * moved far enough, against the stars, to see it differently.
    */
@@ -338,9 +377,8 @@ export function createOrbits(shared, glsl) {
     }
     names = [];
     // (Switched off, it's drawn afresh when it's switched back on.)
-    if (!on.planetOrbits) for (const p of planets) p.drawnFrom = null;
-    if (!on.earthOrbit) earth.drawnFrom = null;
-    if (!on.moonOrbit) moon.drawnFrom = null;
+    if (!on.planetOrbits) for (const p of [...planets, earth]) p.drawnFrom = null;
+    if (!on.moonOrbits) moon.drawnFrom = null;
 
     if (on.planetOrbits) {
       for (const p of planets) {
@@ -349,15 +387,22 @@ export function createOrbits(shared, glsl) {
           p.ring = sample(ms, (PERIOD[p.key] * DAY) / 360, 360, helio(Body[p.key]));
           p.drawnFrom = null;
         }
-        // (Never nearer than about 0.3 AU: a few thousand km makes no difference.)
-        if (moved(p, o, 2e-5)) draw(p, p.ring, o, e, 0.3);
+        // Close by the planet (over it, or one of its moons), the stretch of its orbit beside it,
+        // finer (see localRing), and drawn again as you move a much shorter way.
+        const at = A.HelioVector(Body[p.key], new Date(ms));
+        const near = Math.hypot(at.x - o.x, at.y - o.y, at.z - o.z);
+        const local = near < NEAR_PLANET ? localRing(p, ms, helio(Body[p.key])) : null;
+        if (!!local !== !!p.local) p.drawnFrom = null;
+        p.local = local;
+        // (Never nearer than about 0.3 AU for the fade: a few thousand km makes no difference.)
+        if (moved(p, o, Math.min(2e-5, near * fine))) draw(p, p.ring, o, e, 0.3, local);
         // Name each orbit an eighth of the way round ahead of its planet.
         const dir = labelAt(p.ring, (indexAt(p.ring, ms) + 45) % 360, o, e);
         if (dir) names.push({ key: `orbit${p.key}`, text: `${p.name}’s orbit`, cls: `orbit ${p.key}`, dir });
       }
     }
 
-    if (on.earthOrbit) {
+    if (on.planetOrbits) {
       if (earth.ring && Math.abs(ms - earth.ring.epoch) > 2 * YEAR) earth.ring = earth.drawnFrom = null;
       const c = (earth.ring ??= sample(ms, (PERIOD.Earth * DAY) / 366, 366, helio(Body.Earth)));
       // It passes right by you (through the Earth), so it looks different sooner.
@@ -369,14 +414,14 @@ export function createOrbits(shared, glsl) {
         draw(earth, c, o, e, 0.3);
       }
     }
-    if (on.earthOrbit) {
+    if (on.planetOrbits) {
       // Named about a month ahead of the Earth.
       const dir = labelAt(earth.ring, (indexAt(earth.ring, ms) + 30) % 366, o, e);
       if (dir) names.push({ key: "orbitEarth", text: "Earth’s orbit", cls: "orbit earth", dir });
     }
-    if (on.earthOrbit || on.months) updateMonths(ms);
+    if (on.planetOrbits || on.months) updateMonths(ms);
 
-    if (on.moonOrbit) {
+    if (on.moonOrbits) {
       // Half a month either side of now (the Moon's orbit shifts a little each time round).
       const centre = Math.round(ms / DAY) * DAY;
       if (!moon.ring || moon.ring.centre !== centre) {
@@ -436,7 +481,7 @@ export function createOrbits(shared, glsl) {
 
   return {
     group,
-    layers: { moonOrbit: moon.line, earthOrbit: earth.line, planetOrbits: planetGroup },
+    layers: { moonOrbits: moon.line, planetOrbits: planetGroup },
     update,
     monthMarks,
     /** The orbits' names, placed along them (J2000 directions from you), from the last update. */

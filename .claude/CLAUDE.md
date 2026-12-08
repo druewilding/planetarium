@@ -62,7 +62,14 @@ first.
   and the Moon in `sky.far`, drawn as planets are. A planet with moons of its own (Mars, Jupiter: `moons` in its `WORLDS`
   entry) has them overhead: `moonsOf` treats the planet you're on (`underfoot`) as the ground, not a disc beside
   them, `updateNearMoons` draws them as lumpy ellipsoids (`shapeKm` in `satellites.js`), and `moonsOverSun` takes
-  what they cover out of the Sun's light. A planet's moon you can stand on (Phobos, Deimos, Io, Europa, Ganymede, Callisto: `orbits` and `satellite`
+  what they cover out of the Sun's light. Up above such a planet or one of its moons, their orbits are drawn in
+  perspective (`drawNear` in `scene/moonorbits.js`, split finer where they pass near you, hidden behind the balls from
+  `ballsNear`); from further off, flat on the sky round the planet (`draw`). The Moon's orbit and the Earth's are in
+  `scene/orbits.js`, under the same two settings as the other moons' and planets' (`moonOrbits`, `planetOrbits`). Close by a planet,
+  the stretch of its orbit beside it is drawn from samples an hour or so apart (`localRing`): the ring's own, two days
+  apart, are up to 15 km off between them, which bends the line from Phobos. The sharp turn that's left, where the near
+  stretch meets the rest of the orbit at the point the planet is heading for (and the one it's coming from), is true
+  perspective, like railway lines meeting at the horizon, not a bug. A planet's moon you can stand on (Phobos, Deimos, Io, Europa, Ganymede, Callisto: `orbits` and `satellite`
   in its `WORLDS` entry, `planetAbove`, `MOON_WORLDS`) is out among the planets too (`isPlanetWorld`): its centre and axes come
   from its orbit (`moonOffset` in `satellites.js`; x towards the planet, as the IAU's longitudes have it), and the
   planet it goes round, a quarter of the sky from Phobos, is drawn as that planet's globe at true size (never
