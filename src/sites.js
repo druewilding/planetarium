@@ -1,4 +1,4 @@
-// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Saturn and their big moons, Uranus): naming where you
+// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Saturn, Uranus and their big moons): naming where you
 // are after the landing site, crater or plain you're at, near or in, and when
 // things rise and set there, where a day lasts a month or more.
 

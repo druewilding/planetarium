@@ -112,7 +112,7 @@ import {
 } from "./ui/view.js";
 import { overUranus, uranusDepthText, uranusHeightNote } from "./uranus.js";
 import { heightNote } from "./venus.js";
-import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
+import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, glideEndKm, leavingRate } from "./voyage.js";
 import {
   alongGreatCircle,
   carriedRound,
@@ -1385,18 +1385,20 @@ async function main() {
       const c = WORLDS[v.to].centre(clock.ms);
       // (To a spacecraft: right to where it is now. The ride catches it up from there.)
       const end = (v.end = v.target?.(clock.ms));
+      // (From a moon to its own planet, nearer it than the moon: see glideEndKm.)
+      const you = youFromEarth();
+      const glideEnd = glideEndKm(world, v.to, Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM);
       const trip = {
         from,
         to: { world: v.to, lat: v.dest.lat, lon: v.dest.lon, ...(end && { pos: end }) },
         km: aloft.km,
-        toKm: end ? Math.hypot(end.x - c.x, end.y - c.y, end.z - c.z) * AU_KM - R : WORLDS[v.to].heights.glideEnd,
+        toKm: end ? Math.hypot(end.x - c.x, end.y - c.y, end.z - c.z) * AU_KM - R : glideEnd,
       };
       v.glide = { ...trip, lead: ((v.rate ?? 0) * GLIDE_SECONDS) / leavingRate(trip, clock.ms) };
       // How far from the world you're going to (in its radii) the glide starts and ends,
       // and you change over to it, for drawing it on the way (see arriving).
       // (Heading away from it, out from the Moon to the Webb telescope, there's no
       // arriving to draw: it's small, and gets smaller.)
-      const you = youFromEarth();
       // (In its globe's radii: Jupiter's "ground" is its core, far inside.)
       const G = globeRadiusKm(v.to);
       const start = (Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM) / G;

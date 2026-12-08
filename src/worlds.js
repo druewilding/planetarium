@@ -1,7 +1,8 @@
 // The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, Mars's
 // little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
 // Io, Europa, Ganymede and Callisto, and Saturn (in it, too) and its seven big moons,
-// Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus, and Uranus (in it). Each has a centre (in
+// Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus, and Uranus (in it) and its five
+// big moons, Miranda, Ariel, Umbriel, Titania and Oberon. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -19,13 +20,18 @@
 // field turns (System III), the frame Hubble's map of it is in. On Saturn's moons, as on
 // Jupiter's: 0° N 0° E faces Saturn, with east longitudes (the gazetteer's files are in
 // east longitudes, from 0° to 360°). On Uranus, east longitudes as the IAU has them, about
-// the pole on the north side of the Solar System's plane: it turns backwards.
+// the pole on the north side of the Solar System's plane: it turns backwards. On its moons,
+// too: they turn backwards with it, so their north poles, as the IAU has them, point down
+// their orbits' poles, not up them (see lockedAxes). 0° N 0° E faces Uranus, with east
+// longitudes, as the gazetteer has them (from 0° to 360°), so the side each leads with is at 90° E.
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
 import { VENUS_CLOUDS } from "./clouds.js";
 import {
+  ARIEL_DAY_DAYS,
+  ARIEL_RADIUS_KM,
   CALLISTO_DAY_DAYS,
   CALLISTO_RADIUS_KM,
   DEIMOS_DAY_DAYS,
@@ -53,7 +59,11 @@ import {
   MERCURY_RADIUS_KM,
   MIMAS_DAY_DAYS,
   MIMAS_RADIUS_KM,
+  MIRANDA_DAY_DAYS,
+  MIRANDA_RADIUS_KM,
   MOON_DAY_DAYS,
+  OBERON_DAY_DAYS,
+  OBERON_RADIUS_KM,
   PHOBOS_DAY_DAYS,
   PHOBOS_RADIUS_KM,
   RHEA_DAY_DAYS,
@@ -66,6 +76,10 @@ import {
   TETHYS_RADIUS_KM,
   TITAN_DAY_DAYS,
   TITAN_RADIUS_KM,
+  TITANIA_DAY_DAYS,
+  TITANIA_RADIUS_KM,
+  UMBRIEL_DAY_DAYS,
+  UMBRIEL_RADIUS_KM,
   URANUS_CORE_KM,
   URANUS_DAY_DAYS,
   URANUS_EQUATOR_KM,
@@ -136,12 +150,14 @@ export const uranusAxes = (ms) => bodyAxes(A.Body.Uranus, ms);
  * A moon that keeps one face to its planet, as Phobos and Deimos do to Mars: its x
  * towards the planet (so 0° N 0° E is where the planet's overhead), z up its orbit's
  * pole, and y the way it's come from (so its leading side is at 90° W). (Phobos
- * rocks to and fro by about a degree as it goes round: left out.)
+ * rocks to and fro by about a degree as it goes round: left out.) `backwards`: one of
+ * Uranus's, whose north pole, as the IAU has it, is down its orbit's pole, as Uranus's
+ * is: then y is the way it's going, and its leading side is at 90° E.
  */
-function lockedAxes(id, ms) {
+function lockedAxes(id, ms, backwards = false) {
   const { pos, vel } = moonOffset(id, ms);
   const x = unit(scale(pos, -1));
-  const z = unit(cross(pos, vel));
+  const z = unit(scale(cross(pos, vel), backwards ? -1 : 1));
   return { x, y: cross(z, x), z };
 }
 /** Where a moon is (J2000, AU, from the Earth's centre): its planet's centre, and out from there. */
@@ -165,7 +181,8 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 // - `rock`: off the Earth, the colour of the bare ground you stand on (RGB albedo).
 // - `heights` (km): Lift off rises to `rise`, and you can go up to `highest` (well
 //   short of where something else's pull outdoes its own); a flight to it ends its
-//   glide `glideEnd` over it, and one from it first rises `leave`. A flight to a world
+//   glide a third of `glideEnd` over it (see glideEndKm in voyage.js), and one from it
+//   first rises `leave`. A flight to a world
 //   with `arrive` comes down only that far, and stays up; and through thick air, the
 //   height buttons stop at each of its `stops` (see nextHeight).
 // - `clouds`: where its clouds are, and what they do to the light (VENUS_CLOUDS in
@@ -665,6 +682,96 @@ export const WORLDS = {
     heights: { rise: 3000, highest: 30000, glideEnd: 1500, leave: 100 },
     day: { days: IAPETUS_DAY_DAYS, stepHours: 4, markDays: 4 },
   },
+  // Miranda: the innermost of Uranus's big moons, 130,000 km from its middle, going round in
+  // 34 hours. Uranus hangs nearly 23° across over the side facing it.
+  miranda: {
+    id: "miranda",
+    name: "Miranda",
+    radiusKm: MIRANDA_RADIUS_KM,
+    companion: null,
+    orbits: "Uranus",
+    satellite: "Miranda",
+    centre: (ms) => moonCentre("Miranda", "uranus", ms),
+    axes: (ms) => lockedAxes("Miranda", ms, true),
+    airless: true,
+    albedo: 0.2,
+    rock: [0.34, 0.34, 0.33], // (grey ice, darkened by long ages in space)
+    // (Uranus's pull outdoes its own about 600 km up: as over Mimas, you can go higher, to see it whole)
+    heights: { rise: 300, highest: 3000, glideEnd: 200, leave: 20 },
+    day: { days: MIRANDA_DAY_DAYS, stepHours: 0.1, markDays: 1 },
+  },
+  // Ariel: 191,000 km out, going round in two and a half days. Uranus hangs 15° across over
+  // the side facing it.
+  ariel: {
+    id: "ariel",
+    name: "Ariel",
+    radiusKm: ARIEL_RADIUS_KM,
+    companion: null,
+    orbits: "Uranus",
+    satellite: "Ariel",
+    centre: (ms) => moonCentre("Ariel", "uranus", ms),
+    axes: (ms) => lockedAxes("Ariel", ms, true),
+    airless: true,
+    albedo: 0.23,
+    rock: [0.4, 0.4, 0.4], // (the brightest of the five: younger ice)
+    // (Uranus's pull outdoes its own about 2,600 km up)
+    heights: { rise: 1500, highest: 10000, glideEnd: 800, leave: 50 },
+    day: { days: ARIEL_DAY_DAYS, stepHours: 0.2, markDays: 1 },
+  },
+  // Umbriel: 266,000 km out, going round in four days. Uranus hangs 11° across over the side
+  // facing it.
+  umbriel: {
+    id: "umbriel",
+    name: "Umbriel",
+    radiusKm: UMBRIEL_RADIUS_KM,
+    companion: null,
+    orbits: "Uranus",
+    satellite: "Umbriel",
+    centre: (ms) => moonCentre("Umbriel", "uranus", ms),
+    axes: (ms) => lockedAxes("Umbriel", ms, true),
+    airless: true,
+    albedo: 0.1,
+    rock: [0.17, 0.17, 0.17], // (the darkest of the five: old ice, as dark as weathered asphalt)
+    // (Uranus's pull outdoes its own about 3,900 km up)
+    heights: { rise: 1500, highest: 10000, glideEnd: 800, leave: 50 },
+    day: { days: UMBRIEL_DAY_DAYS, stepHours: 0.25, markDays: 1 },
+  },
+  // Titania: Uranus's biggest moon, 436,000 km out, going round in nearly nine days. Uranus
+  // hangs nearly 7° across over the side facing it.
+  titania: {
+    id: "titania",
+    name: "Titania",
+    radiusKm: TITANIA_RADIUS_KM,
+    companion: null,
+    orbits: "Uranus",
+    satellite: "Titania",
+    centre: (ms) => moonCentre("Titania", "uranus", ms),
+    axes: (ms) => lockedAxes("Titania", ms, true),
+    airless: true,
+    albedo: 0.17,
+    rock: [0.3, 0.28, 0.27], // (grey ice, a little reddish)
+    // (Uranus's pull outdoes its own about 9,500 km up)
+    heights: { rise: 2500, highest: 15000, glideEnd: 1200, leave: 80 },
+    day: { days: TITANIA_DAY_DAYS, stepHours: 0.5, markDays: 1 },
+  },
+  // Oberon: the outermost, 584,000 km out, going round in 13 and a half days. Uranus hangs
+  // 5° across over the side facing it.
+  oberon: {
+    id: "oberon",
+    name: "Oberon",
+    radiusKm: OBERON_RADIUS_KM,
+    companion: null,
+    orbits: "Uranus",
+    satellite: "Oberon",
+    centre: (ms) => moonCentre("Oberon", "uranus", ms),
+    axes: (ms) => lockedAxes("Oberon", ms, true),
+    airless: true,
+    albedo: 0.14,
+    rock: [0.25, 0.23, 0.22], // (dark grey ice, a little reddish)
+    // (Uranus's pull outdoes its own about 12,500 km up)
+    heights: { rise: 2500, highest: 15000, glideEnd: 1200, leave: 80 },
+    day: { days: OBERON_DAY_DAYS, stepHours: 1, markDays: 1 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
@@ -679,10 +786,10 @@ export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
  */
 export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
 
-/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven): the planet it goes round's world ("mars"), or null. */
+/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
 
-/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven). */
+/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus): no ground, only air, squashed by their turning. */

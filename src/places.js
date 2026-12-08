@@ -28,6 +28,7 @@ import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
 import { TETHYS_SITES, tethysPlaceName, tethysSiteAt } from "./tethys.js";
 import { TITAN_SITES, titanPlaceName, titanSiteAt } from "./titan.js";
 import { URANUS_SITES, uranusPlaceName, uranusSiteAt } from "./uranus.js";
+import { URANUS_MOON_SITES, uranusMoonPlaceName, uranusMoonSiteAt } from "./uranusmoons.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
 
@@ -357,3 +358,40 @@ export const PLACES = {
     overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("iapetus", ms) }],
   },
 };
+
+// Uranus's five big moons: their maps are from Voyager 2's pictures, made by the USGS, in
+// grey. Voyager saw only their southern halves: the north is filled in, made up (see
+// tools/fetch-uranus-moon-maps.sh).
+const URANUS_MOON_PLACES = {
+  miranda: [
+    "Verona Rupes, Inverness Corona",
+    "the tallest cliff known, coronae of ridges and grooves, old cratered ground, under Uranus, the poles",
+    "34 hours",
+  ],
+  ariel: ["Kachina Chasmata, Yangoor", "rift valleys, craters, under Uranus, the poles", "two and a half days"],
+  umbriel: ["Wunda, Wokolo", "Wunda’s bright ring, craters, under Uranus, the poles", "four days"],
+  titania: [
+    "Messina Chasmata, Gertrude",
+    "rift valleys, a long cliff, craters, under Uranus, the poles",
+    "nearly nine days",
+  ],
+  oberon: [
+    "Hamlet, Mommur Chasma",
+    "dark-floored craters, a rift valley, under Uranus, the poles",
+    "13 and a half days",
+  ],
+};
+for (const [world, [search, what, day]] of Object.entries(URANUS_MOON_PLACES)) {
+  const name = WORLDS[world].name;
+  PLACES[world] = {
+    sites: URANUS_MOON_SITES[world],
+    siteAt: uranusMoonSiteAt(world),
+    placeName: uranusMoonPlaceName(world),
+    map: `textures/${world}.jpg`,
+    search: `Search ${name}: ${search}…`,
+    mapName: `Map of ${name}`,
+    hint: `Click a dot to stand at that place (${what}), or anywhere else for that exact spot. The side always facing Uranus is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Voyager 2’s pictures, in grey: it saw only the southern half, in 1986, so the northern half is made up, filled in from the south. The shading shows where it is night right now: ${name} turns once in ${day}, but it lies on its side, so most of the south is in a night that lasts until about 2050.`,
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead(world, ms) }],
+  };
+}

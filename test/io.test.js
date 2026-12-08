@@ -52,6 +52,11 @@ describe("standing on Io", () => {
       "rhea",
       "titan",
       "iapetus",
+      "miranda",
+      "ariel",
+      "umbriel",
+      "titania",
+      "oberon",
     ]);
   });
 
