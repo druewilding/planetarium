@@ -2,7 +2,7 @@
 // little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
 // Io, Europa, Ganymede and Callisto, and Saturn (in it, too) and its seven big moons,
 // Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus, and Uranus (in it) and its five
-// big moons, Miranda, Ariel, Umbriel, Titania and Oberon, and Neptune (in it). Each has a centre (in
+// big moons, Miranda, Ariel, Umbriel, Titania and Oberon, and Neptune (in it) and Triton. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -24,7 +24,9 @@
 // too: they turn backwards with it, so their north poles, as the IAU has them, point down
 // their orbits' poles, not up them (see lockedAxes). 0° N 0° E faces Uranus, with east
 // longitudes, as the gazetteer has them (from 0° to 360°), so the side each leads with is at 90° E.
-// On Neptune, east longitudes as the IAU has them.
+// On Neptune, east longitudes as the IAU has them. On Triton, as on Uranus's moons: it goes
+// round backwards, so its north pole (the IAU's, on Neptune's north side) is down its
+// orbit's pole, and 0° N 0° E faces Neptune, with east longitudes, as the gazetteer has them.
 
 import { Matrix4 } from "three";
 
@@ -83,6 +85,8 @@ import {
   TITAN_RADIUS_KM,
   TITANIA_DAY_DAYS,
   TITANIA_RADIUS_KM,
+  TRITON_DAY_DAYS,
+  TRITON_RADIUS_KM,
   UMBRIEL_DAY_DAYS,
   UMBRIEL_RADIUS_KM,
   URANUS_CORE_KM,
@@ -161,7 +165,8 @@ export const neptuneAxes = (ms) => bodyAxes(A.Body.Neptune, ms);
  * pole, and y the way it's come from (so its leading side is at 90° W). (Phobos
  * rocks to and fro by about a degree as it goes round: left out.) `backwards`: one of
  * Uranus's, whose north pole, as the IAU has it, is down its orbit's pole, as Uranus's
- * is: then y is the way it's going, and its leading side is at 90° E.
+ * is, or Triton, which goes round backwards: then y is the way it's going, and its leading
+ * side is at 90° E.
  */
 function lockedAxes(id, ms, backwards = false) {
   const { pos, vel } = moonOffset(id, ms);
@@ -823,6 +828,28 @@ export const WORLDS = {
     heights: { rise: 2500, highest: 15000, glideEnd: 1200, leave: 80 },
     day: { days: OBERON_DAY_DAYS, stepHours: 1, markDays: 1 },
   },
+  // Triton: Neptune's one big moon, 355,000 km out, going round backwards in under six
+  // days, on an orbit tipped 23° to Neptune's equator. Neptune hangs 8° across over the
+  // side facing it.
+  triton: {
+    id: "triton",
+    name: "Triton",
+    radiusKm: TRITON_RADIUS_KM,
+    companion: null,
+    orbits: "Neptune",
+    satellite: "Triton",
+    centre: (ms) => moonCentre("Triton", "neptune", ms),
+    axes: (ms) => lockedAxes("Triton", ms, true),
+    // (Its air, of nitrogen, is a hundred-thousandth as thick as at home: far too thin to
+    // light the sky. Its faint haze is left out.)
+    airless: true,
+    albedo: 0.76,
+    rock: [0.78, 0.72, 0.7], // (frost of nitrogen and methane, pale and a little pink)
+    // (Neptune's pull outdoes its own about 13,000 km up: as over the others, you can go
+    // higher, to see it whole)
+    heights: { rise: 4000, highest: 25000, glideEnd: 2000, leave: 100 },
+    day: { days: TRITON_DAY_DAYS, stepHours: 0.3, markDays: 1 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
@@ -837,10 +864,10 @@ export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
  */
 export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
 
-/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five): the planet it goes round's world ("mars"), or null. */
+/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
 
-/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five). */
+/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */

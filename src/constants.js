@@ -150,3 +150,11 @@ export const NEPTUNE_CORE_KM = 5000;
 // two long-lived marks near its south pole: Voyager 2's radio measurements gave 16 hours
 // 7 minutes. Its year is so long that sunrise to sunrise is less than a second longer.)
 export const NEPTUNE_DAY_DAYS = 0.66527; // (15 hours 58 minutes)
+
+// Triton: Neptune's one big moon, going round backwards, probably caught from beyond
+// Neptune long ago. It keeps one face to Neptune, so it turns once each time it goes
+// round, backwards too. For decades at a time the Sun circles over one pole, so a day,
+// sunrise to sunrise, is that long only near the equator, or in the years around the
+// equinoxes.
+export const TRITON_RADIUS_KM = 1353.4;
+export const TRITON_DAY_DAYS = 5.876854; // (5 days 21 hours)

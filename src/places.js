@@ -28,6 +28,7 @@ import { RHEA_SITES, rheaPlaceName, rheaSiteAt } from "./rhea.js";
 import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
 import { TETHYS_SITES, tethysPlaceName, tethysSiteAt } from "./tethys.js";
 import { TITAN_SITES, titanPlaceName, titanSiteAt } from "./titan.js";
+import { TRITON_SITES, tritonPlaceName, tritonSiteAt } from "./triton.js";
 import { URANUS_SITES, uranusPlaceName, uranusSiteAt } from "./uranus.js";
 import { URANUS_MOON_SITES, uranusMoonPlaceName, uranusMoonSiteAt } from "./uranusmoons.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
@@ -73,6 +74,7 @@ const KINDS = {
   facula: "Pale patch",
   catena: "Crater chain",
   stripe: "Tiger stripe",
+  plume: "Geyser",
   storm: "Storm",
   track: "Storm track",
   belt: "Belt",
@@ -412,3 +414,18 @@ for (const [world, [search, what, day]] of Object.entries(URANUS_MOON_PLACES)) {
     overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead(world, ms) }],
   };
 }
+
+// Triton: its map is the USGS's colour mosaic from Voyager 2's pictures. Voyager saw only the
+// south, and the north as far as 45° N in places: the rest is made up, filled in from the
+// ground seen south of it (see tools/fetch-triton-map.sh).
+PLACES.triton = {
+  sites: TRITON_SITES,
+  siteAt: tritonSiteAt,
+  placeName: tritonPlaceName,
+  map: "textures/triton.jpg",
+  search: "Search Triton: Hili, Uhlanga Regio…",
+  mapName: "Map of Triton",
+  hint: "Click a dot to stand at that place (the geysers Voyager 2 saw erupting, the south polar cap, the cantaloupe terrain, frozen lakes of icy slush, under Neptune, the poles), or anywhere else for that exact spot. The side always facing Neptune is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Voyager 2’s pictures of 1989, with its colours softened: it saw only the south and a little of the north, so the far north is made up, filled in from the ground south of it. The shading shows where it is night right now: Triton turns once in five days 21 hours, but in 2026 the Sun never sets over the far south, and never rises over the far north.",
+  describe: (s) => KINDS[s.kind],
+  overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("triton", ms) }],
+};

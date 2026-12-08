@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, Uranus's five, or in Jupiter, Saturn, Uranus or Neptune) at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, Uranus's five, Triton, or in Jupiter, Saturn, Uranus or Neptune) at any moment, or lift off above it. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -56,8 +56,8 @@ first.
   `bentSun` in `scene/earth.js`, the rings' profile and shadow in `rings.js` (`ringSums`, `ringCrossing`) and `RING_LOOKUP` in
   `scene/rings.js`, Enceladus's jets in `plume.js` (`jetsDensity`, `broadDensity`, `phase`) and `scene/jets.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
-  from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its four big moons, Saturn and its seven, Uranus and its five, Neptune, other worlds later).
-- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus", "uranus", "miranda", "ariel", "umbriel", "titania", "oberon" or "neptune". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
+  from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its four big moons, Saturn and its seven, Uranus and its five, Neptune and Triton, other worlds later).
+- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus", "uranus", "miranda", "ariel", "umbriel", "titania", "oberon", "neptune" or "triton". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
   zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
   applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
   From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet
@@ -73,7 +73,7 @@ first.
   the stretch of its orbit beside it is drawn from samples an hour or so apart (`localRing`): the ring's own, two days
   apart, are up to 15 km off between them, which bends the line from Phobos. The sharp turn that's left, where the near
   stretch meets the rest of the orbit at the point the planet is heading for (and the one it's coming from), is true
-  perspective, like railway lines meeting at the horizon, not a bug. A planet's moon you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven: `orbits` and `satellite`
+  perspective, like railway lines meeting at the horizon, not a bug. A planet's moon you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton: `orbits` and `satellite`
   in its `WORLDS` entry, `planetAbove`, `MOON_WORLDS`) is out among the planets too (`isPlanetWorld`): its centre and axes come
   from its orbit (`moonOffset` in `satellites.js`; x towards the planet, as the IAU's longitudes have it), and the
   planet it goes round, a quarter of the sky from Phobos, is drawn as that planet's globe at true size (never
@@ -87,7 +87,7 @@ first.
   refraction, the eye set by the ground, the haze. `offEarth()` is for whatever only makes sense on the Earth (its
   terrain, light pollution, the Sun's path today (off it, `updateDayPath` draws it through a whole day there), Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
   rest. Rise and set off the Earth come from `riseSetOn` in `sites.js`; each world's places and map are in
-  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`, `marsmoons.js`, `jupiter.js`, `saturn.js`, `uranus.js`, `neptune.js`, `io.js`, `europa.js`, `ganymede.js`, `callisto.js`, `mimas.js`, `enceladus.js`, `tethys.js`, `dione.js`, `rhea.js`, `titan.js`, `iapetus.js`, and Uranus's five together in `uranusmoons.js`). Each world with air has its own entry in
+  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`, `marsmoons.js`, `jupiter.js`, `saturn.js`, `uranus.js`, `neptune.js`, `io.js`, `europa.js`, `ganymede.js`, `callisto.js`, `mimas.js`, `enceladus.js`, `tethys.js`, `dione.js`, `rhea.js`, `titan.js`, `iapetus.js`, and Uranus's five together in `uranusmoons.js`, and `triton.js`). Each world with air has its own entry in
   `ATMOSPHERES` (`scene/atmosphere.js`): Mars's dust scatters differently in each colour (`mie`, `mieExtinction` and
   `mieG` can each be one number or three). The sky texture is half floats (at most 65,504 cd/m²), so an atmosphere whose sky gets brighter than that sets `store` to keep it smaller there (Mars: an eighth), and `skyAt` scales it back up. Flights between the planets swing round the Sun (`voyage.js`). Each glide ends a third of the destination's `glideEnd` over it, or, over a world you hover above, a third of the way down from it to `arrive` (`glideEndKm`, `ARRIVE_NEARER`); from a moon to its own planet it's never further out than the moon (a guard: the way would head back through it). On the way, the world ahead is drawn as its own globe long before you change over to it (`arriving` in `main.js`: enlarged like a planet's disc, easing to true size slowly enough that it never shrinks on screen (`enlargedOnArrival`), cross-faded from its point, lit as it will be close up), so nothing swaps; and far from the Earth (`OUT_AU`), `computeSky` places bodies by the light reaching you there, not the Earth.
 - **Clouds** (`clouds()` in `main.js`: a world's `clouds` deck, Venus's `VENUS_CLOUDS` in `clouds.js`, and
@@ -129,8 +129,16 @@ first.
   which matches the cloud marks Karkoschka timed, not Voyager 2's radio 16 hours 7 minutes). Hubble sees only a
   little past its equator now: its map's far north is the south, mirrored and blended in from 20° N
   (`tools/fetch-neptune-map.sh`). Its rings aren't drawn (no `rings` in its `WORLDS` entry): the Adams ring's arcs
-  would need a profile that changes round the ring, which `ringSums` can't do. Triton is in the sky, but not yet a
-  world to stand on.
+  would need a profile that changes round the ring, which `ringSums` can't do.
+- **Triton** goes round backwards, so it's set up as Uranus's moons are (`lockedAxes(id, ms, true)`): its north pole
+  is the IAU's (checked in its test), on Neptune's north side, and its leading side is at 90° E. It has a whiff of
+  nitrogen air, far too thin to light the sky, so it's `airless`. Its seasons are strong (the Sun 50° south of its
+  equator in 2000, 29° in 2026, crossing it around 2046), so its card's day, Neptune-shine and eclipse notes are its
+  own (`ON_MOON_WORLD.triton` in `ui/info.js`: `dayNote`, `planetText`). Voyager 2 saw only the south: its map's
+  north is made up by stretching the ground seen south of each gap northwards, blurred along the rows
+  (`tools/fetch-triton-map.sh`), not flipped from the south as Uranus's moons' are, since its bright polar cap
+  would have shown twice. Its geysers are `plume` sites (`siteAt` treats them as points). With no other moon of
+  Neptune's to stand on, its card has no Moons section (`moonWorldOverview`).
 - **Uranus's moons** turn backwards with it: `lockedAxes(id, ms, true)` puts their north poles down their orbits'
   poles, as the IAU has them (Uranus's side), so their leading sides are at 90° E, not 90° W. The Sun circles over
   one pole for decades, so their cards' day, Uranus-shine and eclipse notes come from `uranusMoon` in `ui/info.js`

@@ -136,6 +136,7 @@ import {
 } from "../timezone.js";
 import { TITAN_FACTS } from "../titan.js";
 import { planTonight } from "../tonight.js";
+import { TRITON_FACTS } from "../triton.js";
 import {
   URANUS_APHELION_MKM,
   URANUS_DAY_DAYS,
@@ -503,6 +504,8 @@ export function createInfo({
     umbriel: { days: 4.5, stepHours: 0.25 },
     titania: { days: 9, stepHours: 0.5 },
     oberon: { days: 14, stepHours: 0.75 },
+    // (Triton's: five days 21 hours. In 2026 the Sun doesn't rise or set over the far north or south.)
+    triton: { days: 6.5, stepHours: 0.3 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
@@ -1825,6 +1828,30 @@ export function createInfo({
       inside: "The four big moons closer in each cross in front of it.",
       eclipses: ["2049", "2050", "four and a half hours"],
     }),
+    // Triton goes round backwards, on an orbit tipped 23° to Neptune's equator, and its
+    // seasons are strong: in 2000 the Sun stood 50° south of its equator at noon, and in
+    // 2026, 29°. It crosses Triton's orbit only every 80 years or so (the 1950s, the 2040s),
+    // so only then does Neptune go new and full, and cover the Sun.
+    triton: {
+      size: TRITON_FACTS.size,
+      orbitKm: TRITON_FACTS.orbitKm,
+      gravity: "About a 13th of the Earth’s",
+      escape: `${TRITON_FACTS.escapeMs.toLocaleString("en-GB")} m/s, or ${(Math.round(TRITON_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      lumpy: false,
+      about: [
+        "Neptune’s one big moon, 2,700 km across, a little smaller than the Moon, and the only big moon in the Solar System that goes round backwards, against the way its planet turns. So it can’t have formed round Neptune: it was probably caught from the Kuiper belt beyond, where Pluto is, which it’s much like. Its ground is young, with hardly any craters, and as cold as any measured, −235 °C: frozen nitrogen and methane over ice as hard as rock, with a whiff of nitrogen air, a hundred-thousandth as thick as at home. Voyager 2 saw geysers erupting from it, and smooth plains that look like frozen lakes of icy slush.",
+        "William Lassell found it in 1846, just 17 days after Neptune itself was found. Voyager 2 flew past in August 1989, the only spacecraft ever to visit, and saw only the south, then in sunlight. Going round backwards, Triton is slowly pulled in by Neptune’s tides: in a few billion years it will come close enough to be torn apart, into a ring.",
+      ],
+      hangs: "8° wide, 15 times the full Moon",
+      planetText:
+        "Triton keeps one face to Neptune, so from this side Neptune never moves in the sky: it hangs 8° wide, 15 times the full Moon, while the stars wheel past behind it. But the Sun shines on Triton from well south of its orbit (29° in 2026), so Neptune never goes quite new or quite full: each time round, every five days 21 hours, it swells to nearly full at midnight, lighting the ground about as brightly as the full Moon at home, and thins to a crescent at noon. Only in the years around 2046, when the Sun crosses Triton’s orbit, does it go fully new and full, and cover the Sun.",
+      turning:
+        "Neptune turns the opposite way to Triton’s way round it, so its bands and white streaks of cloud are carried across its face quickly, the whole way round every 14 hours. Triton’s orbit is tipped 23° to Neptune’s equator, so each time round you see Neptune from up to 23° above its equator, then below it. Its five faint rings, of dark dust, aren’t drawn here.",
+      dayNote:
+        "How a day works here: Triton keeps one face to Neptune, as the Moon does to the Earth, so it turns once each time it goes round, every five days 21 hours, backwards, so the Sun rises in the west. But Neptune is tipped, and Triton’s orbit more so, so its seasons are strong, each about 40 years long, and in the south now it’s late summer. In 2000 the Sun stood 50° south of the equator at noon; in 2026, 29°. So over the far south, beyond about 61° S, the Sun never sets, and over the far north it never rises. Around 2046 it crosses the equator, and the north has its turn. With hardly any air, the sky stays black all day, full of stars.",
+      eclipses:
+        "Neptune covers the Sun only in the years when the Sun crosses Triton’s orbit, every 80 years or so: the last were in the early 1950s, and the next run from 2044 to 2049. Then Triton passes through Neptune’s shadow every time round, and Neptune covers the Sun for up to three hours, in the middle of the day on the side facing it. The rest of the time, its shadow falls far to one side of Triton, and the Sun never goes behind it.",
+    },
   };
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
@@ -2069,14 +2096,16 @@ export function createInfo({
           : `${compassPoint(o.az)}, ${o.alt.toFixed(0)}° up${shadowText(o, planet.name)}`;
     const link = (o) =>
       `<button class="jump" data-select="satellite" data-id="${o.id}" title="Look at ${o.name}">${o.name}</button>`;
-    // (One other moon, from Phobos or Deimos: a section of its own. Several, from Io: a list.)
+    // (One other moon, from Phobos or Deimos: a section of its own. Several, from Io: a list.
+    // None, from Triton: Neptune's others are too small to be in the planetarium.)
     // (Over Titan: above, in or under its haze.)
     const word = cloudWord(s);
     const level = WORLDS[s.standingOn].clouds
       ? ({ above: `above the ${word}`, in: `in the ${word}`, below: `under the ${word}` }[s.clouds] ?? "")
       : "";
-    const moons =
-      others.length === 1
+    const moons = !others.length
+      ? ""
+      : others.length === 1
         ? `<div class="section"><h4>${link(others[0])}</h4><dl><dt>Now</dt><dd>${where(others[0])}</dd></dl></div>`
         : `<div class="section"><h4>${clouded(s) ? `Moons, behind the ${word}` : "Moons"}</h4><dl>${others.map((o) => `<dt>${link(o)}</dt><dd>${where(o)}</dd>`).join("")}</dl></div>`;
     return {
