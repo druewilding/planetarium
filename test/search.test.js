@@ -63,7 +63,8 @@ describe("the Atmosphere layer's hint", () => {
   const atmosphere = LAYER_GROUPS.flatMap((g) => g.items).find((i) => i.key === "atmosphere");
 
   test("on a world with clouds, says turning it off clears them too", () => {
-    expect(atmosphere.hint("Earth", true)).toMatch(/clouds/);
+    expect(atmosphere.hint("Earth", "Venus’s clouds")).toMatch(/Venus’s clouds/);
+    expect(atmosphere.hint("Earth", "Titan’s haze")).toMatch(/Titan’s haze/);
   });
 
   test("elsewhere, just the black sky", () => {

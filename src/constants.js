@@ -70,3 +70,30 @@ export const SATURN_POLAR_KM = 54364;
 // its rock and ice spread through more than half of Saturn.
 export const SATURN_CORE_KM = 12000;
 export const SATURN_DAY_DAYS = 0.444027; // (10 hours 39 minutes, as its magnetic field turns)
+
+// Saturn's seven big moons, from the inside out: their mean radii, and a day on each,
+// sunrise to sunrise. Each keeps one face to Saturn, so it turns once each time it
+// goes round; going round the Sun with Saturn adds a little to that (a minute on
+// Mimas, nearly 14 hours on Iapetus).
+//
+// Mimas: the smallest round moon, with one huge crater, Herschel.
+export const MIMAS_RADIUS_KM = 198.2;
+export const MIMAS_DAY_DAYS = 0.942505; // (22 hours 37 minutes)
+// Enceladus: brilliant white ice, over an ocean that sprays out of its south pole.
+export const ENCELADUS_RADIUS_KM = 252.1;
+export const ENCELADUS_DAY_DAYS = 1.370393; // (32 hours 53 minutes)
+// Tethys: nearly pure ice, split by a canyon three quarters of the way round it.
+export const TETHYS_RADIUS_KM = 531.1;
+export const TETHYS_DAY_DAYS = 1.888134; // (45 hours 19 minutes)
+// Dione: cratered ice, streaked with bright cliffs.
+export const DIONE_RADIUS_KM = 561.4;
+export const DIONE_DAY_DAYS = 2.737612; // (2 days 18 hours)
+// Rhea: Saturn's second biggest moon, old and cratered.
+export const RHEA_RADIUS_KM = 763.5;
+export const RHEA_DAY_DAYS = 4.5194; // (4 days 12 hours)
+// Titan: the biggest, bigger than Mercury, under air thicker than the Earth's.
+export const TITAN_RADIUS_KM = 2574.7;
+export const TITAN_DAY_DAYS = 15.969115; // (15 days 23 hours)
+// Iapetus: far out, one side bright, the other dark, with a ridge round its middle.
+export const IAPETUS_RADIUS_KM = 734.3;
+export const IAPETUS_DAY_DAYS = 79.920281; // (79 days 22 hours)

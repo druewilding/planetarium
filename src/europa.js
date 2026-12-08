@@ -32,7 +32,7 @@ export const EUROPA_SITES = [
     kind: "point",
     lat: 0,
     lon: 0,
-    note: "The middle of the side that always faces Jupiter, where Jupiter hangs straight overhead, 12° across: twenty-three times as wide as the full Moon from home. It never moves from there. Only its light changes, from a thin crescent to full and back every three and a half days, as Europa goes round it, and once each time round, at noon, it hides the Sun for nearly three hours.",
+    note: "The middle of the side that always faces Jupiter, where Jupiter hangs straight overhead, 12° across: twenty-four times as wide as the full Moon from home. It never moves from there. Only its light changes, from a thin crescent to full and back every three and a half days, as Europa goes round it, and once each time round, at noon, it hides the Sun for nearly three hours.",
   },
   {
     id: "farside",

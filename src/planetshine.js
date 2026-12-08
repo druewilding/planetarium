@@ -1,5 +1,5 @@
 // The light a planet throws on its moons, as the Earth's on the Moon (earthshine, in
-// lunar.js): Mars's on Phobos and Deimos, Jupiter's on its big four.
+// lunar.js): Mars's on Phobos and Deimos, Jupiter's on its big four, Saturn's on its seven.
 
 import { A, AU_KM, D2R, SUN_ILLUMINANCE } from "./astro.js";
 import { globeRadiusKm, WORLDS } from "./worlds.js";

@@ -11,8 +11,16 @@
 import * as THREE from "three";
 
 import { CLOUDS } from "../clouds.js";
-import { EARTH_RADIUS_KM, JUPITER_RADIUS_KM, MARS_RADIUS_KM, SATURN_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
+import {
+  EARTH_RADIUS_KM,
+  JUPITER_RADIUS_KM,
+  MARS_RADIUS_KM,
+  SATURN_RADIUS_KM,
+  TITAN_RADIUS_KM,
+  VENUS_RADIUS_KM,
+} from "../constants.js";
 import { BELOW_HORIZON_FADE, GLOW_AZ, GLOW_ROWS, glowAt } from "../lightpollution.js";
+import { HAZE } from "../titanair.js";
 
 export const ATMOSPHERES = {
   earth: {
@@ -138,6 +146,25 @@ ATMOSPHERES.saturn = {
   mieG: 0.7,
   ozone: [0, 0, 0],
   extinctionK: 0.12,
+};
+
+// Titan, above its haze: what's left of the air up there is very thin, with a faint,
+// thin layer of haze high over the main one, which shows as a bluish rim round Titan
+// seen from outside. Its "ground" is the top of the haze (the globe below you, in
+// earth.js); in and below the haze, see titanair.js.
+ATMOSPHERES.titan = {
+  ...ATMOSPHERES.earth,
+  planetRadius: TITAN_RADIUS_KM + HAZE.top,
+  height: 300,
+  observerHeight: 50,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * 0.005),
+  rayleighScale: 40,
+  mie: [0.0002, 0.0002, 0.0002],
+  mieExtinction: [1.3, 1.5, 1.9],
+  mieScale: 60,
+  mieG: 0.65,
+  ozone: [0, 0, 0],
+  extinctionK: 0.1,
 };
 
 /** A setting given as one number or one for each colour, as three. */

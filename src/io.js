@@ -34,7 +34,7 @@ export const IO_SITES = [
     kind: "point",
     lat: 0,
     lon: 0,
-    note: "The middle of the side that always faces Jupiter, where Jupiter hangs straight overhead, 19° across: nearly forty times as wide as the full Moon from home. It never moves from there. Only its light changes, from a thin crescent to full and back every 42 hours, as Io goes round it, and once each time round, at noon, it hides the Sun for over two hours.",
+    note: "The middle of the side that always faces Jupiter, where Jupiter hangs straight overhead, nearly 20° across: nearly forty times as wide as the full Moon from home. It never moves from there. Only its light changes, from a thin crescent to full and back every 42 hours, as Io goes round it, and once each time round, at noon, it hides the Sun for over two hours.",
   },
   {
     id: "farside",

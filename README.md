@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -60,11 +60,11 @@ sky with no connection (the hills and place names need one the first time you vi
   couple of hours in its shadow. Tap one, or search for it, for how far it is from Jupiter, how long it takes to go
   round, and when its next shadow, crossing, eclipse and disappearance behind Jupiter are: tap one to go there. Jupiter's own card lists the four, and where each one is now.
 - **The other planets' moons:** little Phobos and Deimos round Mars; Jupiter's Amalthea and Thebe close in and Himalia
-  and Elara far out; Saturn's six brightest (Titan, Rhea, Iapetus,
-  Dione, Tethys and Enceladus); Uranus' five big ones (Miranda, Ariel, Umbriel, Titania and Oberon); Neptune's
+  and Elara far out; Saturn's seven big, round ones (Titan, Rhea, Iapetus,
+  Dione, Tethys, Enceladus and Mimas); Uranus' five big ones (Miranda, Ariel, Umbriel, Titania and Oberon); Neptune's
   Triton, which goes round backwards; and Pluto's Charon. They work just like Jupiter's (shadows, crossings, eclipses,
   next events), but they're placed by an average orbit for each one, fitted to JPL's ephemerides for 1950 to 2100:
-  within a kilometre for Charon, about 100 km for Phobos, a thousand for Titan, and 13,000 for far-out Iapetus (still
+  within a kilometre for Charon, about 100 km for Phobos, a thousand for Titan and Mimas (whose tug-of-war with Tethys swings it 43° back and forth along its orbit every 71 years), and 13,000 for far-out Iapetus (still
   only 2″ from the Earth). Each moon's card says how far out it can be. Iapetus is two-toned, snow-bright on one side
   and coal-dark on the other, so it's much brighter west of Saturn than east of it. Titan's shadow only crosses Saturn
   in the years round Saturn's equinoxes (2024–2025, then 2038–2039), when we see its rings edge-on. Charon, never
@@ -283,7 +283,7 @@ sky with no connection (the hills and place names need one the first time you vi
   spot's drift of about 15° a year). **Lift off** rises up to 3 million km, past all four big moons. (Its air below
   the clouds is a simple model, in `jupiterair.js`.)
 - **Go to Io:** Io's card has **Go there** too, and you land at the place nearest where you came from. Io keeps one
-  face to Jupiter, so over that side Jupiter hangs still in the black sky, 19° across (nearly forty times as wide
+  face to Jupiter, so over that side Jupiter hangs still in the black sky, nearly 20° across (nearly forty times as wide
   as the full Moon from home), its bands and storms carried across its face as it turns every 13 hours, the
   shadows of the other big moons now and then crossing its clouds. Its light goes from full to new and back every
   42 hours, a day there: full at midnight, lighting the ground about as brightly as a room lit by one lamp, and new
@@ -296,7 +296,7 @@ sky with no connection (the hills and place names need one the first time you vi
   seen erupting beyond the Earth, with its red ring; Prometheus, Tvashtar, Thor, Surt, Pillan, Amirani, Masubi and
   Culann; the Boösaule Montes, twice as high as Everest, and other mountains; its great regions, named after the
   places the Io of Greek myth wandered through; and the poles, each with its story. Lift off rises over its globe.
-- **Go to Europa:** the same, one moon further out. Jupiter hangs 12° across over the side facing it (twenty-three
+- **Go to Europa:** the same, one moon further out. Jupiter hangs 12° across over the side facing it (twenty-four
   times as wide as the full Moon from home), going from full to new and back every three and a half days, a day
   there; full at midnight, it lights the ice about as brightly as twilight at home, and every time round it covers
   the Sun at noon for nearly three hours. Io never strays more than 39° from Jupiter, crossing in front of it every
@@ -307,8 +307,8 @@ sky with no connection (the hills and place names need one the first time you vi
   rays reach 1,000 km; Cilix, which its longitudes are measured from; Tyre and Callanish, the rings of big
   impacts; Conamara and Murias Chaos, where the ice broke up and froze again; Thera Macula, perhaps over a lake
   inside the ice; Tara Regio, where Hubble found sea salt from the ocean below; and the poles, each with its story.
-- **Go to Ganymede:** the biggest moon in the Solar System, one further out. Jupiter hangs 7½° across over the side
-  facing it (fourteen times as wide as the full Moon from home), going from full to new and back every seven days, a
+- **Go to Ganymede:** the biggest moon in the Solar System, one further out. Jupiter hangs more than 7½° across over the side
+  facing it (fifteen times as wide as the full Moon from home), going from full to new and back every seven days, a
   day there; full at midnight, it lights the ground about as brightly as late twilight at home, and every time
   round it covers the Sun at noon, for between an hour and a half and three and a half hours, as Jupiter's seasons
   turn. Io and Europa swing from one side of Jupiter to the other, crossing in front of it, and Callisto rises and
@@ -318,7 +318,7 @@ sky with no connection (the hills and place names need one the first time you vi
   bands of grooved ice; Tros and Osiris, with their bright rays; Gilgamesh, Achelous, Kittu and Neith; Enki
   Catena, a chain of craters from a comet torn apart by Jupiter; Memphis Facula, the ghost of a flattened crater;
   and the poles, under their caps of frost.
-- **Go to Callisto:** the outermost, and the most cratered world known. Jupiter hangs 4° across (eight times as wide
+- **Go to Callisto:** the outermost, and the most cratered world known. Jupiter hangs more than 4° across (eight times as wide
   as the full Moon from home), going from full to new and back every 17 days, a day there, and lighting the ground
   about as brightly as twilight at home as the first stars come out. For three years at a time, every time round,
   it covers the Sun at noon for up to nearly five hours; for the three years in between, its shadow misses
@@ -352,7 +352,35 @@ sky with no connection (the hills and place names need one the first time you vi
   and its bands. A day lasts 10 hours 39 minutes (as its magnetic field turns: its map turns with it). The height
   buttons go up to 4 million km, past Iapetus. (Its air below the clouds is the same simple model as Jupiter's, in
   `giantair.js`, with Saturn's numbers in `saturnair.js`.)
-- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn, through a whole day there,
+- **Go to Saturn's moons:** each of its seven big moons' cards has **Go there**. Like Jupiter's, each keeps one
+  face to Saturn, so over that side Saturn hangs still, huge on the inner ones (38° across from Mimas, 29° from
+  Enceladus, 23° from Tethys, 18° from Dione, 13° from Rhea), its rings all but edge on, a thin bright line across
+  it, with their shadow on its clouds. From Iapetus, far out on an orbit tipped 15°, Saturn's under 2° across and
+  its rings are open. Its light goes from full to new and back once a day there, and full it lights the ground about
+  as brightly as a dim room on Mimas and Enceladus, twilight on Tethys, Dione and Rhea, and the full Moon at home on
+  Iapetus. Saturn only covers the Sun in the years round its equinoxes: for about six years on Mimas, two on Rhea and
+  eleven months on Titan, then every time round, for two to six hours at noon on the side facing it; on Iapetus,
+  only a few times round every 14 or 15 years, for up to ten hours. Each moon's card says how each of the others
+  looks from it, worked out from their orbits: how far it strays from Saturn, how often it swings from side to side
+  or rises and sets, and how wide it is at its nearest. **Mimas**, with Herschel, a crater a third its own width;
+  **Enceladus**, the whitest world, with the four tiger stripes round its south pole that its jets spray from;
+  **Tethys**, with Odysseus and the canyon Ithaca Chasma; **Dione** and **Rhea**, cratered, with bright cliffs of ice
+  on the sides they trail with, and Rhea's bright-rayed Inktomi; **Iapetus**, coal-dark Cassini Regio on the side
+  it leads with, snow-white on the rest, and the ridge round its equator. Their maps are Cassini's (Mimas's is
+  NASA's, the others the USGS's mosaics), in grey, tinted (`tools/fetch-saturn-moon-maps.sh`), with their places
+  from the IAU's names, each with a note. Mimas's orbit is fitted to JPL's for 1950–2100, as the others' are.
+- **Go to Titan:** Saturn's biggest moon, under air half as thick again as the Earth's, and an orange haze that hides
+  its ground. As at Venus, the flight comes in just above the haze, 350 km up, where Titan's an orange ball below
+  you with a thin, bluer rim of higher haze; the height buttons take you down as Huygens fell, in 2005, through the
+  top of the haze, where it opened its parachutes, the coldest air at −203 °C, out of the bottom of the haze 30 km
+  up, and down to the ground. There, a tenth of the sunlight gets through, as a dim orange glow from the whole sky
+  (the haze is 4.5 deep in green light, as Huygens measured it, less in red and more in blue), the Sun a dull orange
+  disc in it, and Saturn and the stars are hidden. Its map is Cassini's of the ground in near-infrared light, which
+  gets through the haze, with its places: where Huygens landed, Kraken, Ligeia and Punga Mare and Ontario Lacus,
+  seas and lakes of methane; Xanadu; the dunes of Shangri-La and Belet; Selk, where Dragonfly's due to land;
+  Menrva; and Sotra Patera, perhaps an ice volcano. (The haze is a simple model, as Venus's clouds are, in
+  `titanair.js`.)
+- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -438,7 +466,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto` or `saturn`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan` or `iapetus`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -498,7 +526,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -513,7 +541,10 @@ planetarium/
 │   ├── europa.js          # on Europa: its places, its size and pull
 │   ├── ganymede.js        # on Ganymede: its places, its size and pull
 │   ├── callisto.js        # on Callisto: its places, its size and pull
-│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on its big four)
+│   ├── mimas.js           # on Mimas: its places, its size and pull (and enceladus.js, tethys.js, dione.js, rhea.js, iapetus.js)
+│   ├── titan.js           # on Titan: its places, its size and pull, and what's at each height
+│   ├── titanair.js        # Titan's haze: how much light gets through at each height, and its orange ball from outside
+│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on its big four, Saturn's on its seven)
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
 │   ├── giantair.js        # a giant planet's air: its clouds, the dark below them, and the glow all the way to the core
 │   ├── jupiterair.js      # Jupiter's air, from giantair.js: the Galileo probe's measurements, and models below
@@ -544,7 +575,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path, Saturn's rings (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -624,6 +655,14 @@ planetarium/
   (9.4° N, 53° W, on 15 September 2017) from NASA's Cassini results. Its air: models of Saturn's insides; its core
   from Cassini's ring seismology (Mankovich and Fuller, 2021). Its pole and System III are the IAU's, via
   astronomy-engine
+- Maps of Saturn's moons: Cassini's pictures (NASA/JPL/Space Science Institute): Mimas's NASA's global map of June
+  2017 ([PIA17214](https://photojournal.jpl.nasa.gov/catalog/PIA17214)); Enceladus's, Tethys's, Dione's, Rhea's and
+  Iapetus's the USGS's global mosaics (with Voyager's pictures filling gaps on Dione, Rhea and Iapetus); Titan's the
+  USGS's of Cassini's near-infrared map of its ground (938 nm), all in grey and tinted
+  (`tools/fetch-saturn-moon-maps.sh`). Places on them: the IAU's [Gazetteer of Planetary
+  Nomenclature](https://planetarynames.wr.usgs.gov/), with Huygens's landing place from ESA. Titan's haze: the
+  Huygens probe's measurements (Tomasko and others, 2005, 2008)
+- Mimas's orbit: fitted to JPL Horizons (SAT441), as the other moons' are
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
   domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
@@ -648,14 +687,15 @@ planetarium/
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn; still to come: the other planets, orbit trails
+   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons; still to come: the other planets, orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
    overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above
    its clouds, down through them, and on down to its core, with its moons overhead; ✅ and on Jupiter's four big
    moons: Jupiter hanging still and huge, eclipsing the Sun every time round; ✅ and in Saturn: above its clouds,
-   under its rings and their shadow, and down to its core; still to come: Saturn's moons, Phobos's and
-   Deimos's true, lumpy shapes
+   under its rings and their shadow, and down to its core; ✅ and on Saturn's seven big moons: Saturn hanging still,
+   its rings edge on; ✅ and on Titan, down through its haze; still to come: Titan's seas and rain, Enceladus's jets,
+   Phobos's and Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
 6. ✅ The Martian sky, with its blue sunset

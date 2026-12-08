@@ -32,6 +32,11 @@ const HORIZONS = {
     [2026, 11, 22, -17076.8, -16084.0, 224.2],
     [2090, 3, 3, 21359.6, 3898.2, -8896.8],
   ],
+  Mimas: [
+    [1960, 1, 1, -172690.9, -71956.4, 24470.9],
+    [2026, 11, 22, 324.4, 182980.3, -18015.2],
+    [2090, 3, 3, -58649.8, 171879.0, -10709.8],
+  ],
   Enceladus: [
     [1960, 1, 1, 231352.3, -50751.8, -16201.8],
     [2026, 11, 22, -67304.6, -227898.4, 22551.7],
@@ -148,7 +153,15 @@ describe("the moons of Mars, Saturn, Uranus, Neptune and Pluto", () => {
   test("are listed with their planets, Mars' first", () => {
     expect(Object.keys(MOONS_OF)).toEqual(["Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"]);
     expect(MOONS_OF.Uranus.map((m) => m.id)).toEqual(["Miranda", "Ariel", "Umbriel", "Titania", "Oberon"]);
-    expect(MOONS_OF.Saturn.map((m) => m.id)).toEqual(["Enceladus", "Tethys", "Dione", "Rhea", "Titan", "Iapetus"]);
+    expect(MOONS_OF.Saturn.map((m) => m.id)).toEqual([
+      "Mimas",
+      "Enceladus",
+      "Tethys",
+      "Dione",
+      "Rhea",
+      "Titan",
+      "Iapetus",
+    ]);
     expect(SATELLITES.map((m) => m.id)).toEqual(Object.values(MOONS_OF).flatMap((ms) => ms.map((m) => m.id)));
   });
 
