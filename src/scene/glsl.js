@@ -59,6 +59,43 @@ vec4 display(vec3 luminance) {
 }
 `;
 
+/**
+ * The line of sight through a pixel of a shell round you (the Earth's globe, Saturn's
+ * rings), worked out from where the pixel is on screen: its vertex shader sets vClip to
+ * gl_Position.xyw.
+ */
+export const LINE_OF_SIGHT = /* glsl */ `
+uniform float uStereo;
+uniform float uProjScale;
+uniform float uAspect;
+varying vec3 vClip;
+
+// The line of sight through this pixel, worked out from where the pixel is
+// on screen (the projection, undone as in projection.js unproject). Blending
+// it from the shell's corners instead is slightly off inside each triangle
+// once the view curves (stereographic), and the Earth shows the facets.
+vec3 lineOfSight() {
+  vec2 ndc = vClip.xy / vClip.z;
+  vec2 p = vec2(ndc.x * uAspect, ndc.y);
+  float rho = length(p);
+  float r = rho / uProjScale;
+  float theta;
+  if (uStereo <= 0.0) theta = atan(r);
+  else {
+    float lo = 0.0;
+    float hi = mix(1.5, 2.6, uStereo);
+    for (int i = 0; i < 24; i++) {
+      float mid = 0.5 * (lo + hi);
+      if (mix(tan(min(mid, 1.55)), 2.0 * tan(0.5 * mid), uStereo) < r) lo = mid;
+      else hi = mid;
+    }
+    theta = 0.5 * (lo + hi);
+  }
+  vec3 v = rho < 1e-9 ? vec3(0.0, 0.0, -1.0) : vec3(p / rho * sin(theta), -cos(theta));
+  return normalize(v * mat3(viewMatrix)); // (view → world: the rotation's transpose)
+}
+`;
+
 /** Sky texture lookup. The sky texture is equirectangular in azimuth, with
  *  altitude packed as sign(alt)·sqrt(|alt|/90°) so the horizon gets detail. */
 export const SKY_LOOKUP = /* glsl */ `

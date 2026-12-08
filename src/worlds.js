@@ -1,6 +1,6 @@
 // The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, Mars's
 // little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
-// Io, Europa, Ganymede and Callisto. Each has a centre (in
+// Io, Europa, Ganymede and Callisto, and Saturn (in it, too). Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -14,7 +14,8 @@
 // jupiterAxes). On Jupiter's moons, as on Phobos: 0° N 0° E faces Jupiter, with east
 // longitudes (the IAU's gazetteer gives all four big moons' in west longitudes: here
 // they're turned round. Its downloadable files for Ganymede and Callisto are already
-// in east longitudes, from 0° to 360°).
+// in east longitudes, from 0° to 360°). On Saturn, east longitudes, as its magnetic
+// field turns (System III), the frame Hubble's map of it is in.
 
 import { Matrix4 } from "three";
 
@@ -43,11 +44,16 @@ import {
   MOON_DAY_DAYS,
   PHOBOS_DAY_DAYS,
   PHOBOS_RADIUS_KM,
+  SATURN_CORE_KM,
+  SATURN_DAY_DAYS,
+  SATURN_EQUATOR_KM,
+  SATURN_POLAR_KM,
   VENUS_DAY_DAYS,
   VENUS_RADIUS_KM,
 } from "./constants.js";
 import { JUPITER_CLOUDS } from "./jupiterair.js";
 import { moonOffset, MOONS_OF } from "./satellites.js";
+import { SATURN_CLOUDS } from "./saturnair.js";
 import { earthAxes } from "./space.js";
 
 /**
@@ -95,6 +101,9 @@ export function jupiterSpin(ms) {
   return mapSpin + (SYSTEM_II_DEG_A_DAY - GRS_DRIFT_DEG_A_DAY) * ((ms - JUPITER_MAP_MS) / 86400000);
 }
 export const jupiterAxes = (ms) => bodyAxes(A.Body.Jupiter, ms, jupiterSpin);
+// (Saturn's clouds have no Great Red Spot to keep to: its map turns as the IAU's System
+// III does, every 10 hours 39 minutes.)
+export const saturnAxes = (ms) => bodyAxes(A.Body.Saturn, ms);
 
 /**
  * A moon that keeps one face to its planet, as Phobos and Deimos do to Mars: its x
@@ -133,9 +142,11 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 //   with `arrive` comes down only that far, and stays up; and through thick air, the
 //   height buttons stop at each of its `stops` (see nextHeight).
 // - `clouds`: where its clouds are, and what they do to the light (VENUS_CLOUDS in
-//   clouds.js, JUPITER_CLOUDS in jupiterair.js); the globe drawn from above is their top.
-// - `equatorKm`, `poleKm`: a world squashed by its turning (Jupiter), the size of its
-//   globe across its equator and through its poles (see surfaceLift).
+//   clouds.js, JUPITER_CLOUDS in jupiterair.js, SATURN_CLOUDS in saturnair.js); the globe
+//   drawn from above is their top.
+// - `equatorKm`, `poleKm`: a world squashed by its turning (Jupiter, Saturn), the size of
+//   its globe across its equator and through its poles (see surfaceLift).
+// - `rings`: Saturn's, round its equator (see rings.js).
 // - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
 //   over a whole one (`days` long), a point every `stepHours`, a date every `markDays`.
 // - `orbits`: a moon of a planet (its id in PLANETS: "Mars"), and `satellite`, its own
@@ -335,6 +346,48 @@ export const WORLDS = {
     day: { days: JUPITER_DAY_DAYS, stepHours: 0.1, markDays: 1 },
     planet: "Jupiter",
   },
+  // Saturn: like Jupiter, no ground, only air getting hotter and thicker the further
+  // down. Its "ground" here is its core (see SATURN_CORE_KM), 46,000 km below the clouds.
+  // A flight there comes in just above them, under its rings, and stays up; from there
+  // the − button goes down through them, a stop at a time, to the core.
+  saturn: {
+    id: "saturn",
+    name: "Saturn",
+    radiusKm: SATURN_CORE_KM,
+    equatorKm: SATURN_EQUATOR_KM,
+    poleKm: SATURN_POLAR_KM,
+    companion: null,
+    moons: MOONS_OF.Saturn.map((m) => m.id),
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const v = A.HelioVector(A.Body.Saturn, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: v.x - e.x, y: v.y - e.y, z: v.z - e.z };
+    },
+    axes: saturnAxes,
+    albedo: 0.5, // (the clouds' top)
+    rock: [0.3, 0.3, 0.3], // (the core: lost in the white-hot glow round it, whatever it is)
+    clouds: SATURN_CLOUDS,
+    rings: true,
+    // (Well short of where the Sun's pull outdoes Saturn's: 65 million km. Iapetus, the
+    // furthest out of its moons here, goes round 3.6 million km out; the rings end 80,000
+    // km over the clouds.) The stops: far out over the rings, over them, just above the
+    // clouds, into each of their decks, and on down to the core (see saturnHeightNote in
+    // saturn.js).
+    heights: {
+      rise: SATURN_CLOUDS.top + 100,
+      highest: 4000000,
+      glideEnd: SATURN_CLOUDS.top + 250000,
+      leave: SATURN_CLOUDS.top + 400,
+      arrive: SATURN_CLOUDS.top + 100,
+      // (Each, km down from the top of the clouds: the last, a kilometre above the core.)
+      stops: [-250000, -40000, -2000, -100, 10, 95, 205, 400, 2000, 8000, 25000, 38000, SATURN_CLOUDS.top - 1]
+        .map((down) => SATURN_CLOUDS.top - down)
+        .reverse(),
+    },
+    day: { days: SATURN_DAY_DAYS, stepHours: 0.1, markDays: 1 },
+    planet: "Saturn",
+  },
   // Io: the innermost of Jupiter's big moons, a little bigger than the Moon, 422,000 km
   // from Jupiter's middle, going round every 42 hours. It keeps one face to Jupiter,
   // which hangs 19° across over that side, never moving. Its volcanoes breathe out a
@@ -416,7 +469,7 @@ export const WORLDS = {
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth, Venus, Mars and Jupiter do; the Moon, Mercury and the moons don't). */
+/** Whether a world has air (the Earth, Venus, Mars, Jupiter and Saturn do; the Moon, Mercury and the moons don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
@@ -431,6 +484,9 @@ export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.t
 /** The worlds that are a planet's moons (Phobos, Deimos, Io, Europa, Ganymede, Callisto). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
+/** The giant planets you can go into (Jupiter, Saturn): no ground, only air, squashed by their turning. */
+export const GIANTS = Object.keys(WORLDS).filter((w) => WORLDS[w].equatorKm);
+
 /** A world's name in a sentence: "the Earth", "the Moon", but "Mars", "Phobos", "Io". */
 export const theWorld = (world) =>
   WORLDS[world].planet || WORLDS[world].orbits ? WORLDS[world].name : `the ${WORLDS[world].name}`;
@@ -444,8 +500,9 @@ export const equatorKm = (world) => WORLDS[world].equatorKm ?? globeRadiusKm(wor
 /**
  * How far out from its mean size a world's surface is towards `d` (a J2000 direction
  * from its centre), in km: 0, but on Jupiter, squashed by its fast turning, 1,600 km
- * more over the equator and 3,000 km less over the poles. Heights are measured from
- * there (see positionOn), so its cloud tops are at the same height all round it.
+ * more over the equator and 3,000 km less over the poles (on Saturn, 2,000 and 3,900).
+ * Heights are measured from there (see positionOn), so its cloud tops are at the same
+ * height all round it.
  */
 export function surfaceLift(world, d, ms) {
   const w = WORLDS[world];

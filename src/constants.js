@@ -57,3 +57,16 @@ export const GANYMEDE_DAY_DAYS = 7.166387; // (7 days 4 hours)
 // It keeps one face to Jupiter too, going round in 16 days 16 hours.
 export const CALLISTO_RADIUS_KM = 2410.3;
 export const CALLISTO_DAY_DAYS = 16.753553; // (16 days 18 hours)
+
+// Saturn: like Jupiter, a ball of hydrogen and helium with no ground, and squashed even
+// more by its turning: across the equator it's 11% wider than from pole to pole. Its
+// size is where the pressure is the same as the Earth's at sea level (1 bar), just
+// below the tops of its clouds.
+export const SATURN_RADIUS_KM = 58232; // mean
+export const SATURN_EQUATOR_KM = 60268;
+export const SATURN_POLAR_KM = 54364;
+// As for Jupiter (see JUPITER_CORE_KM), a ball for something to stand on: the Cassini
+// spacecraft, watching Saturn's insides make its rings ripple, found its core fuzzy,
+// its rock and ice spread through more than half of Saturn.
+export const SATURN_CORE_KM = 12000;
+export const SATURN_DAY_DAYS = 0.444027; // (10 hours 39 minutes, as its magnetic field turns)

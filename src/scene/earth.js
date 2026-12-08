@@ -14,6 +14,7 @@ import { patchFor, patchLayers } from "../earthpatch.js";
 import { RING_AIR, RING_AUREOLE, RING_BEND, RING_GRAZING } from "../eclipses.js";
 import { equatorKm, globeRadiusKm, WORLDS } from "../worlds.js";
 import { createEarthPatch } from "./earthpatch.js";
+import { RING_LOOKUP, RING_UNIFORMS } from "./rings.js";
 
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
 // The Moon's is nearer: up above it, it's in front of the Earth. So is any moon you
@@ -35,12 +36,14 @@ const EARTHSHINE_SEEN = 400;
 const HAZES = {
   venus: { colour: "vec3(1.0, 0.96, 0.86)", bright: 0.3, km: 6, scale: 4.5, reach: 60 },
   jupiter: { colour: "vec3(0.96, 0.93, 0.86)", bright: 0.06, km: 3, scale: 20, reach: 250 },
+  // (Over Saturn's, thicker and yellower, and spread higher in its weaker pull.)
+  saturn: { colour: "vec3(1.0, 0.93, 0.78)", bright: 0.1, km: 6, scale: 40, reach: 450 },
 };
 // The moons whose shadows can fall on it (Jupiter's big four: see setCasters).
 const CASTERS = 4;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn"), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus and Jupiter are drawn as the top of their
  * clouds, the globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
@@ -58,6 +61,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const radiusKm = equatorKm(world);
   const squash = WORLDS[world].poleKm ? WORLDS[world].poleKm / radiusKm : 1;
   const giant = squash < 1;
+  // (Saturn: its rings' shadow falls across its clouds. See scene/rings.js.)
+  const ringed = !!WORLDS[world].rings;
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
   // Mars from Phobos and Deimos, Jupiter from Io (its clouds' top, not its core). (Nothing
   // from Mercury: it has no moon.)
@@ -65,6 +70,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const otherKm = shade ? globeRadiusKm(shade.toLowerCase()) : 0;
   const uniforms = {
     ...shared,
+    ...(ringed ? RING_UNIFORMS : {}),
     uDay: { value: null },
     uNight: { value: null },
     uOcean: { value: null },
@@ -157,8 +163,25 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float a3 = 0.5 * sqrt(max(0.0, (-d + rs + rm) * (d + rs - rm) * (d - rs + rm) * (d + rs + rm)));
         return 1.0 - (a1 + a2 - a3) / (3.14159265 * rs * rs);
       }
+      ${ringed ? RING_LOOKUP : ""}
       float sunShowing(vec3 p) {
         float shown = sunPast(p, uMoonPos, ${(otherKm / radiusKm).toFixed(6)});
+        ${
+          ringed
+            ? `// Under the rings' shadow: the light that gets through them, slantwise (e^-tau/mu).
+        // (Averaged over however much of them a pixel's shadow spans.)
+        vec3 pl = uToEarth * p;
+        vec3 sl = uToEarth * uSunDir;
+        float mu0 = max(abs(sl.z), 1e-4);
+        float t = -pl.z / (sl.z == 0.0 ? 1e-9 : sl.z);
+        float r = length(pl.xy + t * sl.xy) * ${radiusKm.toFixed(1)};
+        float span = min(fwidth(r), 20000.0);
+        if (t > 0.0) {
+          vec3 look;
+          shown *= pow(ringsOver(r - 0.5 * span, r + 0.5 * span, look), 1.0 / mu0);
+        }`
+            : ""
+        }
         ${
           giant
             ? `for (int i = 0; i < ${CASTERS}; i++)
@@ -168,35 +191,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         return shown;
       }
       uniform float uAirGlow;
-      uniform float uStereo;
-      uniform float uProjScale;
-      uniform float uAspect;
-      varying vec3 vClip;
-
-      // The line of sight through this pixel, worked out from where the pixel is
-      // on screen (the projection, undone as in projection.js unproject). Blending
-      // it from the shell's corners instead is slightly off inside each triangle
-      // once the view curves (stereographic), and the Earth shows the facets.
-      vec3 lineOfSight() {
-        vec2 ndc = vClip.xy / vClip.z;
-        vec2 p = vec2(ndc.x * uAspect, ndc.y);
-        float rho = length(p);
-        float r = rho / uProjScale;
-        float theta;
-        if (uStereo <= 0.0) theta = atan(r);
-        else {
-          float lo = 0.0;
-          float hi = mix(1.5, 2.6, uStereo);
-          for (int i = 0; i < 24; i++) {
-            float mid = 0.5 * (lo + hi);
-            if (mix(tan(min(mid, 1.55)), 2.0 * tan(0.5 * mid), uStereo) < r) lo = mid;
-            else hi = mid;
-          }
-          theta = 0.5 * (lo + hi);
-        }
-        vec3 v = rho < 1e-9 ? vec3(0.0, 0.0, -1.0) : vec3(p / rho * sin(theta), -cos(theta));
-        return normalize(v * mat3(viewMatrix)); // (view → world: the rotation's transpose)
-      }
+      ${glsl.LINE_OF_SIGHT}
 
       const float PI = 3.14159265359;
       const vec3 HAZE = ${haze.colour};

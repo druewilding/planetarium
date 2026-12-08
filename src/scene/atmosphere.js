@@ -11,7 +11,7 @@
 import * as THREE from "three";
 
 import { CLOUDS } from "../clouds.js";
-import { EARTH_RADIUS_KM, JUPITER_RADIUS_KM, MARS_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
+import { EARTH_RADIUS_KM, JUPITER_RADIUS_KM, MARS_RADIUS_KM, SATURN_RADIUS_KM, VENUS_RADIUS_KM } from "../constants.js";
 import { BELOW_HORIZON_FADE, GLOW_AZ, GLOW_ROWS, glowAt } from "../lightpollution.js";
 
 export const ATMOSPHERES = {
@@ -114,6 +114,30 @@ ATMOSPHERES.jupiter = {
   mieG: 0.7,
   ozone: [0, 0, 0],
   extinctionK: 0.15,
+};
+
+// Saturn's clear air above its clouds: hydrogen and helium, as Jupiter's, but colder,
+// and Saturn pulls less than half as hard, so a bar of it is more than twice as much air,
+// spread higher: at the cloud tops it scatters about half as much in each km as the
+// Earth's air at sea level, thinning by e every 45 km, so from the clouds there's three
+// times as much air to see through overhead as at home. A thicker haze than Jupiter's
+// lies over it, taking in blue light, so the sky's paler, and yellower round the Sun.
+// Its "ground" is the top of the clouds (the globe below you, in earth.js); below that,
+// see saturnair.js.
+const saturnThinning = 0.47;
+ATMOSPHERES.saturn = {
+  ...ATMOSPHERES.earth,
+  planetRadius: SATURN_RADIUS_KM,
+  height: 300,
+  observerHeight: 100,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * saturnThinning),
+  rayleighScale: 45,
+  mie: [0.006, 0.006, 0.006],
+  mieExtinction: [1.15, 1.4, 2.0],
+  mieScale: 50,
+  mieG: 0.7,
+  ozone: [0, 0, 0],
+  extinctionK: 0.12,
 };
 
 /** A setting given as one number or one for each colour, as three. */

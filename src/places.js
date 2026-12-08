@@ -19,6 +19,7 @@ import {
   phobosSiteAt,
 } from "./marsmoons.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "./mercury.js";
+import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
 import { VENUS_SITES, venusPlaceName, venusSiteAt } from "./venus.js";
 import { latLonOf, WORLDS } from "./worlds.js";
 
@@ -61,6 +62,7 @@ const KINDS = {
   facula: "Pale patch",
   catena: "Crater chain",
   storm: "Storm",
+  track: "Storm track",
   belt: "Belt",
   zone: "Zone",
   point: "",
@@ -170,6 +172,23 @@ export const PLACES = {
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("jupiter", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("jupiter", ms) },
+    ],
+  },
+  // (Its map is Hubble's, of the tops of its clouds in 2026, with the north from 2022,
+  // when the rings didn't hide it: a snapshot, as Jupiter's is.)
+  saturn: {
+    sites: SATURN_SITES,
+    siteAt: saturnSiteAt,
+    placeName: saturnPlaceName,
+    map: "textures/saturn.jpg",
+    search: "Search Saturn: Hexagon, Cassini…",
+    mapName: "Map of Saturn’s clouds",
+    hint: "Click a dot to go over that place (the poles, the hexagon, where storms break out, where Cassini dived in), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Hubble’s map of the tops of the clouds from 2026, with the far north from 2022: they change with the seasons, and drift at different speeds. The shading shows where it is night right now: a day on Saturn lasts under 11 hours.",
+    describe: (s) =>
+      s.kind === "landing" ? `Spacecraft · ${s.year}` : s.year ? `${KINDS[s.kind]} · ${s.year}` : KINDS[s.kind],
+    overhead: [
+      { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("saturn", ms) },
+      { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("saturn", ms) },
     ],
   },
   // (Its map is the USGS's, from Galileo's and Voyager's pictures, with Galileo's colour.

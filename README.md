@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -325,7 +325,34 @@ sky with no connection (the hills and place names need one the first time you vi
   Callisto. Io, Europa and Ganymede each cross in front of it in turn. Its map is the USGS's, in grey, tinted
   brown, blank at the south pole, with its places from the IAU's names: Valhalla, Asgard and Adlinda, the rings of
   huge impacts; Burr, Doh, Heimdall, Lofn, Har and Tindr; Gipul Catena, another chain of craters; and the poles.
-- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, through a whole day there,
+- **Go to Saturn:** Saturn's card has **Go there** too. As over Jupiter, there's no ground, so the flight comes in
+  just above the clouds and stays up, 100 km over the place nearest where you came from, and on the way the rings
+  grow out of the point of light with its globe. Seen from above, its globe is Hubble's map of the cloud tops from
+  2026 (the OPAL programme), with the far north from 2022, when the rings didn't hide it, showing the hexagon round
+  the pole; it's squashed (a tenth wider across the equator than from pole to pole), darker towards its edge, with
+  its biggest moons' shadows on it, and the rings' shadow lying across the winter half. **The rings, close up:**
+  their profile is the Cassini spacecraft's radio occultation of 2005, every 10 km, so the C ring is faint grey
+  gauze, the B ring opaque, the Cassini Division a dark gap with ringlets in it, and the A ring has its Encke and
+  Keeler gaps, out to the narrow F ring. Each pixel takes the average of however much of them it spans, so they
+  don't shimmer, from a whole ring to a pixel far off to a few km close by. They're lit as a layer of lumps of
+  ice: from the Sun's side by what they send back, from the other by what comes through, so the thin C ring and
+  Cassini Division glow there and the B ring's dark. What's behind them shows through as much as light does, Saturn
+  hides them where it's in front, and its shadow cuts across them on its night side. From the clouds they arch
+  from horizon to horizon on the side towards the equator, 14,000 to 80,000 km away; over the equator, they're a
+  thin line straight overhead. At night the parts of them outside Saturn's shadow still shine. Under their shadow
+  the Sun dims, or goes out behind the B ring for hours, and the stars come out by day: the Sun's card says which
+  ring it's behind, and how much of its light gets through. The sky's paler than Jupiter's, under a thicker haze,
+  and the Sun's a tenth as wide as from home. The height buttons take you down through its deeper clouds (ammonia
+  ice, ammonium hydrosulphide at about 100 km, water at about 200 km), on into the dark, where no probe has been;
+  the hydrogen glowing red-hot 2,000 km down; metallic hydrogen and helium rain 25,000 km down; and on to the core,
+  46,000 km below the clouds, at nearly 12,000 °C (as with Jupiter's, Cassini found it's fuzzy). Its moons are
+  overhead: Titan, half as wide as the full Moon from home, a dull orange ball; Tethys, Dione, Rhea and Enceladus a
+  third to half as wide; Iapetus a tiny disc, far out. The location button opens Hubble's map, with its places:
+  the hexagon, the storms at each pole, the Great White Spot of 2010, Storm Alley, where Cassini dived in in 2017,
+  and its bands. A day lasts 10 hours 39 minutes (as its magnetic field turns: its map turns with it). The height
+  buttons go up to 4 million km, past Iapetus. (Its air below the clouds is the same simple model as Jupiter's, in
+  `giantair.js`, with Saturn's numbers in `saturnair.js`.)
+- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -411,7 +438,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede` or `callisto`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto` or `saturn`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -471,7 +498,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -480,13 +507,17 @@ planetarium/
 │   ├── mars.js            # on Mars: its places, and its days and years
 │   ├── marsmoons.js       # on Phobos and Deimos: their places
 │   ├── jupiter.js         # in Jupiter: its places and bands, its days and years, and what's at each depth
+│   ├── saturn.js          # in Saturn: its places and bands, its days and years, and what's at each depth
+│   ├── rings.js           # Saturn's rings: their profile, what's where, and their shadow (JS twin of scene/rings.js)
 │   ├── io.js              # on Io: its places, its size and pull
 │   ├── europa.js          # on Europa: its places, its size and pull
 │   ├── ganymede.js        # on Ganymede: its places, its size and pull
 │   ├── callisto.js        # on Callisto: its places, its size and pull
 │   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on its big four)
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
-│   ├── jupiterair.js      # Jupiter's air: its clouds, the dark below them, and the glow all the way to the core
+│   ├── giantair.js        # a giant planet's air: its clouds, the dark below them, and the glow all the way to the core
+│   ├── jupiterair.js      # Jupiter's air, from giantair.js: the Galileo probe's measurements, and models below
+│   ├── saturnair.js       # Saturn's air, from giantair.js: colder, its clouds deeper
 │   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to another (round the Sun, if it's in the way)
@@ -505,14 +536,15 @@ planetarium/
 │   │   ├── points.js      # stars and planets as points
 │   │   ├── deepsky.js     # clusters, nebulae and galaxies as soft glows
 │   │   ├── planets.js     # planets as discs, zoomed right in (phases, Saturn's rings)
+│   │   ├── rings.js       # Saturn's rings close up, from its profile: lit, see-through, and in Saturn's shadow
 │   │   ├── lines.js       # lines on the sky (refraction-aware)
 │   │   ├── overlays.js    # constellations, grids, paths
 │   │   ├── orbits.js      # the Moon's, the Earth's and the planets' orbits, in perspective
 │   │   ├── moonorbits.js  # the moons' orbits round their planets: on the sky, or in perspective close by
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
-├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, the Milky Way, and the Earth by day, by night and its seas
+├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path, Saturn's rings (compact JSON)
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -580,6 +612,18 @@ planetarium/
   pixel, tinted, their blank patches filled in plain, from the same server (`tools/fetch-jupiter-moon-maps.sh`)
 - Places on Io, Europa, Ganymede and Callisto: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/),
   as east longitudes. Each is turned with 0° N 0° E towards Jupiter, as the IAU's longitudes have it
+- Saturn map: Hubble's OPAL global maps of 2026 and, for the band its rings hid then and the far north, 2022 (Simon,
+  Wong and Orton; NASA, ESA, STScI), from [MAST](https://archive.stsci.edu/hlsp/opal), the older one's colours
+  matched to the newer's, tinted to Saturn's colour, and its latitudes turned planetocentric
+  (`tools/fetch-saturn-map.sh`)
+- Saturn's rings: the Cassini radio occultation profile of 3 May 2005 (Rev 7, X band, 10 km resolution; Marouf and
+  others), from NASA's Planetary Data System [Ring-Moon Systems Node](https://pds-rings.seti.org/), the F ring added
+  as a strand (`tools/fetch-saturn-rings.mjs`); their brightness and colour from Cassini's pictures, lit by the
+  classic single-scattering sums for a layer of particles
+- Places on Saturn: the hexagon, the polar storms, the Great White Spot of 2010, Storm Alley and Cassini's plunge
+  (9.4° N, 53° W, on 15 September 2017) from NASA's Cassini results. Its air: models of Saturn's insides; its core
+  from Cassini's ring seismology (Mankovich and Fuller, 2021). Its pole and System III are the IAU's, via
+  astronomy-engine
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
   domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
@@ -604,12 +648,13 @@ planetarium/
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos, ✅ to Jupiter, ✅ to its four big moons; still to come: the other planets, orbit trails
+   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn; still to come: the other planets, orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
    overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above
    its clouds, down through them, and on down to its core, with its moons overhead; ✅ and on Jupiter's four big
-   moons: Jupiter hanging still and huge, eclipsing the Sun every time round; still to come: Phobos's and
+   moons: Jupiter hanging still and huge, eclipsing the Sun every time round; ✅ and in Saturn: above its clouds,
+   under its rings and their shadow, and down to its core; still to come: Saturn's moons, Phobos's and
    Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
