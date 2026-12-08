@@ -81,6 +81,7 @@ import {
   moonTowards,
   nextMoonEvents,
   orbitTilt,
+  ringsIn,
   SATELLITES,
 } from "../satellites.js";
 import {
@@ -1035,19 +1036,28 @@ export function createInfo({
   /** The Sun from a planet's moon (Phobos, Io, Titan…): as from its planet, but in a black sky (on Titan, an orange one), with the planet to hide it. */
   function sunOnMoonWorld(s, full) {
     const sun = s.sky.sun;
-    const covered = 1 - sun.visibleFraction;
+    // (Saturn's rings, in front of it near Saturn's equinoxes, dim it rather than take a bite out of it.)
+    const ring = sun.behindRings;
+    const covered = 1 - sun.visibleFraction / (ring?.through ?? 1);
     // (The planet, or now and then another moon, a speck on the Sun.)
     const planet = planetAboveOf(s);
     const by =
       sun.trueDir.angleTo(planet.trueDir) < sun.angularRadius + planet.angularRadius ? planet.name : moonOverSun(s);
     const eclipseRow =
-      covered > 0 && sun.alt > -1
+      covered > 1e-6 && sun.alt > -1
         ? `<dt>Eclipse</dt><dd>${covered >= 0.9999 ? `Total: ${by} is in front of it` : `${(covered * 100).toFixed(covered < 0.01 ? 1 : 0)}% covered by ${by}`}</dd>`
         : "";
+    const ringRow =
+      ring && sun.alt > -1
+        ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by the ${ring.part}` : `The ${ring.part}: ${pct(ring.through)} of its light gets through`}</dd>`
+        : "";
     const id = WORLDS[s.standingOn].satellite;
-    const shadow = moonEvents(id, s.ms, true).eclipse;
-    let html = `<dl>${position(sun, null)}${eclipseRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}
-      ${moonEventRow("eclipse", `Behind ${planet.name}`, shadow, s)}</dl>`;
+    const events = moonEvents(id, s.ms, true);
+    // (Behind the rings: only from the moons whose orbits are tipped enough for their shadow to reach them.)
+    const ringEvent = WORLDS[planet.id.toLowerCase()].rings && ON_MOON_WORLD[s.standingOn].ringShadow;
+    let html = `<dl>${position(sun, null)}${eclipseRow}${ringRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}
+      ${moonEventRow("eclipse", `Behind ${planet.name}`, events.eclipse, s)}
+      ${ringEvent ? moonEventRow("rings", "Behind the rings", events.rings, s) : ""}</dl>`;
     if (!full) return html;
     const f = fromYou(s).sun;
     const k = sunCloser(s);
@@ -1060,7 +1070,8 @@ export function createInfo({
       <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
     </dl>
     <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. ${ON_MOON_WORLD[s.standingOn].daySky ?? "With no air, the sky stays black all day, full of stars."}</p>
-    <p class="note">${ON_MOON_WORLD[s.standingOn].eclipses}</p></div>`;
+    <p class="note">${ON_MOON_WORLD[s.standingOn].eclipses}</p>
+    ${ringEvent ? `<p class="note">${ringEvent}</p>` : ""}</div>`;
     return html;
   }
 
@@ -1285,7 +1296,7 @@ export function createInfo({
     const rows = moonsOf(s.sky, parent)
       .map(
         (m) =>
-          `<dt><button class="jump" data-select="satellite" data-id="${m.id}" title="Look at ${m.name}">${m.name}</button></dt><dd>${m.behind ? "Below the horizon" : `${compassPoint(m.az)}, ${m.alt.toFixed(0)}° up${m.light < 0.5 ? `, dark in ${parent}’s shadow` : ""}`}</dd>`
+          `<dt><button class="jump" data-select="satellite" data-id="${m.id}" title="Look at ${m.name}">${m.name}</button></dt><dd>${m.behind ? "Below the horizon" : `${compassPoint(m.az)}, ${m.alt.toFixed(0)}° up${shadowText(m, parent)}`}</dd>`
       )
       .join("");
     return `<div class="section"><h4>Moons</h4><dl>${rows}</dl></div>`;
@@ -1507,6 +1518,8 @@ export function createInfo({
         "Saturn turns much faster than Mimas goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are all but edge on from here, a thin line through it, and their shadow lies across its clouds.",
       eclipses:
         "For about six years around the start of spring and of autumn on Saturn, Mimas passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to two and a quarter hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. Around midsummer and midwinter, Saturn’s tilt carries its shadow above or below Mimas, and the Sun never goes behind it.",
+      ringShadow:
+        "Mimas’s orbit is tipped a little to the rings, so in the two years around each of Saturn’s equinoxes (2008–10, 2024–25 and 2038–39), the rings’ shadow falls on it too, beside Saturn’s, hundreds of times: for up to two hours, the Sun is dimmed, or hidden, behind the rings.",
     },
     enceladus: {
       size: ENCELADUS_FACTS.size,
@@ -1539,6 +1552,8 @@ export function createInfo({
         "Saturn turns much faster than Tethys goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Tethys’s orbit is tipped a degree to the rings, so they open a little, as a thin ellipse round it, and close again, each time round. Mimas and Enceladus, closer in, cross in front of it.",
       eclipses:
         "For about four years around the start of spring and of autumn on Saturn, Tethys passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to three hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. The rest of the time, Saturn’s tilt carries its shadow above or below Tethys, and the Sun never goes behind it.",
+      ringShadow:
+        "Tethys’s orbit is tipped a little to the rings, so for a few months around each of Saturn’s equinoxes (2009, 2025 and 2038), the rings’ shadow falls on it too, beside Saturn’s, dozens of times: for up to two hours, the Sun is dimmed, or hidden, behind the rings.",
     },
     dione: {
       size: DIONE_FACTS.size,
@@ -1571,6 +1586,8 @@ export function createInfo({
         "Saturn turns much faster than Rhea goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Its rings are a thin, bright line across it, opening a little and closing again as Rhea goes round. The four moons closer in each cross in front of it.",
       eclipses:
         "For about two years around the start of spring and of autumn on Saturn, Rhea passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to nearly four hours. On the side facing Saturn, that’s in the middle of the day, so noon there is the darkest time. The rest of the time, Saturn’s tilt carries its shadow above or below Rhea, and the Sun never goes behind it.",
+      ringShadow:
+        "Only a handful of times around each of Saturn’s equinoxes (2009, 2025 and 2038–39) does the rings’ shadow reach Rhea, beside Saturn’s: for up to two and a half hours, the Sun is dimmed, or hidden, behind the rings.",
     },
     titan: {
       size: TITAN_FACTS.size,
@@ -1592,6 +1609,8 @@ export function createInfo({
         "Under the haze, the sky is a dim orange all day, and the Sun a small, dull orange disc in it; at night it’s dark, with no stars.",
       eclipses:
         "For about eleven months around the start of spring and of autumn on Saturn, Titan passes through Saturn’s shadow every time round: then Saturn covers the Sun for up to nearly six hours, in the middle of the day on the side facing Saturn. For the rest of its 15-year seasons, Saturn’s tilt carries its shadow above or below Titan, and the Sun never goes behind it.",
+      ringShadow:
+        "The rings’ shadow hardly ever reaches Titan: it did twice in April 2025, for up to three hours, and won’t again until after 2040.",
     },
     iapetus: {
       size: IAPETUS_FACTS.size,
@@ -1609,6 +1628,8 @@ export function createInfo({
         "Iapetus’s orbit is tipped 15° to the rings, so from here you see them open, a narrow ellipse round Saturn, from above for half of each time round, then from below. Saturn turns once in 10 and a half hours, its bands and storms carried across its face. Titan, the next moon in, swings from one side of Saturn to the other every 20 days.",
       eclipses:
         "Iapetus’s orbit is tipped so far that Saturn’s shadow nearly always misses it. Only a few times round, every 14 or 15 years, does it pass through it (in 2022, 2036 and 2052): then Saturn covers the Sun for up to ten hours, in the middle of the day on the side facing Saturn.",
+      ringShadow:
+        "On its passes near Saturn’s shadow, in 2007, 2022 and 2036, the rings’ shadow falls on Iapetus too: for up to four and a half hours at a time, the Sun is dimmed, or hidden, behind the rings.",
     },
   };
 
@@ -1814,7 +1835,7 @@ export function createInfo({
     const note =
       FROM_SIBLING[s.standingOn]?.[m.id] ?? (m.parent === "Saturn" ? siblingNote(s.standingOn, m, s.ms) : undefined);
     return `<dl>${position(m, null)}
-        <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${m.light < 0.5 ? `, dark in ${m.parent}’s shadow` : ""}${m.behind ? `, behind ${m.parent}` : ""}</dd>
+        <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${shadowText(m, m.parent)}${m.behind ? `, behind ${m.parent}` : ""}</dd>
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, SIBLING_SEARCH[s.standingOn])}</dl>
       <div class="section"><h4>Facts</h4><dl>
         <dt>Brightness</dt><dd>mag ${f.mag.toFixed(1)}</dd>
@@ -1847,7 +1868,7 @@ export function createInfo({
         ? `Behind ${planet.name}`
         : o.alt < 0
           ? "Below the horizon"
-          : `${compassPoint(o.az)}, ${o.alt.toFixed(0)}° up${o.light < 0.5 ? `, dark in ${planet.name}’s shadow` : ""}`;
+          : `${compassPoint(o.az)}, ${o.alt.toFixed(0)}° up${shadowText(o, planet.name)}`;
     const link = (o) =>
       `<button class="jump" data-select="satellite" data-id="${o.id}" title="Look at ${o.name}">${o.name}</button>`;
     // (One other moon, from Phobos or Deimos: a section of its own. Several, from Io: a list.)
@@ -2187,7 +2208,8 @@ export function createInfo({
   const moonMemo = new Map();
   /** With `itself`, as they happen on the moon (standing on it), not as seen from afar, minutes later. */
   function moonEvents(id, ms, itself = false) {
-    const key = itself ? `${id}|itself` : id;
+    // (Worked out again once Saturn's rings are in, for their shadow: see setRingsOf.)
+    const key = `${id}|${itself ? "itself" : ""}|${ringsIn(SATELLITES.find((x) => x.id === id).parent)}`;
     let m = moonMemo.get(key);
     // (A day back from the window's start finds when one going on began.)
     if (!m || ms < m.from + DAY || ms > m.until - MOON_DAYS * DAY) {
@@ -2203,8 +2225,20 @@ export function createInfo({
     ["shadow", `Its shadow on ${planet}`],
     ["transit", `Crosses ${planet}`],
     ["eclipse", `In ${planet}’s shadow`],
+    // (Saturn's rings' shadow reaches some of its moons now and then, near its equinoxes.)
+    ...(WORLDS[planet.toLowerCase()].rings ? [["rings", `In the shadow of ${planet}’s rings`]] : []),
     ["hidden", `Behind ${planet}`],
   ];
+  /**
+   * For a moon half faded or more (see moonsOf): ", dark in Saturn’s shadow", or ", in
+   * the shadow of Saturn’s rings" (", dark in…" if they hide the Sun), or "".
+   */
+  const shadowText = (m, planet) =>
+    m.light >= 0.5
+      ? ""
+      : m.light / m.ringLight < 0.5
+        ? `, dark in ${planet}’s shadow`
+        : `, ${m.light < 0.02 ? "dark " : ""}in the shadow of ${planet}’s rings`;
 
   function moonEventRow(key, label, e, s) {
     if (!e) return `<dt>${label}</dt><dd>Not in the next 20 days</dd>`;
@@ -2226,6 +2260,8 @@ export function createInfo({
     const name = planet.name;
     if (m.behind) return `Hidden behind ${name}`;
     if (m.inFront) return `Crossing in front of ${name}`;
+    if (m.light < 0.5 && m.light / m.ringLight >= 0.5)
+      return `In the shadow of ${name}’s rings${m.light < 0.02 ? ", dark" : ""}`;
     if (m.light < 0.5)
       return `In ${name}’s shadow${m.light < 0.02 ? ", dark" : m.entering ? ", fading out" : ", lighting up"}`;
     const shadow =
@@ -2373,10 +2409,11 @@ export function createInfo({
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60; // (its middle-sized axis, across the sky)
     const search = MOON_SEARCH[m.id] ?? GIANT_MOON_SEARCH;
     return `<dl>${position(m, null)}
-        <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${m.light < 0.5 ? `, dark in ${parent}’s shadow` : ""}</dd>
+        <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${shadowText(m, parent)}</dd>
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, search)}</dl>
       <div class="section"><h4>Coming up</h4><dl>
         ${moonEventRow("eclipse", `In ${parent}’s shadow`, events.eclipse, s)}
+        ${WORLDS[parent.toLowerCase()].rings ? moonEventRow("rings", `In the shadow of ${parent}’s rings`, events.rings, s) : ""}
         ${GIANT[parent.toLowerCase()] ? moonEventRow("shadow", "Its shadow on the clouds", events.shadow, s) : ""}
       </dl></div>
       ${clouded(s) ? behindClouds(s, esc(m.name)) : ""}

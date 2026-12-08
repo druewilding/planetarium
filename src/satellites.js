@@ -30,6 +30,7 @@ import {
   TITAN_RADIUS_KM,
 } from "./constants.js";
 import { ELARA, HIMALIA } from "./moon-states.js";
+import { ringCrossing } from "./rings.js";
 import { HAZE } from "./titanair.js";
 
 // H: brightness (absolute magnitude) at 1 AU from the Sun and from you; albedo: how
@@ -913,18 +914,29 @@ export function sunlightPast(point, sun, caster, casterRadius) {
 const ACROSS = [-0.8, -0.4, 0, 0.4, 0.8].map((a) => [a, Math.sqrt(1 - a * a)]);
 const ACROSS_WEIGHT = ACROSS.reduce((sum, [, w]) => sum + w, 0);
 
+// The rings' profiles (see ringProfile in rings.js), by planet ("Saturn"), once they're in.
+const ringsOf = {};
+/** Once a ringed planet's profile is in (see ringProfile in rings.js): its rings' shadow falls on its moons. */
+export function setRingsOf(planet, profile) {
+  ringsOf[planet] = profile;
+}
+/** Is a ringed planet's profile in yet (see setRingsOf)? Till it is, nothing's in its rings' shadow. */
+export const ringsIn = (planet) => !!ringsOf[planet];
+
 /**
  * How the moon at `offset` from its planet stands with it, seen from you, with
  * the planet at `planet` and the Sun at `sun` (from you, AU, all in one frame),
  * the planet's pole `pole` (a unit vector in that frame) and `def` the planet's
  * PLANETS entry. { behind, inFront: hidden by its disc or crossing it, as you see
  * them; shadowOnPlanet: its shadow falls on the planet; light: the share of
- * sunlight reaching it, out of the planet's shadow; entering: heading into the
- * shadow rather than out of it (given its `velocity`, in the same frame) }.
+ * sunlight reaching it, out of the planet's shadow and its rings'; ringLight: the
+ * share the rings let through (1 for a planet without them); entering: heading into
+ * the shadow rather than out of it (given its `velocity`, in the same frame) }.
  */
 export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velocity = null, underfoot = false) {
   const R = def.radiusKm / AU_KM;
   const f = def.flattening ?? 0;
+  const rings = ringsOf[def.id];
   const look = planet.clone().normalize();
   const nearer = offset.dot(look) < 0;
   // (Standing on the planet, it's never in front of it, and it's behind it when it's
@@ -940,7 +952,7 @@ export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velo
       target.length() < planet.length() &&
       target.angleTo(planet) < Math.asin(R / planet.length());
     return {
-      ...geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity),
+      ...geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity, rings),
       behind,
       inFront,
       shadowOnPlanet: false,
@@ -950,7 +962,7 @@ export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velo
   const sunward = sun.clone().sub(planet).normalize();
   const shadowOnPlanet = offset.dot(sunward) > 0 && insideDisc(offset, sunward, pole, R, f);
   return {
-    ...geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity),
+    ...geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity, rings),
     behind: !nearer && onDisc,
     inFront: nearer && onDisc,
     shadowOnPlanet,
@@ -961,8 +973,11 @@ export function satelliteGeometry(offset, radiusKm, planet, sun, pole, def, velo
 // treat as seen from far off.
 const CLOSE_RADII = 100;
 
-/** How much sunlight reaches a moon past its planet, and whether it's heading into the shadow (see satelliteGeometry). */
-function geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity) {
+/**
+ * How much sunlight reaches a moon past its planet and through its rings, and whether
+ * it's heading into the planet's shadow (see satelliteGeometry).
+ */
+function geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity, rings) {
   const sunward = sun.clone().sub(planet).normalize();
   let light = 1;
   if (offset.dot(sunward) < 0) {
@@ -982,13 +997,19 @@ function geometryLight(offset, radiusKm, planet, sun, pole, R, f, velocity) {
     }
     light /= ACROSS_WEIGHT;
   }
+  // Under the rings' shadow: only ever beside the planet's own, near its equinoxes, when
+  // the way to the Sun from a moon a little above or below them passes through them.
+  // (From its middle: the shadow's edges are tens of km of blur, and the moons hundreds.)
+  const ringLight = rings
+    ? (ringCrossing(rings, offset.clone().multiplyScalar(AU_KM), sunward, pole)?.through ?? 1)
+    : 1;
   // Getting nearer the shadow's middle line, or further from it?
   let entering = false;
   if (velocity) {
     const across = offset.clone().addScaledVector(sunward, -offset.dot(sunward));
     entering = across.dot(velocity.clone().addScaledVector(sunward, -velocity.dot(sunward))) < 0;
   }
-  return { light, entering };
+  return { light: light * ringLight, ringLight, entering };
 }
 
 /** Whether the way from you to `target` passes through a globe of `radius` at `centre` (all from you, AU). */
@@ -1134,12 +1155,13 @@ const vec = (v) => new Vector3(v.x, v.y, v.z);
 
 const STEP_MS = 10 * 60000;
 const DAY_MS = 86400000;
-export const MOON_EVENT_KINDS = ["transit", "shadow", "eclipse", "hidden"];
+export const MOON_EVENT_KINDS = ["transit", "shadow", "eclipse", "hidden", "rings"];
 
 /**
  * Every time between `fromMs` and `untilMs` that a moon crosses in front of
  * its planet (`transit`), casts its shadow on it (`shadow`), is in its shadow
- * (`eclipse`, from when it's half faded) or hides behind it (`hidden`), as you'd
+ * (`eclipse`, from when it's half faded), is in its rings' shadow, out of the planet's
+ * (`rings`, likewise: Saturn's, once setRingsOf has them) or hides behind it (`hidden`), as you'd
  * see them: { transit: [{ start, end }, …], … } in ms. (One already going on at
  * `fromMs` is left out: when it began isn't known.)
  * `seenFrom(time)` gives { planet, sun } from you (J2000 equator, AU); the
@@ -1158,7 +1180,14 @@ export function moonEventsBetween(id, fromMs, untilMs, { seenFrom } = {}) {
     const offset = offsetOf(def, time.AddDays(-planet.length() * LIGHT_DAYS_PER_AU)).pos;
     const n = A.RotationAxis(A.Body[parent], time).north;
     const g = satelliteGeometry(offset, radiusKm, planet, sun, vec(n), PLANET_DEF[parent]);
-    return { transit: g.inFront, shadow: g.shadowOnPlanet, eclipse: g.light < 0.5, hidden: g.behind };
+    const past = g.light / g.ringLight; // (past the planet)
+    return {
+      transit: g.inFront,
+      shadow: g.shadowOnPlanet,
+      eclipse: past < 0.5,
+      hidden: g.behind,
+      rings: past >= 0.5 && g.ringLight < 0.5,
+    };
   };
   // To the nearest half minute, between a time it wasn't and one it was (or the other way).
   const edge = (key, a, b) => {

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { computeSky } from "../src/astro.js";
@@ -8,7 +10,8 @@ import { MIMAS_SITES, mimasPlaceName } from "../src/mimas.js";
 import { PLACES } from "../src/places.js";
 import { planetFrom, planetshineLux } from "../src/planetshine.js";
 import { RHEA_SITES, rheaPlaceName } from "../src/rhea.js";
-import { fromTheMoon, moonEventsBetween, moonOffset } from "../src/satellites.js";
+import { ringProfile } from "../src/rings.js";
+import { fromTheMoon, moonEventsBetween, moonOffset, moonsOf, setRingsOf } from "../src/satellites.js";
 import { riseSetOn, towardsFrom } from "../src/sites.js";
 import { TETHYS_SITES, tethysPlaceName } from "../src/tethys.js";
 import { TITAN_SITES, titanPlaceName } from "../src/titan.js";
@@ -137,6 +140,41 @@ describe("eclipses on Saturn's moons", () => {
     expect(hours).toBeGreaterThan(9);
     expect(hours).toBeLessThan(11);
   }, 30_000);
+});
+
+describe("the rings' shadow on Saturn's moons", () => {
+  setRingsOf("Saturn", ringProfile(JSON.parse(readFileSync("data/saturn-rings.json", "utf8"))));
+  const ringEvents = (id, from, until) =>
+    moonEventsBetween(id, Date.parse(from), Date.parse(until), { seenFrom: fromTheMoon(id) }).rings;
+  const hours = (e) => (e.end - e.start) / 3600000;
+
+  it("reaches Mimas again and again near Saturn's equinox, for up to two hours", () => {
+    const events = ringEvents("Mimas", "2025-10-01T00:00:00Z", "2025-10-11T00:00:00Z");
+    expect(events.length).toBeGreaterThan(10);
+    expect(Math.max(...events.map(hours))).toBeGreaterThan(1);
+    expect(Math.max(...events.map(hours))).toBeLessThan(2.2);
+    // (Beside Saturn's shadow, never in it: seen from Tethys, Mimas is dimmed by the rings.)
+    const e = events[0];
+    const at = (e.start + e.end) / 2;
+    const mimas = moonsOf(skyOn("tethys", { lat: 0, lon: 0 }, at), "Saturn").find((m) => m.id === "Mimas");
+    expect(mimas.ringLight).toBeLessThan(0.5);
+    expect(mimas.light / mimas.ringLight).toBeGreaterThan(0.5);
+  });
+
+  it("reaches Titan only twice, in April 2025", () => {
+    const events = ringEvents("Titan", "2025-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+    expect(events.map((e) => new Date(e.start).toISOString().slice(0, 7))).toEqual(["2025-04", "2025-04"]);
+    expect(Math.max(...events.map(hours))).toBeLessThan(3.5);
+  }, 30_000);
+
+  it("never reaches Enceladus or Dione, whose orbits lie flat in the rings' plane", () => {
+    for (const id of ["Enceladus", "Dione"])
+      expect(ringEvents(id, "2025-03-01T00:00:00Z", "2025-07-01T00:00:00Z")).toEqual([]);
+  }, 30_000);
+
+  it("is gone by midsummer", () => {
+    expect(ringEvents("Mimas", "2030-06-01T00:00:00Z", "2030-06-11T00:00:00Z")).toEqual([]);
+  });
 });
 
 describe("places on Saturn's moons", () => {

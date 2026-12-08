@@ -64,8 +64,10 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const radiusKm = equatorKm(world);
   const squash = WORLDS[world].poleKm ? WORLDS[world].poleKm / radiusKm : 1;
   const giant = squash < 1;
-  // (Saturn: its rings' shadow falls across its clouds. See scene/rings.js.)
+  // (Saturn: its rings' shadow falls across its clouds. See scene/rings.js. And, near
+  // Saturn's equinoxes, across some of its moons: see setRingsOf in satellites.js.)
   const ringed = !!WORLDS[world].rings;
+  const ringedPlanet = !!WORLDS[WORLDS[world].orbits?.toLowerCase()]?.rings;
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
   // Mars from Phobos and Deimos, Jupiter from Io (its clouds' top, not its core). (Nothing
   // from Mercury: it has no moon.)
@@ -73,7 +75,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const otherKm = shade ? globeRadiusKm(shade.toLowerCase()) : 0;
   const uniforms = {
     ...shared,
-    ...(ringed ? RING_UNIFORMS : {}),
+    ...(ringed || ringedPlanet ? RING_UNIFORMS : {}),
+    uRingAxes: { value: new THREE.Matrix3() }, // (a ringed planet's moon) world frame → the planet's own axes
     uDay: { value: null },
     uNight: { value: null },
     uOcean: { value: null },
@@ -166,7 +169,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float a3 = 0.5 * sqrt(max(0.0, (-d + rs + rm) * (d + rs - rm) * (d - rs + rm) * (d + rs + rm)));
         return 1.0 - (a1 + a2 - a3) / (3.14159265 * rs * rs);
       }
-      ${ringed ? RING_LOOKUP : ""}
+      ${ringed || ringedPlanet ? RING_LOOKUP : ""}
+      uniform mat3 uRingAxes;
       float sunShowing(vec3 p) {
         float shown = sunPast(p, uMoonPos, ${(otherKm / radiusKm).toFixed(6)});
         ${
@@ -178,6 +182,22 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         float mu0 = max(abs(sl.z), 1e-4);
         float t = -pl.z / (sl.z == 0.0 ? 1e-9 : sl.z);
         float r = length(pl.xy + t * sl.xy) * ${radiusKm.toFixed(1)};
+        float span = min(fwidth(r), 20000.0);
+        if (t > 0.0) {
+          vec3 look;
+          shown *= pow(ringsOver(r - 0.5 * span, r + 0.5 * span, look), 1.0 / mu0);
+        }`
+            : ""
+        }
+        ${
+          ringedPlanet
+            ? `// Its planet's rings' shadow: as on Saturn's clouds, above, from the planet's middle
+        // (uMoonPos) and along its pole.
+        vec3 pl = uRingAxes * (p - uMoonPos) * ${radiusKm.toFixed(1)};
+        vec3 sl = uRingAxes * uSunDir;
+        float mu0 = max(abs(sl.z), 1e-4);
+        float t = -pl.z / (sl.z == 0.0 ? 1e-9 : sl.z);
+        float r = length(pl.xy + t * sl.xy);
         float span = min(fwidth(r), 20000.0);
         if (t > 0.0) {
           vec3 look;
@@ -750,7 +770,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
    * pixel of the screen spans and halfFov: half the view's height (radians), for
    * the sharp patch close up (leave them out for none). casters: moons whose shadows
    * fall on it (Jupiter's), each { pos (from its centre, world frame), radius }, both
-   * in its radii (its equator's).
+   * in its radii (its equator's). ringAxes: for a ringed planet's moon, Matrix3 from the
+   * world frame to the planet's own axes (z up its pole), for its rings' shadow.
    */
   function update({
     earthDir,
@@ -773,7 +794,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     pxRad = 0,
     halfFov = Math.PI / 4,
     casters = [],
+    ringAxes = null,
   }) {
+    if (ringAxes) uniforms.uRingAxes.value.copy(ringAxes);
     uniforms.uEarthshine.value = earthshine;
     uniforms.uShineSeen.value = shineSeen;
     if (shineDir) uniforms.uShineDir.value.copy(shineDir);
