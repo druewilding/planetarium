@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.9.0](https://github.com/druewilding/planetarium/compare/v2.8.0...v2.9.0) (2026-12-08)
+
+
+### Features
+
+* Draw Uranus's narrow, dark rings close up ([#125](https://github.com/druewilding/planetarium/issues/125)) ([530537d](https://github.com/druewilding/planetarium/commit/530537d5806d0cdccce2584cc1ab9968cc483103))
+* Go to Neptune, down through its clouds, and stand on Triton ([#126](https://github.com/druewilding/planetarium/issues/126)) ([1477227](https://github.com/druewilding/planetarium/commit/1477227d8f35da93a91c58431d224c0628de76f9))
+* Stand on Uranus's five big moons, and glide nearer each world before landing ([#124](https://github.com/druewilding/planetarium/issues/124)) ([3181e57](https://github.com/druewilding/planetarium/commit/3181e5732c126bdd4dc35ea5678c0769fa5a7f92))
+
 ## [2.8.0](https://github.com/druewilding/planetarium/compare/v2.7.0...v2.8.0) (2026-12-08)
 
 
