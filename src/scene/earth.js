@@ -41,6 +41,8 @@ const HAZES = {
   // (Over Uranus's, a thin, pale blue-green one: its clouds are hardly marked, so the
   // billows close up are fainter too.)
   uranus: { colour: "vec3(0.85, 0.96, 1.0)", bright: 0.06, km: 3, scale: 26, reach: 250, billows: 0.1 },
+  // (Over Neptune's, much the same, a little bluer: its few bright clouds come and go.)
+  neptune: { colour: "vec3(0.82, 0.92, 1.0)", bright: 0.06, km: 3, scale: 20, reach: 250, billows: 0.12 },
   // (Over Titan's, the top of its own haze, thinning slowly in its weak pull, with a bluer
   // layer high above it: see titanair.js.)
   titan: { colour: "vec3(0.85, 0.82, 0.8)", bright: 0.15, km: 30, scale: 60, reach: 500 },
@@ -49,7 +51,7 @@ const HAZES = {
 const CASTERS = 4;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", or one of its moons, "uranus"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", or one of its moons, "uranus", or one of its moons, "neptune"), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus, Jupiter and Saturn are drawn as the top of their
  * clouds, and Titan as the top of its haze, the globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)

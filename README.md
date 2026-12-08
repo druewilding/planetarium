@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze, or in Uranus's clouds, or on its five big moons) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze, or in Uranus's clouds, or on its five big moons, or in Neptune's clouds, or on Triton) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -415,7 +415,37 @@ sky with no connection (the hills and place names need one the first time you vi
   softened (`tools/fetch-uranus-moon-maps.sh`). Their places, all in the south, are from the IAU's names, each with
   a note: Verona Rupes, perhaps the tallest cliff in the Solar System, and Miranda's three coronae; Ariel's rift
   valleys; Wunda's bright ring on dark Umbriel; Titania's Messina Chasmata; Oberon's dark-floored craters.
-- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, Uranus, through a whole day there,
+- **Go to Neptune:** Neptune's card has **Go there** too. As over the other giants, there's no ground, so the flight
+  comes in 100 km above the clouds and stays up. Seen from above, its globe is Hubble's map of the cloud tops from
+  2026 (OPAL): pale blue, with faint bands, since its bright white clouds have been few lately. Its south pole is
+  tipped towards the Sun until about 2046, so Hubble only sees a little past the equator: the far north is filled in
+  from the south. It's squashed by 1.7%. It turns once in 15 hours 58 minutes, the same way as the Earth, and it's
+  tipped over by 28°, so its seasons work as ours do, each about 41 years long: in 2026 the Sun never sets near the
+  south pole and never rises near the north. From the clouds the Sun's a thirtieth as wide as from home, and 900
+  times fainter, the sky's a deeper blue, and Triton, its one big moon, nearly as wide as the full Moon from home,
+  rises about every 14 and a half hours, going round backwards. The height buttons take you down through its clouds
+  (methane ice, hydrogen sulphide at about 50 km, then, from models, ammonium hydrosulphide and water), into the
+  dark, the hydrogen glowing red-hot 2,000 km down, then the "ices" from 5,000 km down, and on to the core, nearly
+  20,000 km below the clouds. The location button opens Hubble's map, with its places: the poles, the Great Dark
+  Spot, the Wizard's Eye and the Scooter that Voyager 2 saw in 1989, the South Polar Feature, the Northern Dark Spot
+  of 2018 and the equator, where the wind blows at up to 2,000 km an hour. Its five faint rings aren't drawn yet. The
+  height buttons go up to a million km, past Triton. (Its air below the clouds is the same simple model, with
+  Neptune's numbers in `neptuneair.js`.)
+- **Go to Triton:** Triton's card has **Go there** too, and the flight lands you on it. It keeps one face to Neptune,
+  which hangs still over that side, 8° across, 15 times as wide as the full Moon from home. Triton goes round
+  backwards (it turns backwards with it, so its north pole is on Neptune's north side and its leading side at
+  90° E, as the IAU has them), on an orbit tipped 23°, so its seasons are strong: in 2026 the Sun stands 29° south
+  of its equator at noon, never setting over the far south and never rising over the far north. The Sun is that far
+  from its orbit too, so Neptune never goes quite new or full: it swells to nearly full at midnight, lighting the
+  ground about as brightly as the full Moon at home, and thins to a crescent at noon. Only from 2044 to 2049, as the
+  Sun crosses Triton's orbit, does Neptune cover the Sun, for up to three hours, every time round. Its map is the
+  USGS's colour mosaic from Voyager 2's pictures of 1989, its colours softened; Voyager saw only the south and a
+  little of the north, so the far north is made up, filled in from the ground south of it
+  (`tools/fetch-triton-map.sh`). Its places, from the IAU's names, each have a note: Hili and Mahilani, the geysers
+  Voyager saw erupting; Uhlanga Regio, the pink south polar cap; the dark spots of Akupara Maculae; Mazomba, its
+  biggest crater; the cantaloupe terrain of Bubembe Regio; Slidr Sulci; Cipango Planum and Leviathan Patera, perhaps
+  ice volcanoes; and Ruach and Tuonela Planitia, walled plains like frozen lakes.
+- **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, Uranus and its moons, Neptune and Triton, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
 - **What's up tonight:** the info panel plans the night ahead from where you are: when it's dark, when the Moon
@@ -501,7 +531,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan`, `iapetus`, `uranus`, `miranda`, `ariel`, `umbriel`, `titania` or `oberon`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan`, `iapetus`, `uranus`, `miranda`, `ariel`, `umbriel`, `titania`, `oberon`, `neptune` or `triton`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -561,7 +591,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, Neptune and Triton): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -573,6 +603,8 @@ planetarium/
 │   ├── saturn.js          # in Saturn: its places and bands, its days and years, and what's at each depth
 │   ├── uranus.js          # in Uranus: its places and regions, its days and years, and what's at each depth
 │   ├── uranusmoons.js     # on Uranus's five big moons: their places, from the IAU's names, and their sizes
+│   ├── neptune.js         # in Neptune: its places and regions, its days and years, and what's at each depth
+│   ├── triton.js          # on Triton: its places, from the IAU's names, and its size
 │   ├── rings.js           # Saturn's and Uranus's rings: their profiles, what's where, and their shadow (JS twin of scene/rings.js)
 │   ├── io.js              # on Io: its places, its size and pull
 │   ├── europa.js          # on Europa: its places, its size and pull
@@ -587,6 +619,7 @@ planetarium/
 │   ├── jupiterair.js      # Jupiter's air, from giantair.js: the Galileo probe's measurements, and models below
 │   ├── saturnair.js       # Saturn's air, from giantair.js: colder, its clouds deeper
 │   ├── uranusair.js       # Uranus's air, from giantair.js: colder still, with methane, over a deep fluid of "ices"
+│   ├── neptuneair.js      # Neptune's air, from giantair.js: as Uranus's, in a stronger pull, with a heat of its own
 │   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to another (round the Sun, if it's in the way)
@@ -613,7 +646,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path, Saturn's rings (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, Neptune and Triton, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -713,6 +746,17 @@ planetarium/
   Resources](https://github.com/nasa/NASA-3D-Resources) publish them, in grey, their unseen north made up from their
   south (`tools/fetch-uranus-moon-maps.sh`). Places on them: the IAU's [Gazetteer of Planetary
   Nomenclature](https://planetarynames.wr.usgs.gov/)
+- Neptune map: Hubble's OPAL global map of 2026 (Simon, Wong and Orton; NASA, ESA, STScI), from
+  [MAST](https://archive.stsci.edu/hlsp/opal), its far north filled in from the south, its colours softened and tinted
+  to Neptune's colour, and its latitudes turned planetocentric (`tools/fetch-neptune-map.sh`)
+- Places on Neptune: the Great Dark Spot, the Wizard's Eye and the Scooter from Voyager 2's pictures (Smith and
+  others, 1989), the South Polar Feature and its turn from Karkoschka (2011), the warm south pole from the Very Large
+  Telescope (Orton and others, 2007), the Northern Dark Spot from Hubble (Simon and others, 2019). Its numbers: NASA's
+  Neptune fact sheet; models of its insides below the clouds. Its pole and spin are the IAU's, via astronomy-engine
+- Map of Triton: the USGS's colour mosaic from Voyager 2's pictures (Paul Schenk, 2014; NASA/JPL/USGS), from the
+  [USGS planetary map server](https://planetarymaps.usgs.gov/), its colours softened and its unseen north made up
+  (`tools/fetch-triton-map.sh`). Places on it: the IAU's [Gazetteer of Planetary
+  Nomenclature](https://planetarynames.wr.usgs.gov/); its geysers from Soderblom and others (1990)
 - Mimas's orbit: fitted to JPL Horizons (SAT441), as the other moons' are
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
@@ -738,7 +782,7 @@ planetarium/
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons, ✅ to Uranus, ✅ to its five big moons; still to come: Neptune, orbit trails
+   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons, ✅ to Uranus, ✅ to its five big moons, ✅ to Neptune, ✅ to Triton; still to come: orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
    overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above
@@ -747,7 +791,9 @@ planetarium/
    under its rings and their shadow, and down to its core; ✅ and on Saturn's seven big moons: Saturn hanging still,
    its rings edge on; ✅ and on Titan, down through its haze; ✅ Enceladus's jets, ✅ the rings' shadow on the moons;
    ✅ and in Uranus: lying on its side, its blue-green sky, down to its core; ✅ and on Uranus's five big moons:
-   Uranus hanging still, half lit, and the Sun circling over the north for decades; ✅ Uranus's rings; still to come:
+   Uranus hanging still, half lit, and the Sun circling over the north for decades; ✅ Uranus's rings; ✅ and in Neptune: its storms, its
+   fast winds, Triton going round backwards, down to its core; ✅ and on Triton: Neptune hanging still, its
+   geysers, the Sun south for decades; still to come: Neptune's rings,
    Titan's seas and rain, Phobos's and Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto

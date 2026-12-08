@@ -15,6 +15,7 @@ import {
   EARTH_RADIUS_KM,
   JUPITER_RADIUS_KM,
   MARS_RADIUS_KM,
+  NEPTUNE_RADIUS_KM,
   SATURN_RADIUS_KM,
   TITAN_RADIUS_KM,
   URANUS_RADIUS_KM,
@@ -173,6 +174,23 @@ ATMOSPHERES.uranus = {
   ozoneCenter: 0,
   ozoneWidth: 60,
   extinctionK: 0.15,
+};
+
+// Neptune's clear air above its clouds: as Uranus's, but in Neptune's stronger pull it
+// thins faster, by e every 20 km, so there's less of it over the clouds to see through:
+// about twice as much as at home, overhead. Its methane takes in red light as Uranus's
+// does, a little more strongly, so the sky's a deeper blue. Its haze is thin. Its
+// "ground" is the top of the clouds (the globe below you, in earth.js); below that, see
+// neptuneair.js.
+const neptuneThinning = 0.82;
+ATMOSPHERES.neptune = {
+  ...ATMOSPHERES.uranus,
+  planetRadius: NEPTUNE_RADIUS_KM,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * neptuneThinning),
+  rayleighScale: 20,
+  mieScale: 24,
+  ozone: [3.5e-3, 0.7e-3, 0.05e-3],
+  extinctionK: 0.13,
 };
 
 // Titan, above its haze: what's left of the air up there is very thin, with a faint,

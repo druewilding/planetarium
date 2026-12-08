@@ -1,4 +1,4 @@
-// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Saturn, Uranus and their big moons): naming where you
+// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Saturn, Uranus and their big moons, Neptune and Triton): naming where you
 // are after the landing site, crater or plain you're at, near or in, and when
 // things rise and set there, where a day lasts a month or more.
 
@@ -20,23 +20,27 @@ export function formatLatLon(lat, lon) {
 
 /**
  * The place a spot is at, on, near or in, from a world's `sites`: { site, near }.
- * At a landing or point (within a few km), on a crater (or a mountain or volcano),
+ * At a landing, point or geyser (within a few km), on a crater (or a mountain or volcano),
  * near any of those, or a cliff or channel (`near` true), or else in a sea, plain,
  * basin or highland (taken as round: they roughly are), the smallest that holds
  * it. A jet stream (`jet`) is a band all the way round, `km` wide, at its latitude;
  * a polar cap (`cap`) is round, `km` across, and only near it a little past its edge.
+ * A site with an `area` ({ lat, lon, km }) is named over that, not round its dot: Triton's
+ * polar cap, whose dot is where the IAU puts its middle, but which reaches the pole.
  * Null if none.
  */
 export function siteAt(sites, radiusKm, lat, lon) {
   const here = { lat, lon };
   // (A jet stream runs all the way round: how far from it is how far north or south.)
-  const d = (s) => (s.kind === "jet" ? Math.abs(lat - s.lat) * D2R * radiusKm : distanceOn(radiusKm, here, s));
+  const d = (s) =>
+    s.kind === "jet" ? Math.abs(lat - s.lat) * D2R * radiusKm : distanceOn(radiusKm, here, s.area ?? s);
+  const across = (s) => s.area?.km ?? s.km;
   // (How close is "at" or "near" a place: a few km, and 40 km, or on a world as small as
   // Phobos, about a kilometre, and a few km: there, near a crater is only a few km past its rim.)
   const atKm = Math.min(5, radiusKm / 10);
   const nearKm = Math.min(40, radiusKm / 4);
   // (A landing or point you're right at comes first, even inside a crater: the Moon's south pole is in Shackleton's rim.)
-  const pin = sites.find((s) => (s.kind === "landing" || s.kind === "point") && d(s) <= atKm);
+  const pin = sites.find((s) => ["landing", "point", "plume"].includes(s.kind) && d(s) <= atKm);
   if (pin) return { site: pin, near: false };
   const isPeak = (s) => ["crater", "ring", "mountain", "volcano", "patera", "mesa", "storm"].includes(s.kind);
   // (Inside more than one, the smallest: a crater high on a mountain's slopes, say. A chain of
@@ -55,7 +59,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
     const near =
       s.kind === "cap"
         ? s.km / 2 + Math.max(nearKm, s.km / 20) // (a little past its edge: its band's beyond that)
-        : s.kind === "landing" || peak
+        : s.kind === "landing" || s.kind === "plume" || peak
           ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), nearKm < 40 ? (s.km ?? 0) / 2 + nearKm : Infinity)
           : ["scarp", "channel", "chasma", "ridge", "catena", "stripe"].includes(s.kind)
             ? s.km / 2 // (a long cliff: along it, roughly)
@@ -67,9 +71,9 @@ export function siteAt(sites, radiusKm, lat, lon) {
     (s) =>
       ["sea", "lake", "basin", "plain", "highland", "corona", "region", "chaos", "macula", "sulcus", "facula"].includes(
         s.kind
-      ) && d(s) < s.km / 2
+      ) && d(s) < across(s) / 2
   );
-  wide.sort((a, b) => a.km - b.km);
+  wide.sort((a, b) => across(a) - across(b));
   return wide.length ? { site: wide[0], near: false } : null;
 }
 

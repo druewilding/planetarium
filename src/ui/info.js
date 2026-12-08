@@ -9,6 +9,8 @@ import {
   JUPITER_POLAR_KM,
   MARS_RADIUS_KM,
   MERCURY_RADIUS_KM,
+  NEPTUNE_EQUATOR_KM,
+  NEPTUNE_POLAR_KM,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
   URANUS_EQUATOR_KM,
@@ -70,6 +72,16 @@ import {
   MERCURY_YEAR_DAYS,
 } from "../mercury.js";
 import { MIMAS_FACTS } from "../mimas.js";
+import {
+  NEPTUNE_APHELION_MKM,
+  NEPTUNE_DAY_DAYS,
+  NEPTUNE_FACTS,
+  NEPTUNE_PERIHELION_MKM,
+  NEPTUNE_SPIN_DAYS,
+  NEPTUNE_YEAR_DAYS,
+  neptuneBand,
+  neptuneDepthText,
+} from "../neptune.js";
 import { PLACES } from "../places.js";
 import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
 import { RHEA_FACTS } from "../rhea.js";
@@ -124,6 +136,7 @@ import {
 } from "../timezone.js";
 import { TITAN_FACTS } from "../titan.js";
 import { planTonight } from "../tonight.js";
+import { TRITON_FACTS } from "../triton.js";
 import {
   URANUS_APHELION_MKM,
   URANUS_DAY_DAYS,
@@ -465,10 +478,11 @@ export function createInfo({
     // (Phobos turns once in under eight hours, Deimos in 30.)
     phobos: { days: 0.5, stepHours: 0.04 },
     deimos: { days: 2, stepHours: 0.15 },
-    // (Jupiter turns in under ten hours, Saturn in under eleven, Uranus in 17.)
+    // (Jupiter turns in under ten hours, Saturn in under eleven, Uranus in 17, Neptune in 16.)
     jupiter: { days: 1, stepHours: 0.1 },
     saturn: { days: 1, stepHours: 0.1 },
     uranus: { days: 1.5, stepHours: 0.1 },
+    neptune: { days: 1.5, stepHours: 0.1 },
     // (Io turns once in 42 hours.)
     io: { days: 2, stepHours: 0.1 },
     // (Europa in three and a half days, Ganymede in a week, Callisto in 17 days.)
@@ -490,12 +504,15 @@ export function createInfo({
     umbriel: { days: 4.5, stepHours: 0.25 },
     titania: { days: 9, stepHours: 0.5 },
     oberon: { days: 14, stepHours: 0.75 },
+    // (Triton's: five days 21 hours. In 2026 the Sun doesn't rise or set over the far north or south.)
+    triton: { days: 6.5, stepHours: 0.3 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
   // From Jupiter, its moons rise every 10 to 13 hours, as it turns under them (Amalthea, the
   // nearest, going round nearly as fast as it turns, every two and a half days); from
-  // Saturn, every 11 to 16 hours; from Uranus, every 18 to 35 hours.
+  // Saturn, every 11 to 16 hours; from Uranus, every 18 to 35 hours; from Neptune, Triton
+  // every 14 and a half.
   const MOON_SEARCH = { Phobos: { days: 1, stepHours: 0.25 }, Deimos: { days: 6, stepHours: 1 } };
   const GIANT_MOON_SEARCH = { days: 3.5, stepHours: 0.1 };
   // And each from the other: one rises about every 10 hours. From Io, the others rise
@@ -526,7 +543,7 @@ export function createInfo({
     titania: { days: 26, stepHours: 0.5 },
     oberon: { days: 26, stepHours: 0.5 },
   };
-  /** Where you are in Jupiter, Saturn or Uranus: "60 km above the clouds", "150 km below the clouds", "At the core". */
+  /** Where you are in Jupiter, Saturn, Uranus or Neptune: "60 km above the clouds", "150 km below the clouds", "At the core". */
   const depthText = (s, world = s.standingOn) => GIANT[world].depthText(s.heightKm ?? 0);
   /** The planet you're on, or whose moon you're on: "Mars", "Jupiter" (or null). */
   const planetOf = (s) => WORLDS[s.standingOn].planet ?? WORLDS[s.standingOn].orbits ?? null;
@@ -535,7 +552,7 @@ export function createInfo({
   /** The world you're on, by name: "Mercury", "Venus". */
   const worldName = (s) => WORLDS[s.standingOn].name;
   const clouded = (s) => cloudsHide(s.clouds, s.atmosphere);
-  /** What wraps the world you're on: "clouds" (Venus, Jupiter, Saturn, Uranus), or "haze" (Titan). */
+  /** What wraps the world you're on: "clouds" (Venus, Jupiter, Saturn, Uranus, Neptune), or "haze" (Titan). */
   const cloudWord = (s) => WORLDS[s.standingOn].clouds?.word ?? "clouds";
   /** A note that it can't be seen from here, for anything in the sky, in or under Venus's clouds (or Titan's haze). */
   const behindClouds = (s, what = "it") =>
@@ -1027,7 +1044,7 @@ export function createInfo({
     return html;
   }
   /**
-   * The Sun from Jupiter, Saturn or Uranus: a fifth, a tenth or a nineteenth as wide as from home, now and then
+   * The Sun from Jupiter, Saturn, Uranus or Neptune: a fifth, a tenth, a nineteenth or a thirtieth as wide as from home, now and then
    * hidden by one of its moons, and from Saturn, under its rings' shadow, dimmed by them.
    */
   function sunOnGiant(s, full) {
@@ -1216,6 +1233,39 @@ export function createInfo({
         "From Uranus, the Earth is a faint star that never strays more than 3° from the Sun, lost in its glare all the time: you couldn’t hope to see it by eye. In 1990 Voyager 1 looked back at it from twice as far out, and it was a pale blue dot.",
       moonGap: "half a minute of arc (a hundred-and-twentieth of a degree)",
     },
+    neptune: {
+      name: "Neptune",
+      body: Body.Neptune,
+      band: neptuneBand,
+      depthText: neptuneDepthText,
+      clouds: WORLDS.neptune.clouds,
+      equatorKm: NEPTUNE_EQUATOR_KM,
+      polarKm: NEPTUNE_POLAR_KM,
+      earths: "nearly 4",
+      weighs: "17 times as much as the Earth",
+      gravity: "A little more than the Earth’s, at the clouds",
+      air: "Hydrogen, with a fifth helium, and a little methane, which makes it blue",
+      cloudsText: "Methane ice on top, then hydrogen sulphide; deeper, from models, ammonium hydrosulphide and water",
+      rings:
+        "Five, faint, of dust and dark rubble: the outermost, the Adams ring, 63,000 km from its middle, with bright clumps along it (not drawn here)",
+      perihelion: NEPTUNE_PERIHELION_MKM,
+      aphelion: NEPTUNE_APHELION_MKM,
+      yearDays: NEPTUNE_YEAR_DAYS,
+      spinDays: NEPTUNE_SPIN_DAYS,
+      dayDays: NEPTUNE_DAY_DAYS,
+      about: [
+        "The furthest planet from the Sun, nearly four times as wide as the Earth, and an ice giant, as Uranus is: most of it is a hot, dense fluid of water, ammonia and methane, under a few thousand kilometres of hydrogen and helium. There’s nowhere to stand: use − to go down through it, a stop at a time, to the core, nearly 20,000 km below the clouds.",
+        `It’s tipped over by ${Math.round(NEPTUNE_FACTS.tilt)}°, a little more than the Earth, so it has seasons, each about 41 years long. Its winds are the fastest of any planet, up to 2,000 km an hour, and its storms come and go within a few years. It was found in 1846, where sums from Uranus’s wanderings said it must be. Only one spacecraft has been here: Voyager 2, which flew past in August 1989.`,
+      ],
+      sunNotes: () => [
+        `How a day works here: Neptune turns once in ${hoursText(NEPTUNE_SPIN_DAYS)}, the same way as the Earth, so the Sun rises in the east. It’s tipped over a little more than the Earth, so its seasons work as ours do, but each lasts about 41 years: in 2005 it was midsummer in the south, and the Sun now never sets near the south pole, or rises near the north. The next equinox, when it rises and sets all over Neptune, is around 2046.`,
+        "From here the Sun is a tiny, dazzling point, a thirtieth as wide as from home, and its light is 900 times fainter: still a few hundred times brighter than the full Moon at home, and far too bright to look at. Triton’s tipped orbit only lines up with the Sun every few decades, so its shadow passes above or below Neptune: the next time it falls on the clouds is from about 2043 to 2049.",
+        "Below the clouds, the sunlight soon gives out: by 150 km down it’s dark, and deeper still, the only light is the glow of the hot air itself.",
+      ],
+      earthNote:
+        "From Neptune, the Earth is a faint star that never strays more than 2° from the Sun, lost in its glare all the time: you couldn’t hope to see it by eye. In 1990 Voyager 1 looked back at it from further out still, and it was a pale blue dot.",
+      moonGap: "under 20 seconds of arc (a two-hundredth of a degree)",
+    },
   };
   /** A share as a percentage: "40%", "3%", "0.5%". */
   const pct = (x) => `${x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100)}%`;
@@ -1364,7 +1414,7 @@ export function createInfo({
     return `<div class="section"><h4>Moons</h4><dl>${rows}</dl></div>`;
   }
 
-  /** Jupiter, Saturn or Uranus itself, while you're in it: over its clouds, in them, or deep below them. */
+  /** Jupiter, Saturn, Uranus or Neptune itself, while you're in it: over its clouds, in them, or deep below them. */
   function giantUnderfoot(s) {
     const { spot, sky, ms } = s;
     const g = GIANT[s.standingOn];
@@ -1405,7 +1455,7 @@ export function createInfo({
       ${g.about.map((n) => `<p class="note">${n}</p>`).join("\n      ")}</div>`;
   }
 
-  /** The overview, over (or in) Jupiter, Saturn or Uranus. */
+  /** The overview, over (or in) Jupiter, Saturn, Uranus or Neptune. */
   function giantOverview(s) {
     const { sky, spot } = s;
     const g = GIANT[s.standingOn];
@@ -1778,6 +1828,30 @@ export function createInfo({
       inside: "The four big moons closer in each cross in front of it.",
       eclipses: ["2049", "2050", "four and a half hours"],
     }),
+    // Triton goes round backwards, on an orbit tipped 23° to Neptune's equator, and its
+    // seasons are strong: in 2000 the Sun stood 50° south of its equator at noon, and in
+    // 2026, 29°. It crosses Triton's orbit only every 80 years or so (the 1950s, the 2040s),
+    // so only then does Neptune go new and full, and cover the Sun.
+    triton: {
+      size: TRITON_FACTS.size,
+      orbitKm: TRITON_FACTS.orbitKm,
+      gravity: "About a 13th of the Earth’s",
+      escape: `${TRITON_FACTS.escapeMs.toLocaleString("en-GB")} m/s, or ${(Math.round(TRITON_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      lumpy: false,
+      about: [
+        "Neptune’s one big moon, 2,700 km across, a little smaller than the Moon, and the only big moon in the Solar System that goes round backwards, against the way its planet turns. So it can’t have formed round Neptune: it was probably caught from the Kuiper belt beyond, where Pluto is, which it’s much like. Its ground is young, with hardly any craters, and as cold as any measured, −235 °C: frozen nitrogen and methane over ice as hard as rock, with a whiff of nitrogen air, a hundred-thousandth as thick as at home. Voyager 2 saw geysers erupting from it, and smooth plains that look like frozen lakes of icy slush.",
+        "William Lassell found it in 1846, just 17 days after Neptune itself was found. Voyager 2 flew past in August 1989, the only spacecraft ever to visit, and saw only the south, then in sunlight. Going round backwards, Triton is slowly pulled in by Neptune’s tides: in a few billion years it will come close enough to be torn apart, into a ring.",
+      ],
+      hangs: "8° wide, 15 times the full Moon",
+      planetText:
+        "Triton keeps one face to Neptune, so from this side Neptune never moves in the sky: it hangs 8° wide, 15 times the full Moon, while the stars wheel past behind it. But the Sun shines on Triton from well south of its orbit (29° in 2026), so Neptune never goes quite new or quite full: each time round, every five days 21 hours, it swells to nearly full at midnight, lighting the ground about as brightly as the full Moon at home, and thins to a crescent at noon. Only in the years around 2046, when the Sun crosses Triton’s orbit, does it go fully new and full, and cover the Sun.",
+      turning:
+        "Neptune turns the opposite way to Triton’s way round it, so its bands and white streaks of cloud are carried across its face quickly, the whole way round every 14 hours. Triton’s orbit is tipped 23° to Neptune’s equator, so each time round you see Neptune from up to 23° above its equator, then below it. Its five faint rings, of dark dust, aren’t drawn here.",
+      dayNote:
+        "How a day works here: Triton keeps one face to Neptune, as the Moon does to the Earth, so it turns once each time it goes round, every five days 21 hours, backwards, so the Sun rises in the west. But Neptune is tipped, and Triton’s orbit more so, so its seasons are strong, each about 40 years long, and in the south now it’s late summer. In 2000 the Sun stood 50° south of the equator at noon; in 2026, 29°. So over the far south, beyond about 61° S, the Sun never sets, and over the far north it never rises. Around 2046 it crosses the equator, and the north has its turn. With hardly any air, the sky stays black all day, full of stars.",
+      eclipses:
+        "Neptune covers the Sun only in the years when the Sun crosses Triton’s orbit, every 80 years or so: the last were in the early 1950s, and the next run from 2044 to 2049. Then Triton passes through Neptune’s shadow every time round, and Neptune covers the Sun for up to three hours, in the middle of the day on the side facing it. The rest of the time, its shadow falls far to one side of Triton, and the Sun never goes behind it.",
+    },
   };
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
@@ -2022,14 +2096,16 @@ export function createInfo({
           : `${compassPoint(o.az)}, ${o.alt.toFixed(0)}° up${shadowText(o, planet.name)}`;
     const link = (o) =>
       `<button class="jump" data-select="satellite" data-id="${o.id}" title="Look at ${o.name}">${o.name}</button>`;
-    // (One other moon, from Phobos or Deimos: a section of its own. Several, from Io: a list.)
+    // (One other moon, from Phobos or Deimos: a section of its own. Several, from Io: a list.
+    // None, from Triton: Neptune's others are too small to be in the planetarium.)
     // (Over Titan: above, in or under its haze.)
     const word = cloudWord(s);
     const level = WORLDS[s.standingOn].clouds
       ? ({ above: `above the ${word}`, in: `in the ${word}`, below: `under the ${word}` }[s.clouds] ?? "")
       : "";
-    const moons =
-      others.length === 1
+    const moons = !others.length
+      ? ""
+      : others.length === 1
         ? `<div class="section"><h4>${link(others[0])}</h4><dl><dt>Now</dt><dd>${where(others[0])}</dd></dl></div>`
         : `<div class="section"><h4>${clouded(s) ? `Moons, behind the ${word}` : "Moons"}</h4><dl>${others.map((o) => `<dt>${link(o)}</dt><dd>${where(o)}</dd>`).join("")}</dl></div>`;
     return {
@@ -2564,6 +2640,13 @@ export function createInfo({
       "From the clouds Oberon looks under a third as wide as the full Moon from home: the furthest out of the big five, old and cratered, with a mountain near its edge that Voyager 2 saw standing 11 km high. It goes round in 13 and a half days, rising about every 18 hours.",
   };
 
+  // Triton from Neptune's clouds: Neptune's turn carries it across the sky from east to
+  // west, and as it goes round backwards, its own way round adds to that.
+  const FROM_NEPTUNE = {
+    Triton:
+      "From the clouds Triton looks nearly as wide as the full Moon from home, a pale, pinkish ball: Neptune’s one big moon, 2,700 km across, with geysers of nitrogen and a thin, cold air. It goes round backwards, against the way Neptune turns, once in under six days, so it crosses the sky faster than the stars do, rising about every 14 and a half hours.",
+  };
+
   /** One of a planet's moons, from the planet: Phobos and Deimos from Mars, or Jupiter's. */
   function moonFromItsPlanet(s, m) {
     const { sky } = s;
@@ -2593,7 +2676,7 @@ export function createInfo({
         <dt>Goes round in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>Size</dt><dd>${def.shapeKm ? `${Math.round(2 * a)} × ${Math.round(2 * b)} × ${Math.round(2 * c)} km` : `${sig(def.radiusKm * 2, 4)} km across`}</dd>
       </dl>
-      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN, Uranus: FROM_URANUS }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
+      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN, Uranus: FROM_URANUS, Neptune: FROM_NEPTUNE }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
   }
 
   /** One of the planets' moons. */
@@ -3435,6 +3518,7 @@ export function createInfo({
               jupiter: giantUnderfoot,
               saturn: giantUnderfoot,
               uranus: giantUnderfoot,
+              neptune: giantUnderfoot,
             }[s.standingOn]?.(s) ?? mercuryUnderfoot(s));
       } else if (p.id.toLowerCase() === planetAbove(s.standingOn)) body = planetFromItsMoon(s, p, true);
       else body = planetDetails(s, p);
