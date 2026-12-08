@@ -2119,7 +2119,9 @@ async function main() {
   // Lines and labels that belong to the ground fade out as you leave it, and the
   // ones for space fade in as you get up there (and the other way round coming down).
   const GROUND_LINES = ["sunPath", "seasonPaths", "altAzGrid", "compass", "moonPath"];
-  const SPACE_LINES = ["moonOrbit", "earthOrbit", "planetOrbits"];
+  // (The Moon's orbit round the Earth goes with the other moons', and the Earth's round the Sun
+  // with the other planets'.)
+  const SPACE_LINES = ["moonOrbits", "planetOrbits"];
   let onGround = 1;
   let inSpace = 0;
   let monthMarks = [];
@@ -3064,6 +3066,29 @@ async function main() {
     return Object.fromEntries(moons.map((m, i) => [m.id, fades[i]]));
   }
 
+  /**
+   * Close by `planet` (above it, or one of its `moons`): it and its moons, as balls that
+   * hide what's behind them (see moonOrbits.drawNear), the moons as big as they're drawn.
+   */
+  function ballsNear(planet, moons) {
+    const def = planetDef[planet.id];
+    const on = worldOf(planet.id);
+    const balls = [
+      {
+        centre: planet.vecAU,
+        radius: (on ? equatorKm(on) : def.radiusKm) / AU_KM,
+        pole: planetPole(planet.id, sky),
+        flattening: def.flattening ?? 0,
+      },
+    ];
+    for (const m of moons) {
+      const below = m.underfoot;
+      const km = below ? globeRadiusKm(world) : m.def.radiusKm * bodyScale();
+      balls.push({ centre: m.vecAU, radius: km / AU_KM });
+    }
+    return balls;
+  }
+
   /** Place the moons' points, and return the ones you can see (for names and tapping). */
   function updateSatellites() {
     const perRad = pxPerRad();
@@ -3086,6 +3111,9 @@ async function main() {
           fades.push(m.behind || glasses ? 1 : fade);
         }
         shown.push(...moons.filter((m) => !m.behind && m.light >= 0.5 && !glasses));
+        // Up above it, or above one of them: their orbits, right round you.
+        if (layers.moonOrbits && !glasses && inSpace > 0)
+          moonOrbits.drawNear(planet, moons, ballsNear(planet, moons), inSpace);
         continue;
       }
       // (In pixels: from wherever you are, so from nearer, as from Mars, they spread wider.)
@@ -3130,7 +3158,7 @@ async function main() {
     }
     // From another planet (Mercury, Venus, Mars, Jupiter), the Moon's orbit round the Earth too, as the other
     // planets' moons' are: unless up above, where the Moon's orbit in space shows it already.
-    if (layers.moonOrbits && sky.far && !glasses && !(layers.moonOrbit && inSpace > 0)) {
+    if (layers.moonOrbits && sky.far && !glasses && !(inSpace > 0)) {
       const { earth, moon } = sky;
       const state = A.GeoMoonState(A.MakeTime(new Date(clock.ms)));
       const offsetAU = moon.vecAU.clone().sub(earth.vecAU);

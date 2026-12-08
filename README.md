@@ -80,7 +80,10 @@ sky with no connection (the hills and place names need one the first time you vi
 - **Moons' orbits:** each moon's path round its planet, drawn true to size once you zoom in close enough to see it:
   edge-on lines across Jupiter, Saturn's tipped ovals, Uranus' near-circles (it lies on its side). Behind the
   planet they're hidden, and Saturn's rings pass in front of them. From Mercury or Venus, where the Earth is a
-  planet too, the Moon's orbit round it shows the same way. Turn them off in Layers.
+  planet too, the Moon's orbit round it shows the same way. Up above a planet with moons, or one of its moons (say
+  you lift off from Callisto), they're drawn in perspective, right round you: your own moon's orbit running past
+  beneath you, and the others' round the planet, hidden where the planet or a moon is in front of them. Turn them
+  off in Layers (**Moons' orbits round their planets**, which also covers the Moon's round the Earth, up in space).
 - **Zoom in to see fainter things:** a view narrower than the screen is like looking through binoculars or a
   telescope, and each zoom shows as faint as the one it stands for would: about 2½ magnitudes fainter at a few degrees,
   and at the closest zoom (0.04°) about 8, like a 30 cm telescope. Stars, planets and moons alike: under a bright Moon
@@ -154,7 +157,8 @@ sky with no connection (the hills and place names need one the first time you vi
   climb. Choosing another place while you're up glides you round the Earth until you're floating straight over it. The upper − + set how high you are, from 1 km to 250,000 km, and the lower ones zoom (**Reset zoom** zooms back out, still looking the same way); **Face the Earth** turns it back to the middle of the view and zooms back out. Up here the Earth is in the search too, or tap it, for what's below you and how much of it is lit. **North up** turns the Earth in place, with the sky turning round it, until its north is at the top, and then offers **South up** (the one it offers first depends on which hemisphere you're in). The layers
   change to suit space: the horizon, the compass and the Sun's path fade out, and the orbits fade in: the Moon's round
   the Earth, the Earth's round the Sun (with where it will be on the first of each month) and the planets', each
-  named in its own colour and fading with distance, so the far side of an orbit is a ghost of its near side, and further-off orbits are fainter overall
+  named in its own colour and fading with distance (in Layers, the Moon's goes with the other moons' orbits, and the
+  Earth's with the other planets'), so the far side of an orbit is a ghost of its near side, and further-off orbits are fainter overall
   (where the Moon's crosses Venus's on the sky, as from out by the Webb telescope, the Moon's stands out). **Back
   to the ground** brings you down over wherever your spot has turned to, turning back to the view you had.
 - **Go to the Moon:** the Moon's card has **Go there**. You lift off, turn to the Moon and fly to it, faster than
@@ -504,7 +508,7 @@ planetarium/
 │   │   ├── lines.js       # lines on the sky (refraction-aware)
 │   │   ├── overlays.js    # constellations, grids, paths
 │   │   ├── orbits.js      # the Moon's, the Earth's and the planets' orbits, in perspective
-│   │   ├── moonorbits.js  # the moons' orbits round their planets, on the sky
+│   │   ├── moonorbits.js  # the moons' orbits round their planets: on the sky, or in perspective close by
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path (compact JSON)

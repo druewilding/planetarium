@@ -186,9 +186,10 @@ export function createOrbits(shared, glsl) {
   const moon = make("moon", 0.7);
   const earth = make("earth", 0.75);
   const planets = PLANETS.map((p) => ({ ...make(p.id, 0.9), name: p.name }));
+  // (The Earth's with the other planets': one setting for them all.)
   const planetGroup = new THREE.Group();
-  planetGroup.add(...planets.map((p) => p.line));
-  group.add(moon.line, earth.line, planetGroup);
+  planetGroup.add(earth.line, ...planets.map((p) => p.line));
+  group.add(moon.line, planetGroup);
 
   let months = { key: "", marks: [] };
   let names = [];
@@ -302,8 +303,8 @@ export function createOrbits(shared, glsl) {
   }
 
   /**
-   * Bring the orbits that are switched on (`on`: moonOrbit, earthOrbit,
-   * planetOrbits, and months for the marks) up to date, seen from `you` (J2000,
+   * Bring the orbits that are switched on (`on`: moonOrbits for the Moon's,
+   * planetOrbits for the Earth's and the other planets', and months for the marks) up to date, seen from `you` (J2000,
    * AU, from the Earth's centre) at `ms`. Each is drawn again only once you've
    * moved far enough, against the stars, to see it differently.
    */
@@ -338,9 +339,8 @@ export function createOrbits(shared, glsl) {
     }
     names = [];
     // (Switched off, it's drawn afresh when it's switched back on.)
-    if (!on.planetOrbits) for (const p of planets) p.drawnFrom = null;
-    if (!on.earthOrbit) earth.drawnFrom = null;
-    if (!on.moonOrbit) moon.drawnFrom = null;
+    if (!on.planetOrbits) for (const p of [...planets, earth]) p.drawnFrom = null;
+    if (!on.moonOrbits) moon.drawnFrom = null;
 
     if (on.planetOrbits) {
       for (const p of planets) {
@@ -357,7 +357,7 @@ export function createOrbits(shared, glsl) {
       }
     }
 
-    if (on.earthOrbit) {
+    if (on.planetOrbits) {
       if (earth.ring && Math.abs(ms - earth.ring.epoch) > 2 * YEAR) earth.ring = earth.drawnFrom = null;
       const c = (earth.ring ??= sample(ms, (PERIOD.Earth * DAY) / 366, 366, helio(Body.Earth)));
       // It passes right by you (through the Earth), so it looks different sooner.
@@ -369,14 +369,14 @@ export function createOrbits(shared, glsl) {
         draw(earth, c, o, e, 0.3);
       }
     }
-    if (on.earthOrbit) {
+    if (on.planetOrbits) {
       // Named about a month ahead of the Earth.
       const dir = labelAt(earth.ring, (indexAt(earth.ring, ms) + 30) % 366, o, e);
       if (dir) names.push({ key: "orbitEarth", text: "Earth’s orbit", cls: "orbit earth", dir });
     }
-    if (on.earthOrbit || on.months) updateMonths(ms);
+    if (on.planetOrbits || on.months) updateMonths(ms);
 
-    if (on.moonOrbit) {
+    if (on.moonOrbits) {
       // Half a month either side of now (the Moon's orbit shifts a little each time round).
       const centre = Math.round(ms / DAY) * DAY;
       if (!moon.ring || moon.ring.centre !== centre) {
@@ -436,7 +436,7 @@ export function createOrbits(shared, glsl) {
 
   return {
     group,
-    layers: { moonOrbit: moon.line, earthOrbit: earth.line, planetOrbits: planetGroup },
+    layers: { moonOrbits: moon.line, planetOrbits: planetGroup },
     update,
     monthMarks,
     /** The orbits' names, placed along them (J2000 directions from you), from the last update. */

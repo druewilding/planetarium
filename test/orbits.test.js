@@ -35,51 +35,51 @@ function depths(obj) {
 
 describe("orbits", () => {
   const orbits = createOrbits(shared, glsl);
-  orbits.update(MS, above(20000), { moonOrbit: true, earthOrbit: true, planetOrbits: true });
+  orbits.update(MS, above(20000), { moonOrbits: true, planetOrbits: true });
 
   test("every orbit is drawn", () => {
-    for (const obj of [orbits.layers.moonOrbit, orbits.layers.earthOrbit, ...orbits.layers.planetOrbits.children]) {
+    for (const obj of [orbits.layers.moonOrbits, ...orbits.layers.planetOrbits.children]) {
       expect(obj.geometry.drawRange.count).toBeGreaterThan(300);
     }
   });
 
   test("the Earth's orbit runs through the Earth, so the Earth hides part of it", () => {
-    const d = depths(orbits.layers.earthOrbit);
+    const d = depths(orbits.layers.planetOrbits.children[0]);
     expect(d.filter((r) => r === 960).length).toBeGreaterThan(0);
     expect(d.filter((r) => r === 870).length).toBeGreaterThan(d.length / 2);
   });
 
   test("from above Oslo the whole of the Moon's orbit is in view, clear of the Earth", () => {
-    expect(new Set(depths(orbits.layers.moonOrbit))).toEqual(new Set([870]));
+    expect(new Set(depths(orbits.layers.moonOrbits))).toEqual(new Set([870]));
   });
 
   test("from the far side of the Earth from the Moon, the Earth hides part of its orbit", () => {
     const m = A.GeoMoon(A.MakeTime(new Date(MS)));
     const k = -(6371 + 20000) / AU_KM / Math.hypot(m.x, m.y, m.z);
-    orbits.update(MS, { x: m.x * k, y: m.y * k, z: m.z * k }, { moonOrbit: true });
-    const d = depths(orbits.layers.moonOrbit);
+    orbits.update(MS, { x: m.x * k, y: m.y * k, z: m.z * k }, { moonOrbits: true });
+    const d = depths(orbits.layers.moonOrbits);
     expect(d.filter((r) => r === 960).length).toBeGreaterThan(0);
     expect(d.filter((r) => r === 870).length).toBeGreaterThan(d.length / 2);
   });
 
   test("lines fade with distance: the far side of Mars's orbit is far fainter than the near side", () => {
     orbits.update(MS, above(20000), { planetOrbits: true });
-    const fade = orbits.layers.planetOrbits.children[2].geometry.attributes.aFade;
-    const n = orbits.layers.planetOrbits.children[2].geometry.drawRange.count;
+    const fade = orbits.layers.planetOrbits.children[3].geometry.attributes.aFade;
+    const n = orbits.layers.planetOrbits.children[3].geometry.drawRange.count;
     const values = Array.from(fade.array.subarray(0, n));
     // (The whole orbit is fainter than the Moon's, too, being further away: see orbitFade.)
     expect(Math.max(...values) / Math.min(...values)).toBeGreaterThan(4);
   });
 
   test("each orbit is named, along the line", () => {
-    orbits.update(MS, above(20000), { moonOrbit: true, planetOrbits: true });
+    orbits.update(MS, above(20000), { moonOrbits: true, planetOrbits: true });
     const names = orbits.names().map((n) => n.text);
     expect(names).toContain("Mars’s orbit");
     expect(names).toContain("Moon’s orbit");
   });
 
   test("the months along the Earth's orbit run round to the far side of the Sun", () => {
-    const { o } = orbits.update(MS, above(20000), { earthOrbit: true });
+    const { o } = orbits.update(MS, above(20000), { planetOrbits: true });
     const marks = orbits.monthMarks(o, above(20000));
     expect(marks.map((m) => m.text)).toEqual([
       "1 Dec",
@@ -146,9 +146,9 @@ describe("the Moon's orbit, seen from far off", () => {
     // (About 1,760 km above its surface, on the side away from the Earth.)
     const k = 1 + 3500 / (Math.hypot(m.x, m.y, m.z) * AU_KM);
     const you = { x: m.x * k, y: m.y * k, z: m.z * k };
-    orbits.update(MS, you, { moonOrbit: true });
+    orbits.update(MS, you, { moonOrbits: true });
     const toMoon = new Vector3(m.x - you.x, m.y - you.y, m.z - you.z).normalize();
-    const { geometry } = orbits.layers.moonOrbit;
+    const { geometry } = orbits.layers.moonOrbits;
     const pos = geometry.attributes.position.array;
     let closest = Math.PI;
     for (let i = 0; i + 1 < geometry.drawRange.count; i++) {
