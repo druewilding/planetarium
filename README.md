@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its moons Io and Europa) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -303,6 +303,24 @@ sky with no connection (the hills and place names need one the first time you vi
   rays reach 1,000 km; Cilix, which its longitudes are measured from; Tyre and Callanish, the rings of big
   impacts; Conamara and Murias Chaos, where the ice broke up and froze again; Thera Macula, perhaps over a lake
   inside the ice; Tara Regio, where Hubble found sea salt from the ocean below; and the poles, each with its story.
+- **Go to Ganymede:** the biggest moon in the Solar System, one further out. Jupiter hangs 7½° across over the side
+  facing it (fourteen times as wide as the full Moon from home), going from full to new and back every seven days, a
+  day there; full at midnight, it lights the ground about as brightly as late twilight at home, and every time
+  round it covers the Sun at noon, for between an hour and a half and three and a half hours, as Jupiter's seasons
+  turn. Io and Europa swing from one side of Jupiter to the other, crossing in front of it, and Callisto rises and
+  sets every twelve and a half days. Its map is the USGS's, from Galileo's and Voyager's pictures, in grey, tinted
+  brownish, with its places from the IAU's names: Galileo, Marius, Nicholson, Perrine, Barnard and Melotte Regio,
+  its dark old regions, named after astronomers who found Jupiter's moons; Uruk, Harpagia and Phrygia Sulcus,
+  bands of grooved ice; Tros and Osiris, with their bright rays; Gilgamesh, Achelous, Kittu and Neith; Enki
+  Catena, a chain of craters from a comet torn apart by Jupiter; Memphis Facula, the ghost of a flattened crater;
+  and the poles, under their caps of frost.
+- **Go to Callisto:** the outermost, and the most cratered world known. Jupiter hangs 4° across (eight times as wide
+  as the full Moon from home), going from full to new and back every 17 days, a day there, and lighting the ground
+  about as brightly as twilight at home as the first stars come out. For three years at a time, every time round,
+  it covers the Sun at noon for up to nearly five hours; for the three years in between, its shadow misses
+  Callisto. Io, Europa and Ganymede each cross in front of it in turn. Its map is the USGS's, in grey, tinted
+  brown, blank at the south pole, with its places from the IAU's names: Valhalla, Asgard and Adlinda, the rings of
+  huge impacts; Burr, Doh, Heimdall, Lofn, Har and Tindr; Gipul Catena, another chain of craters; and the poles.
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
@@ -389,7 +407,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io` or `europa`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede` or `callisto`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -449,7 +467,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Io, Europa): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -460,7 +478,9 @@ planetarium/
 │   ├── jupiter.js         # in Jupiter: its places and bands, its days and years, and what's at each depth
 │   ├── io.js              # on Io: its places, its size and pull
 │   ├── europa.js          # on Europa: its places, its size and pull
-│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on Io and Europa)
+│   ├── ganymede.js        # on Ganymede: its places, its size and pull
+│   ├── callisto.js        # on Callisto: its places, its size and pull
+│   ├── planetshine.js     # the light a planet throws on its moons (Mars's on Phobos, Jupiter's on its big four)
 │   ├── clouds.js          # Venus's clouds: the fog, the overcast and the orange light below them
 │   ├── jupiterair.js      # Jupiter's air: its clouds, the dark below them, and the glow all the way to the core
 │   ├── places.js          # each world's places, map, and where the Sun and the Earth are overhead
@@ -488,7 +508,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter, Io, Europa, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -552,8 +572,10 @@ planetarium/
   server](https://planetarymaps.usgs.gov/) (`tools/fetch-jupiter-moon-maps.sh`)
 - Europa map: the USGS's global mosaic of Galileo's and Voyager's pictures (NASA/JPL, USGS), 500 m a pixel, tinted
   the cream of its ice, its blank south pole filled in plain, from the same server (`tools/fetch-jupiter-moon-maps.sh`)
-- Places on Io and Europa: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/),
-  turned to east longitudes. Each is turned with 0° N 0° E towards Jupiter, as the IAU's longitudes have it
+- Ganymede and Callisto maps: the USGS's global mosaics of Galileo's and Voyager's pictures (NASA/JPL, USGS), 1 km a
+  pixel, tinted, their blank patches filled in plain, from the same server (`tools/fetch-jupiter-moon-maps.sh`)
+- Places on Io, Europa, Ganymede and Callisto: the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/),
+  as east longitudes. Each is turned with 0° N 0° E towards Jupiter, as the IAU's longitudes have it
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
   domain, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs): the whole-Earth maps (`tools/fetch-earth-maps.mjs`)
@@ -578,12 +600,12 @@ planetarium/
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos, ✅ to Jupiter, ✅ to Io and Europa; still to come: Ganymede and Callisto, the other planets, orbit trails
+   Deimos, ✅ to Jupiter, ✅ to its four big moons; still to come: the other planets, orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
    overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above
-   its clouds, down through them, and on down to its core, with its moons overhead; ✅ and on Io and Europa:
-   Jupiter hanging still and huge, eclipsing the Sun every time round; still to come: Phobos's and
+   its clouds, down through them, and on down to its core, with its moons overhead; ✅ and on Jupiter's four big
+   moons: Jupiter hanging still and huge, eclipsing the Sun every time round; still to come: Phobos's and
    Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto

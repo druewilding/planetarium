@@ -8,6 +8,7 @@ import {
   lostSightText,
   MIN_FOV,
   nameInSentence,
+  nearMoonZoom,
   orbitFov,
   outOfSightView,
   overviewZoom,
@@ -129,5 +130,24 @@ describe("the note when what the motor drive's following goes out of sight", () 
     expect(nameInSentence({ type: "dso", name: "Centaurus A" })).toBe("Centaurus A");
     expect(nameInSentence({ type: "star", name: "Sirius" })).toBe("Sirius");
     expect(nameInSentence({ type: "constellation", name: "Orion" })).toBe("Orion");
+  });
+});
+
+describe("Look at it, on a moon close by", () => {
+  test("shows a moon's disc as the Moon from home, with sky round it: a twenty-fifth of the view", () => {
+    // (Ganymede from Callisto, at its nearest: 22′ across.)
+    expect(nearMoonZoom(22 / 60, 80, 0.1)).toBeCloseTo(9.17, 2);
+    // (Io from Callisto: 5′ to 9′.)
+    expect(nearMoonZoom(5 / 60, 80, 0.1)).toBeCloseTo(2.08, 2);
+  });
+
+  test("keeps a closer zoom while all of the disc fits, and zooms out when it doesn't", () => {
+    expect(nearMoonZoom(22 / 60, 3, 0.1)).toBe(3);
+    expect(nearMoonZoom(22 / 60, 0.1, 0.1)).toBeCloseTo(0.88, 2);
+  });
+
+  test("never zooms in closer than for a point, for a moon too small to see as a disc", () => {
+    expect(nearMoonZoom(0.2 / 3600, 80, 0.1)).toBe(0.1);
+    expect(nearMoonZoom(0.2 / 3600, 80, 0.04)).toBe(0.04);
   });
 });

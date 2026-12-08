@@ -1,4 +1,4 @@
-// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter, Io, Europa): naming where you
+// Places on worlds other than the Earth (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big moons): naming where you
 // are after the landing site, crater or plain you're at, near or in, and when
 // things rise and set there, where a day lasts a month or more.
 
@@ -36,8 +36,11 @@ export function siteAt(sites, radiusKm, lat, lon) {
   const pin = sites.find((s) => (s.kind === "landing" || s.kind === "point") && d(s) <= atKm);
   if (pin) return { site: pin, near: false };
   const isPeak = (s) => ["crater", "ring", "mountain", "volcano", "patera", "mesa", "storm"].includes(s.kind);
-  // (Inside more than one, the smallest: a crater high on a mountain's slopes, say.)
-  const inside = sites.filter((s) => isPeak(s) && d(s) <= s.km / 2).sort((a, b) => a.km - b.km);
+  // (Inside more than one, the smallest: a crater high on a mountain's slopes, say. A chain of
+  // craters is long and narrow: in it only close to its middle, and near it along its length.)
+  const inside = sites
+    .filter((s) => (isPeak(s) && d(s) <= s.km / 2) || (s.kind === "catena" && d(s) <= Math.min(s.km / 2, nearKm)))
+    .sort((a, b) => a.km - b.km);
   if (inside.length) return { site: inside[0], near: false };
   let best = null;
   for (const s of sites) {
@@ -46,7 +49,7 @@ export function siteAt(sites, radiusKm, lat, lon) {
     const near =
       s.kind === "landing" || peak
         ? Math.min(Math.max(nearKm, (s.km ?? 0) * 1.2), nearKm < 40 ? (s.km ?? 0) / 2 + nearKm : Infinity)
-        : s.kind === "scarp" || s.kind === "channel" || s.kind === "chasma" || s.kind === "ridge"
+        : ["scarp", "channel", "chasma", "ridge", "catena"].includes(s.kind)
           ? s.km / 2 // (a long cliff: along it, roughly)
           : 0;
     if (near > 0 && km <= near && (!best || km < best.km)) best = { km, site: s };
@@ -54,7 +57,9 @@ export function siteAt(sites, radiusKm, lat, lon) {
   if (best) return { site: best.site, near: true };
   const wide = sites.filter(
     (s) =>
-      ["sea", "basin", "plain", "highland", "corona", "region", "chaos", "macula"].includes(s.kind) && d(s) < s.km / 2
+      ["sea", "basin", "plain", "highland", "corona", "region", "chaos", "macula", "sulcus", "facula"].includes(
+        s.kind
+      ) && d(s) < s.km / 2
   );
   wide.sort((a, b) => a.km - b.km);
   return wide.length ? { site: wide[0], near: false } : null;

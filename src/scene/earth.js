@@ -40,7 +40,7 @@ const HAZES = {
 const CASTERS = 4;
 
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto"), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus and Jupiter are drawn as the top of their
  * clouds, the globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)

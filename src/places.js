@@ -3,7 +3,9 @@
 // Sun and the Earth are overhead.
 
 import { A } from "./astro.js";
+import { CALLISTO_SITES, callistoPlaceName, callistoSiteAt } from "./callisto.js";
 import { EUROPA_SITES, europaPlaceName, europaSiteAt } from "./europa.js";
+import { GANYMEDE_SITES, ganymedePlaceName, ganymedeSiteAt } from "./ganymede.js";
 import { IO_SITES, ioPlaceName, ioSiteAt } from "./io.js";
 import { JUPITER_SITES, jupiterPlaceName, jupiterSiteAt } from "./jupiter.js";
 import { MOON_SITES, moonPlaceName, moonSiteAt, subEarthPoint, subSolarPoint } from "./lunar.js";
@@ -55,6 +57,9 @@ const KINDS = {
   ring: "Impact rings",
   chaos: "Chaos",
   macula: "Dark spot",
+  sulcus: "Grooved band",
+  facula: "Pale patch",
+  catena: "Crater chain",
   storm: "Storm",
   belt: "Belt",
   zone: "Zone",
@@ -193,5 +198,30 @@ export const PLACES = {
     hint: "Click a dot to stand at that place (craters, impact scars, patches of chaos, dark spots, under Jupiter, the poles), or anywhere else for that exact spot. The side always facing Jupiter is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Galileo’s and Voyager’s pictures, in grey: the sharp patches are where Galileo looked closely, and its south pole was never photographed. The long dark lines are its cracks and ridges. The shading shows where it is night right now: a day on Europa lasts three and a half days.",
     describe: (s) => KINDS[s.kind],
     overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("europa", ms) }],
+  },
+  // (Its map is the USGS's, from Galileo's and Voyager's pictures, in grey.)
+  ganymede: {
+    sites: GANYMEDE_SITES,
+    siteAt: ganymedeSiteAt,
+    placeName: ganymedePlaceName,
+    map: "textures/ganymede.jpg",
+    search: "Search Ganymede: Galileo Regio, Osiris…",
+    mapName: "Map of Ganymede",
+    hint: "Click a dot to stand at that place (craters, grooved bands, dark regions, under Jupiter, the poles), or anywhere else for that exact spot. The side always facing Jupiter is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Galileo’s and Voyager’s pictures, in grey: the sharp patches are where Galileo looked closely. The dark regions are Ganymede’s oldest ground, and the paler bands, crossed by grooves, younger. The shading shows where it is night right now: a day on Ganymede lasts a week.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("ganymede", ms) }],
+  },
+  // (Its map is the USGS's, from Galileo's and Voyager's pictures, in grey. Its south
+  // pole was never photographed.)
+  callisto: {
+    sites: CALLISTO_SITES,
+    siteAt: callistoSiteAt,
+    placeName: callistoPlaceName,
+    map: "textures/callisto.jpg",
+    search: "Search Callisto: Valhalla, Asgard…",
+    mapName: "Map of Callisto",
+    hint: "Click a dot to stand at that place (impact scars, craters, a chain of craters, under Jupiter, the poles), or anywhere else for that exact spot. The side always facing Jupiter is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from Galileo’s and Voyager’s pictures, in grey: the sharp patches are where Galileo looked closely, and its south pole was never photographed. The bright spots are the fresh ice of young craters. The shading shows where it is night right now: a day on Callisto lasts nearly 17 days.",
+    describe: (s) => KINDS[s.kind],
+    overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("callisto", ms) }],
   },
 };

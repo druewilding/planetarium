@@ -2,6 +2,7 @@
 // whatever is selected. Expensive searches are cached per local day.
 
 import { A, AU_KM, Body, compassPoint, MOON_RADIUS_KM, planetPole, PLANETS, R2D, SUN_RADIUS_KM } from "../astro.js";
+import { CALLISTO_FACTS } from "../callisto.js";
 import {
   EARTH_RADIUS_KM,
   JUPITER_EQUATOR_KM,
@@ -20,6 +21,7 @@ import {
 import { deepTimeNote, howToSee } from "../deepsky.js";
 import { lunarEclipsesFrom, nextTotalSolarEclipse, solarEclipsesFrom } from "../eclipses.js";
 import { EUROPA_FACTS } from "../europa.js";
+import { GANYMEDE_FACTS } from "../ganymede.js";
 import { IO_FACTS } from "../io.js";
 import {
   JUPITER_APHELION_MKM,
@@ -432,8 +434,10 @@ export function createInfo({
     jupiter: { days: 1, stepHours: 0.1 },
     // (Io turns once in 42 hours.)
     io: { days: 2, stepHours: 0.1 },
-    // (Europa in three and a half days.)
+    // (Europa in three and a half days, Ganymede in a week, Callisto in 17 days.)
     europa: { days: 4, stepHours: 0.2 },
+    ganymede: { days: 8, stepHours: 0.4 },
+    callisto: { days: 18, stepHours: 1 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
@@ -443,12 +447,15 @@ export function createInfo({
   const JUPITER_MOON_SEARCH = { days: 3, stepHours: 0.1 };
   // And each from the other: one rises about every 10 hours. From Io, the others rise
   // every 16 hours (Amalthea, going round faster) to three and a half days (Europa);
-  // from Europa, up to every seven days (Ganymede). Keyed by the world you're on.
+  // from Europa, up to every seven days (Ganymede); from Ganymede and Callisto, up to
+  // every twelve and a half days (each other). Keyed by the world you're on.
   const SIBLING_SEARCH = {
     phobos: { days: 1, stepHours: 0.05 },
     deimos: { days: 1, stepHours: 0.05 },
     io: { days: 4, stepHours: 0.1 },
     europa: { days: 8, stepHours: 0.2 },
+    ganymede: { days: 14, stepHours: 0.3 },
+    callisto: { days: 14, stepHours: 0.3 },
   };
   /** Where you are in Jupiter: "60 km above the clouds", "150 km below the clouds", "At the core". */
   const depthText = (s) => jupiterDepthText(s.heightKm ?? 0);
@@ -974,7 +981,7 @@ export function createInfo({
     return html;
   }
 
-  /** The Sun from Phobos, Deimos, Io or Europa: as from its planet, but in a black sky, with the planet to hide it. */
+  /** The Sun from Phobos, Deimos or one of Jupiter's big moons: as from its planet, but in a black sky, with the planet to hide it. */
   function sunOnMoonWorld(s, full) {
     const sun = s.sky.sun;
     const covered = 1 - sun.visibleFraction;
@@ -999,9 +1006,9 @@ export function createInfo({
       <dt>Light travel time</dt><dd>${formatDuration((f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
       <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 60).toFixed(1)}′ · ${Math.round(k * 100)}% as wide as from the Earth</dd>
       <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth</dd>
-      <dt>A day here</dt><dd>${hoursText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
+      <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
     </dl>
-    <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${hoursText(WORLDS[s.standingOn].day.days)}. With no air, the sky stays black all day, full of stars.</p>
+    <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. With no air, the sky stays black all day, full of stars.</p>
     <p class="note">${ON_MOON_WORLD[s.standingOn].eclipses}</p></div>`;
     return html;
   }
@@ -1019,6 +1026,8 @@ export function createInfo({
     const min = Math.round(days * 1440);
     return min % 60 ? `${Math.floor(min / 60)} hours ${min % 60} minutes` : `${min / 60} hours`;
   };
+  /** A day on a moon: in hours, up to two of the Earth's ("42 hours 29 minutes"), then in days ("7 days 4 hours"). */
+  const dayText = (days) => (days < 2 ? hoursText(days) : periodText(days));
   /** How long Mars takes to turn once. */
   const spinText = () => hoursText(MARS_SPIN_DAYS);
   /** A sol. */
@@ -1251,7 +1260,7 @@ export function createInfo({
     };
   }
 
-  // ---------------------------------------------------------------- On Phobos, Deimos, Io and Europa
+  // ---------------------------------------------------------------- On Phobos, Deimos and Jupiter's big moons
   // Moons you can stand on: their planet hangs huge and still in the sky over the side
   // facing it, and everything else wheels past behind it, once every 7 hours 39 minutes
   // on Phobos, every 42 hours on Io.
@@ -1328,6 +1337,38 @@ export function createInfo({
       eclipses:
         "Every time round, Europa passes through Jupiter’s shadow: then Jupiter covers the Sun for nearly three hours. On the side facing Jupiter, that’s in the middle of the day, so noon there is the darkest time.",
     },
+    ganymede: {
+      size: GANYMEDE_FACTS.size,
+      orbitKm: GANYMEDE_FACTS.orbitKm,
+      gravity: "About a seventh of the Earth’s, a little less than the Moon’s",
+      escape: `${GANYMEDE_FACTS.escapeKms} km/s, or ${(Math.round(GANYMEDE_FACTS.escapeKms * 36) * 100).toLocaleString("en-GB")} km/h`,
+      about: [
+        "The biggest moon in the Solar System, bigger than the planet Mercury, though only half as heavy: it’s half rock, half ice. A third of it is dark, old ground, crowded with craters; the rest is paler and younger, crossed by bands of long ridges and grooves, where the ice was pulled apart. Deep under the ice, perhaps 150 km down, there’s probably an ocean of salty water, with more water in it than all the Earth’s seas.",
+        "It’s the only moon with a magnetic field of its own, found by Galileo in 1996, and has its own faint auroras round its poles. ESA’s JUICE, launched in April 2023, is due to go into orbit round it in December 2034: the first spacecraft ever to go round a moon other than ours.",
+      ],
+      hangs: "7½° wide, fourteen times the full Moon",
+      shine: "about as brightly as late twilight at home, when the streetlights come on",
+      turning:
+        "Jupiter turns much faster than Ganymede goes round it, so its bands and storms are carried across its face, the whole way round every 10 and a half hours. Every few days Io or Europa crosses in front of it, with its shadow, a black dot, on the clouds.",
+      eclipses:
+        "Every time round, Ganymede passes through Jupiter’s shadow: then Jupiter covers the Sun for between an hour and a half and three and a half hours, longest around the start of spring and of autumn on Jupiter. On the side facing Jupiter, that’s in the middle of the day, so noon there is the darkest time.",
+    },
+    callisto: {
+      size: CALLISTO_FACTS.size,
+      orbitKm: CALLISTO_FACTS.orbitKm,
+      gravity: "About an eighth of the Earth’s, three quarters of the Moon’s",
+      escape: `${CALLISTO_FACTS.escapeKms} km/s, or ${(Math.round(CALLISTO_FACTS.escapeKms * 36) * 100).toLocaleString("en-GB")} km/h`,
+      about: [
+        "Nearly as big as Mercury, and the most cratered world known: its dark, dusty ground is about four billion years old, crowded with craters, and nothing has wiped them away: no volcanoes, no flowing ice, none of the stretching that made Ganymede’s grooves. The bright spots are ice on craters’ rims; dark dust slides off them, slowly wearing them down. Deep under the ice there may be an ocean too: Galileo found Jupiter’s magnetic field bent round Callisto as if by salty water.",
+        "It goes round outside Jupiter’s fiercest radiation, the only one of the four big moons where people could stay for long. In 2003, a NASA study chose it as the place to land people one day, to explore Jupiter’s moons from.",
+      ],
+      hangs: "4° wide, eight times the full Moon",
+      shine: "about as brightly as twilight at home, as the first stars come out",
+      turning:
+        "Jupiter turns much faster than Callisto goes round it, so its bands and storms are carried across its face, the whole way round every 10 hours. Io, Europa and Ganymede each cross in front of it in turn, with their shadows, black dots, on the clouds.",
+      eclipses:
+        "For three years at a time, around the start of spring and of autumn on Jupiter, Callisto passes through Jupiter’s shadow every time round: then Jupiter covers the Sun for up to nearly five hours, in the middle of the day on the side facing Jupiter. For the three years in between, Jupiter’s tilt carries its shadow above or below Callisto, and the Sun never goes behind it.",
+    },
   };
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
@@ -1337,7 +1378,7 @@ export function createInfo({
       : `${sig(MARS_RADIUS_KM * 2, 4)} km across`;
   const planetSpinText = (id) => (id === "Jupiter" ? hoursText(JUPITER_SPIN_DAYS) : spinText());
 
-  /** The moon you're standing on itself (Phobos, Deimos, Io, Europa). */
+  /** The moon you're standing on itself (Phobos, Deimos, or one of Jupiter's big four). */
   function moonWorldUnderfoot(s) {
     const { spot, sky } = s;
     const w = WORLDS[s.standingOn];
@@ -1361,7 +1402,7 @@ export function createInfo({
         <dt>Escape speed</dt><dd>${facts.escape}</dd>
         <dt>From ${planet}’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - planetKm, 2)} km above its ${planet === "Jupiter" ? "clouds" : "ground"}</dd>
         <dt>Goes round ${planet} in</dt><dd>${periodText(def.periodDays)}</dd>
-        <dt>A day</dt><dd>${hoursText(w.day.days)}, sunrise to sunrise</dd>
+        <dt>A day</dt><dd>${dayText(w.day.days)}, sunrise to sunrise</dd>
       </dl>
       ${facts.about.map((t) => `<p class="note">${t}</p>`).join("\n      ")}</div>`;
   }
@@ -1379,17 +1420,17 @@ export function createInfo({
     const facts = ON_MOON_WORLD[s.standingOn];
     const days = WORLDS[s.standingOn].day.days;
     html += `<div class="section"><h4>Facts</h4><dl>
-        <dt>Across the sky</dt><dd>${across.toFixed(0)}°, ${Math.round(across / 0.52)} times as wide as the full Moon from home</dd>
+        <dt>Across the sky</dt><dd>${across < 10 ? across.toFixed(1) : across.toFixed(0)}°, ${Math.round(across / 0.52)} times as wide as the full Moon from home</dd>
         <dt>Distance</dt><dd>${sig(f.dist * AU_KM, 3)} km to its middle</dd>
         <dt>Size</dt><dd>${planetSizeText(p.id)}</dd>
         <dt>Turns once in</dt><dd>${planetSpinText(p.id)}</dd>
       </dl>
-      <p class="note">${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${hoursText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and often goes behind it.</p>
+      <p class="note">${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and often goes behind it.</p>
       <p class="note">${facts.turning}</p></div>`;
     return html;
   }
 
-  // Each moon from the one you're standing on: Mars's from each other, and Jupiter's from Io.
+  // Each moon from the one you're standing on: Mars's from each other, and Jupiter's from each of its big four.
   const FROM_SIBLING = {
     phobos: {
       Deimos:
@@ -1422,6 +1463,28 @@ export function createInfo({
       Thebe:
         "From Europa, Thebe is a faint star that never strays more than 20° from Jupiter, swinging from one side of it to the other and back about every 20 hours.",
     },
+    ganymede: {
+      Io: "From Ganymede, Io never strays more than 23° from Jupiter: it goes round four times for each time Ganymede does, swinging from one side of Jupiter to the other and back about every two and a third days, crossing in front of it one way and going behind it the other. At its nearest, in front of Jupiter, it’s a yellow disc nearly two thirds as wide as the full Moon from home.",
+      Europa:
+        "From Ganymede, Europa never strays more than 39° from Jupiter: it goes round twice for each time Ganymede does, swinging from one side of Jupiter to the other and back every seven days. At its nearest, crossing in front of Jupiter, it’s a white disc nearly as wide as the full Moon from home.",
+      Callisto:
+        "From Ganymede, Callisto is a dark disc: at its nearest, over the far side of Ganymede from Jupiter, two thirds as wide as the full Moon from home. Ganymede laps it every twelve and a half days, so it rises and sets every twelve and a half days.",
+      Amalthea:
+        "From Ganymede, Amalthea is a star that never strays more than 10° from Jupiter, crossing in front of it one way and going behind it the other about every 13 hours.",
+      Thebe:
+        "From Ganymede, Thebe is a faint star that never strays more than 12° from Jupiter, swinging from one side of it to the other and back about every 18 hours.",
+    },
+    callisto: {
+      Io: "From Callisto, Io never strays more than 13° from Jupiter, swinging from one side of it to the other and back about every two days, crossing in front of it one way and going behind it the other. At its nearest it’s a tiny yellow disc, a quarter as wide as the full Moon from home.",
+      Europa:
+        "From Callisto, Europa never strays more than 21° from Jupiter, swinging from one side of it to the other and back every four and a half days. At its nearest, crossing in front of Jupiter, it’s a tiny white disc, a quarter as wide as the full Moon from home.",
+      Ganymede:
+        "From Callisto, Ganymede, the biggest moon in the Solar System, never strays more than 35° from Jupiter, swinging from one side of it to the other and back every twelve and a half days. At its nearest, crossing in front of Jupiter, it’s a disc patched dark and light, nearly three quarters as wide as the full Moon from home.",
+      Amalthea:
+        "From Callisto, Amalthea is a star that never strays more than 6° from Jupiter, crossing in front of it one way and going behind it the other about every 12 hours.",
+      Thebe:
+        "From Callisto, Thebe is a faint star that never strays more than 7° from Jupiter, swinging from one side of it to the other and back about every 17 hours.",
+    },
   };
 
   /** One moon of the planet, seen from the moon of it you're on: Deimos from Phobos, Europa from Io. */
@@ -1445,7 +1508,7 @@ export function createInfo({
       ${note ? `<p class="note">${note}</p>` : ""}</div>`;
   }
 
-  /** The overview, standing on Phobos, Deimos, Io or Europa. */
+  /** The overview, standing on Phobos, Deimos, or one of Jupiter's big four. */
   function moonWorldOverview(s) {
     const { sky, spot } = s;
     const planet = planetAboveOf(s);
