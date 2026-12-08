@@ -113,3 +113,24 @@ export const URANUS_CORE_KM = 5000;
 // (It turns backwards, as Venus does: once in 17 hours 14 minutes. Its year is so long
 // that sunrise to sunrise, near the equator, is only a second or two shorter.)
 export const URANUS_DAY_DAYS = 0.71832; // (17 hours 14 minutes)
+
+// Uranus's five big moons, from the inside out: their mean radii, and how long each takes
+// to turn once (each keeps one face to Uranus, so it turns once each time it goes round).
+// Uranus lies on its side, and so do they: for decades at a time the Sun circles over one
+// pole, so a day, sunrise to sunrise, is that long only in the years around the equinoxes.
+//
+// Miranda: small and patched together, with cliffs 10 km high.
+export const MIRANDA_RADIUS_KM = 235.8;
+export const MIRANDA_DAY_DAYS = 1.413479; // (33 hours 55 minutes)
+// Ariel: the brightest, its ground split by valleys.
+export const ARIEL_RADIUS_KM = 578.9;
+export const ARIEL_DAY_DAYS = 2.520379; // (2 days 12 hours)
+// Umbriel: the darkest, old and cratered.
+export const UMBRIEL_RADIUS_KM = 584.7;
+export const UMBRIEL_DAY_DAYS = 4.144177; // (4 days 3 hours)
+// Titania: the biggest, cracked by canyons.
+export const TITANIA_RADIUS_KM = 788.9;
+export const TITANIA_DAY_DAYS = 8.705872; // (8 days 17 hours)
+// Oberon: the outermost, old and cratered, with a mountain on its edge.
+export const OBERON_RADIUS_KM = 761.4;
+export const OBERON_DAY_DAYS = 13.463239; // (13 days 11 hours)

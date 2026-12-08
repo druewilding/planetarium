@@ -133,6 +133,7 @@ import {
   uranusBand,
   uranusDepthText,
 } from "../uranus.js";
+import { URANUS_MOON_FACTS } from "../uranusmoons.js";
 import { VENUS_DAY_DAYS, VENUS_GROUND, VENUS_SPIN_DAYS, VENUS_YEAR_DAYS } from "../venus.js";
 import { isPlanetWorld, planetAbove, theWorld, WORLDS } from "../worlds.js";
 
@@ -481,6 +482,13 @@ export function createInfo({
     rhea: { days: 5, stepHours: 0.25 },
     titan: { days: 17, stepHours: 1 },
     iapetus: { days: 82, stepHours: 4 },
+    // (Uranus's: Miranda turns once in 34 hours, Oberon in 13 and a half days. For decades
+    // at a time, though, the Sun doesn't rise or set over most of them: see uranusMoonDay.)
+    miranda: { days: 1.5, stepHours: 0.08 },
+    ariel: { days: 3, stepHours: 0.15 },
+    umbriel: { days: 4.5, stepHours: 0.25 },
+    titania: { days: 9, stepHours: 0.5 },
+    oberon: { days: 14, stepHours: 0.75 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
@@ -509,6 +517,13 @@ export function createInfo({
     rhea: { days: 7.5, stepHours: 0.2 },
     titan: { days: 21, stepHours: 0.5 },
     iapetus: { days: 21, stepHours: 0.5 },
+    // (Uranus's: from Miranda, Ariel rises every three days; from Ariel and Umbriel, each
+    // other every six and a half days; from Titania and Oberon, each other every 25 days.)
+    miranda: { days: 3.5, stepHours: 0.05 },
+    ariel: { days: 7, stepHours: 0.1 },
+    umbriel: { days: 8.5, stepHours: 0.15 },
+    titania: { days: 26, stepHours: 0.5 },
+    oberon: { days: 26, stepHours: 0.5 },
   };
   /** Where you are in Jupiter, Saturn or Uranus: "60 km above the clouds", "150 km below the clouds", "At the core". */
   const depthText = (s, world = s.standingOn) => GIANT[world].depthText(s.heightKm ?? 0);
@@ -1082,7 +1097,7 @@ export function createInfo({
       <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth${WORLDS[s.standingOn].clouds ? `, above the ${cloudWord(s)}` : ""}</dd>
       <dt>A day here</dt><dd>${dayText(WORLDS[s.standingOn].day.days)}, sunrise to sunrise</dd>
     </dl>
-    <p class="note">How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. ${ON_MOON_WORLD[s.standingOn].daySky ?? "With no air, the sky stays black all day, full of stars."}</p>
+    <p class="note">${ON_MOON_WORLD[s.standingOn].dayNote ?? `How a day works here: ${id} keeps one face to ${planet.name}, as the Moon does to the Earth, so it turns once each time it goes round ${planet.name}, and the Sun rises and sets once every ${dayText(WORLDS[s.standingOn].day.days)}. ${ON_MOON_WORLD[s.standingOn].daySky ?? "With no air, the sky stays black all day, full of stars."}`}</p>
     <p class="note">${ON_MOON_WORLD[s.standingOn].eclipses}</p>
     ${ringEvent ? `<p class="note">${ringEvent}</p>` : ""}</div>`;
     return html;
@@ -1191,7 +1206,7 @@ export function createInfo({
         `It lies on its side, tipped over by ${Math.round(URANUS_FACTS.tilt)}°, perhaps knocked over by something as big as the Earth long ago, and its rings and moons go round its tipped equator. William Herschel found it in 1781, the first planet found with a telescope. Only one spacecraft has been here: Voyager 2, which flew past in January 1986.`,
       ],
       sunNotes: () => [
-        `How a day works here: Uranus turns once in ${hoursText(URANUS_SPIN_DAYS)}, backwards, as Venus does, so the Sun rises in the west. But it lies on its side, so for most of its 84-year year the Sun doesn’t rise and set as at home: near the pole that faces it, it circles the sky for years without setting, and near the other, it stays down for years. Only around its equinoxes (the last in 2007, the next in 2049) does it rise and set all over Uranus, every 17 hours.`,
+        `How a day works here: Uranus turns once in ${hoursText(URANUS_SPIN_DAYS)}, backwards, as Venus does, so the Sun rises in the west. But it lies on its side, so for most of its 84-year year the Sun doesn’t rise and set as at home: near the pole that faces it, it circles the sky for years without setting, and near the other, it stays down for years. Only around its equinoxes (the last in 2007, the next around 2050) does it rise and set all over Uranus, every 17 hours.`,
         "From here the Sun is a tiny, dazzling disc, a nineteenth as wide as from home, and its light is nearly 400 times fainter: still about as bright as a well-lit room, and far too bright to look at. Its big moons’ shadows only fall on the clouds for a few years around its equinoxes: the rest of the time they pass above or below it.",
         "Below the clouds, the sunlight soon gives out: by 200 km down it’s dark, and deeper still, the only light is the glow of the hot air itself.",
       ],
@@ -1449,6 +1464,31 @@ export function createInfo({
 
   // What's said about each, standing on it: its size and pull, about it, the planet in
   // its sky, and when the planet hides the Sun.
+  /**
+   * Uranus's moons lie on their sides, as Uranus does, so the Sun circles over one pole for
+   * decades at a time, and Uranus covers it only in the years around its equinoxes (the last
+   * in 2007, the next around 2050): from 2026, Uranus is always about half lit, its bright
+   * side towards the north. `eclipses`: the first and last years of the next season of
+   * them, and how long they last.
+   */
+  function uranusMoon(world, { gravity, about, hangs, shineNow, shineFull, inside, eclipses: [from, to, hours] }) {
+    const f = URANUS_MOON_FACTS[world];
+    const name = WORLDS[world].name;
+    const day = dayText(WORLDS[world].day.days);
+    return {
+      size: f.size,
+      orbitKm: f.orbitKm,
+      gravity,
+      escape: `${f.escapeMs} m/s, or ${(Math.round(f.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      lumpy: f.size.length > 1,
+      about,
+      hangs,
+      planetText: `${name} keeps one face to Uranus, so from this side Uranus never moves in the sky: it hangs ${hangs}, while the stars wheel past behind it. But both lie on their sides, and until the 2040s the Sun shines on them from far off to the north, so Uranus is always about half lit, its bright half to the north, lighting the ground ${shineNow}. Only in the years around 2050, when the Sun crosses Uranus’s equator, will it go from full to new and back every ${day}: full at midnight, when it will light the ground ${shineFull}, and dark at noon, when the Sun is close behind it.`,
+      turning: `Uranus turns faster than ${name} goes round it, once in 17 hours 14 minutes, but it has few marks to see it by: faint bands, and a pale cap of haze over its north pole. Its narrow, dark rings, edge on from here, aren’t drawn. ${inside}`,
+      dayNote: `How a day works here: ${name} keeps one face to Uranus, as the Moon does to the Earth, so it turns once each time it goes round, every ${day}. But it lies on its side, as Uranus does, so for decades at a time the Sun circles over one pole. Since around 2007 that’s been the north: there the Sun never sets, and in the south, where every named place is, it never rises. Only near the equator does it rise and set each time ${name} turns. Around 2050 the Sun crosses the equator, and the south has its turn, for 42 years. With no air, the sky stays black all day, full of stars.`,
+      eclipses: `Uranus covers the Sun only in the few years around its equinoxes, when the Sun crosses its equator, and ${name}’s orbit with it: the last were around 2007, and the next run from ${from} to ${to}. Then ${name} passes through Uranus’s shadow every time round, and Uranus covers the Sun for up to ${hours}, in the middle of the day on the side facing it. The rest of the time, Uranus’s shadow falls far to one side of ${name}, and the Sun never goes behind it.`,
+    };
+  }
   const ON_MOON_WORLD = {
     phobos: {
       size: MARS_MOON_FACTS.phobos.size,
@@ -1676,6 +1716,66 @@ export function createInfo({
       ringShadow:
         "On its passes near Saturn’s shadow, in 2007, 2022 and 2036, the rings’ shadow falls on Iapetus too: for up to four and a half hours at a time, the Sun is dimmed, or hidden, behind the rings.",
     },
+    miranda: uranusMoon("miranda", {
+      gravity: "About a 120th of the Earth’s",
+      about: [
+        "The smallest of Uranus’s round moons, 470 km across, and one of the strangest-looking worlds known: old, cratered ground patched with three huge “coronae” of ridges and grooves, as if it had been broken up and put back together. More likely, warmer ice welled up from inside it, long ago, when Uranus’s pull stretched it more than it does now. One of its cliffs, Verona Rupes, may be the tallest in the Solar System.",
+        "Gerard Kuiper found it in 1948. Voyager 2 passed within 30,000 km of it in January 1986, closer than to any of the others, but saw only its southern half, then in sunlight. Its orbit is tipped more than 4° to Uranus’s equator, more than any of the other four’s.",
+      ],
+      hangs: "nearly 23° wide, 44 times the full Moon",
+      shineNow: "about as brightly as late twilight at home",
+      shineFull: "about as brightly as twilight at home, as the first stars come out",
+      inside: "Uranus’s little inner moons, closer in, are too small to show here.",
+      eclipses: ["2047", "2053", "two hours"],
+    }),
+    ariel: uranusMoon("ariel", {
+      gravity: "About a 36th of the Earth’s, a sixth of the Moon’s",
+      about: [
+        "The brightest of Uranus’s moons, 1,160 km across, ice and rock in about equal parts, with the youngest ground of the five: fewer craters, and long rift valleys where its ice split apart, their floors since smoothed over, perhaps by icy slush from inside.",
+        "William Lassell found it in 1851, with Umbriel. Its name, as Umbriel’s, is from Alexander Pope’s poem The Rape of the Lock; Ariel is also the spirit Prospero frees in Shakespeare’s The Tempest.",
+      ],
+      hangs: "15° wide, 30 times the full Moon",
+      shineNow: "about four times as brightly as the full Moon at home",
+      shineFull: "about as brightly as twilight at home, as the streetlights come on",
+      inside: "Miranda, closer in, crosses in front of it.",
+      eclipses: ["2048", "2051", "two and a half hours"],
+    }),
+    umbriel: uranusMoon("umbriel", {
+      gravity: "About a 42nd of the Earth’s",
+      about: [
+        "The darkest of Uranus’s big moons, 1,170 km across, its ground old and crowded with craters. The one bright thing on it is a ring of frost on its equator, in the crater Wunda.",
+        "William Lassell found it in 1851, with Ariel. Its name is from Alexander Pope’s poem The Rape of the Lock, where Umbriel is a dusky, melancholy sprite.",
+      ],
+      hangs: "11° wide, 21 times the full Moon",
+      shineNow: "about twice as brightly as the full Moon at home",
+      shineFull: "about seven times as brightly as the full Moon at home",
+      inside: "Miranda and Ariel, closer in, each cross in front of it.",
+      eclipses: ["2048", "2051", "three hours"],
+    }),
+    titania: uranusMoon("titania", {
+      gravity: "About a 26th of the Earth’s, under a quarter of the Moon’s",
+      about: [
+        "The biggest of Uranus’s moons, 1,580 km across, the eighth biggest moon in the Solar System: ice and rock, cracked by rift valleys and cliffs where its ground pulled apart, long ago, as its insides froze and swelled.",
+        "William Herschel found it in 1787, with Oberon, six years after he found Uranus. In 2001 it passed in front of a star, seen from the Earth, and the star went out sharply: it has no air to speak of. Titania is the queen of the fairies in Shakespeare’s A Midsummer Night’s Dream.",
+      ],
+      hangs: "nearly 7° wide, 13 times the full Moon",
+      shineNow: "about as brightly as the full Moon at home",
+      shineFull: "about two and a half times as brightly as the full Moon at home",
+      inside: "Miranda, Ariel and Umbriel, closer in, each cross in front of it.",
+      eclipses: ["2049", "2050", "nearly four hours"],
+    }),
+    oberon: uranusMoon("oberon", {
+      gravity: "About a 28th of the Earth’s",
+      about: [
+        "The outermost of Uranus’s big moons, 1,520 km across, nearly as big as Titania: ice and rock, old and cratered all over, some of its craters floored with something dark. Voyager 2 saw a mountain on its edge perhaps 11 km high.",
+        "William Herschel found it in 1787, the same night as Titania. For part of each time round it’s outside Uranus’s magnetic field, out in the wind from the Sun. Oberon is the king of the fairies in Shakespeare’s A Midsummer Night’s Dream.",
+      ],
+      hangs: "5° wide, nearly ten times the full Moon",
+      shineNow: "about half as brightly as the full Moon at home",
+      shineFull: "a little more brightly than the full Moon at home",
+      inside: "The four big moons closer in each cross in front of it.",
+      eclipses: ["2049", "2050", "four and a half hours"],
+    }),
   };
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
@@ -1734,7 +1834,7 @@ export function createInfo({
         <dt>Size</dt><dd>${planetSizeText(p.id)}</dd>
         <dt>Turns once in</dt><dd>${planetSpinText(p.id)}</dd>
       </dl>
-      <p class="note">${(clouded(s) && facts.planetNote) || `${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and now and then goes behind it.`}</p>
+      <p class="note">${(clouded(s) && facts.planetNote) || facts.planetText || `${name} keeps one face to ${p.name}, so from this side ${p.name} never moves in the sky: it hangs ${facts.hangs}, while the stars, the Sun and the Earth wheel past behind it. Its light goes from full to new and back every ${dayText(days)}: full at midnight, when it lights the ground ${facts.shine}, and dark at noon, when the Sun is close behind it, and now and then goes behind it.`}</p>
       <p class="note">${facts.turning}</p></div>`;
     return html;
   }
@@ -1797,8 +1897,8 @@ export function createInfo({
     },
   };
 
-  // How Saturn's moons look from each other, at their nearest (see siblingNote).
-  const SATURN_MOON_LOOKS = {
+  // How Saturn's and Uranus's moons look from each other, at their nearest (see siblingNote).
+  const MOON_LOOKS = {
     Mimas: "a grey-white disc",
     Enceladus: "a brilliant white disc",
     Tethys: "a white disc",
@@ -1806,6 +1906,11 @@ export function createInfo({
     Rhea: "a pale grey disc",
     Titan: "a dull orange ball",
     Iapetus: "a disc, half bright and half dark",
+    Miranda: "a grey disc",
+    Ariel: "a pale grey disc",
+    Umbriel: "a dark grey disc",
+    Titania: "a grey disc",
+    Oberon: "a dark grey disc",
   };
   /** How wide something `deg` across looks, beside the full Moon from home: "twice as wide as", "a third as wide as". */
   function asWideAsTheMoon(deg) {
@@ -1834,8 +1939,8 @@ export function createInfo({
     return `${words} as wide as the full Moon from home`;
   }
   /**
-   * One of Saturn's moons, from another: worked out from their orbits (there are 42
-   * pairs). One closer in swings from side to side of Saturn, crossing in front of it
+   * One of Saturn's moons, from another, or one of Uranus's: worked out from their orbits
+   * (there are 42 pairs, and 20). One closer in swings from side to side of the planet, crossing in front of it
    * one way and going behind it the other; one further out rises and sets as yours laps
    * it. Either way, how wide it is at its nearest, beside the full Moon from home.
    */
@@ -1850,23 +1955,22 @@ export function createInfo({
     const across = ((2 * (m.def.seenKm ?? m.def.radiusKm)) / nearestKm) * R2D;
     // (Under a minute of arc, the eye can't make it out as a disc.)
     const looks =
-      across * 60 < 1
-        ? "a star, too small to see as a disc by eye"
-        : `${SATURN_MOON_LOOKS[m.id]}, ${asWideAsTheMoon(across)}`;
+      across * 60 < 1 ? "a star, too small to see as a disc by eye" : `${MOON_LOOKS[m.id]}, ${asWideAsTheMoon(across)}`;
     const from = `From ${WORLDS[world].name}`;
     const haze = world === "titan" ? " From Titan’s ground, though, the haze hides it." : "";
+    const planet = m.parent;
     if (b < a) {
       const strays = Math.round(Math.asin(b / a) * R2D);
       // (From Iapetus, whose path is tipped about 15° to the others', the further out ones pass
-      // above or below Saturn more often than across it: past √2 of its radius, more than half
+      // above or below its planet more often than across it: past √2 of its radius, more than half
       // the times round, as the share that cross is (2/π)·asin(radius / how far off they pass).)
       const tilt = orbitTilt(you, m.def, ms);
-      if (b * Math.sin(tilt / R2D) > SATURN_EQUATOR_KM * Math.SQRT2) {
-        return `${from}, ${m.name} never strays more than ${strays}° from Saturn: it goes round closer in, swinging from one side of Saturn to the other and back every ${lap}. Its path is tipped ${Math.round(tilt)}° to ${WORLDS[world].name}’s, so it mostly passes above or below Saturn, crossing in front of it or going behind it only when it’s near where the two paths cross. At its nearest, it’s ${looks}.${haze}`;
+      if (b * Math.sin(tilt / R2D) > GIANT[planet.toLowerCase()].equatorKm * Math.SQRT2) {
+        return `${from}, ${m.name} never strays more than ${strays}° from ${planet}: it goes round closer in, swinging from one side of ${planet} to the other and back every ${lap}. Its path is tipped ${Math.round(tilt)}° to ${WORLDS[world].name}’s, so it mostly passes above or below ${planet}, crossing in front of it or going behind it only when it’s near where the two paths cross. At its nearest, it’s ${looks}.${haze}`;
       }
-      return `${from}, ${m.name} never strays more than ${strays}° from Saturn: it goes round closer in, swinging from one side of Saturn to the other and back every ${lap}, crossing in front of it one way and going behind it the other. At its nearest, in front of Saturn, it’s ${looks}.${haze}`;
+      return `${from}, ${m.name} never strays more than ${strays}° from ${planet}: it goes round closer in, swinging from one side of ${planet} to the other and back every ${lap}, crossing in front of it one way and going behind it the other. At its nearest, in front of ${planet}, it’s ${looks}.${haze}`;
     }
-    return `${from}, ${m.name} is ${looks} at its nearest, over the far side of ${WORLDS[world].name} from Saturn. ${WORLDS[world].name} laps it every ${lap}, so it rises and sets every ${lap}.${haze}`;
+    return `${from}, ${m.name} is ${looks} at its nearest, over the far side of ${WORLDS[world].name} from ${planet}. ${WORLDS[world].name} laps it every ${lap}, so it rises and sets every ${lap}.${haze}`;
   }
 
   /** One moon of the planet, seen from the moon of it you're on: Deimos from Phobos, Europa from Io. */
@@ -1878,7 +1982,7 @@ export function createInfo({
     const [a, b, c] = m.def.shapeKm ?? [seenKm, seenKm, seenKm];
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60;
     const note =
-      FROM_SIBLING[s.standingOn]?.[m.id] ?? (m.parent === "Saturn" ? siblingNote(s.standingOn, m, s.ms) : undefined);
+      FROM_SIBLING[s.standingOn]?.[m.id] ?? (MOON_LOOKS[m.id] ? siblingNote(s.standingOn, m, s.ms) : undefined);
     return `<dl>${position(m, null)}
         <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${shadowText(m, m.parent)}${m.behind ? `, behind ${m.parent}` : ""}</dd>
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, SIBLING_SEARCH[s.standingOn])}</dl>

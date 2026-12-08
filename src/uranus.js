@@ -83,7 +83,7 @@ export const URANUS_SITES = [
     kind: "point",
     lat: -90,
     lon: 0,
-    note: "When Voyager 2 flew past in January 1986, the only spacecraft ever to visit Uranus, this pole was pointing nearly at the Sun. Its radio measurements hinted at a cyclone over it, as there is over the north pole. Since 2007 it has been in the dark, and it will be until about 2049.",
+    note: "When Voyager 2 flew past in January 1986, the only spacecraft ever to visit Uranus, this pole was pointing nearly at the Sun. Its radio measurements hinted at a cyclone over it, as there is over the north pole. Since 2007 it has been in the dark, and it will be until about 2050.",
   },
   {
     id: "jet",

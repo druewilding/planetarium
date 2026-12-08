@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze, or in Uranus's clouds) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze, or in Uranus's clouds, or on its five big moons) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -402,6 +402,18 @@ sky with no connection (the hills and place names need one the first time you vi
   jet stream, the dark spot of 2006 and Berg. Its narrow, dark rings aren't drawn. The height buttons go up to 1.5
   million km, past Oberon. (Its air below the clouds is the same simple model as Jupiter's and Saturn's, in
   `giantair.js`, with Uranus's numbers in `uranusair.js`.)
+- **Go to Uranus's moons:** each of its five big moons' cards (Miranda, Ariel, Umbriel, Titania and Oberon) has **Go
+  there**, and the flight lands you on it. Each keeps one face to Uranus, which hangs still over that side, from
+  nearly 23° across on Miranda to 5° on Oberon. But they lie on their sides, as Uranus does (they turn backwards,
+  with it, so their north poles are Uranus's), so for decades at a time the Sun circles over one pole: in 2026 it
+  never sets over most of the north, and never rises over most of the south, and Uranus, lit from the north, is
+  always about half lit. Only around the equinoxes, the last in 2007 and the next around 2050, does Uranus cover the
+  Sun, for up to two hours on Miranda and four and a half on Oberon, every time round, for six years on Miranda and
+  one on Oberon. Their maps are the USGS's, from Voyager 2's pictures of 1986, in grey. Voyager saw only their
+  southern halves, then in summer: the north is made up, filled in from the south, upside down, half way round and
+  softened (`tools/fetch-uranus-moon-maps.sh`). Their places, all in the south, are from the IAU's names, each with
+  a note: Verona Rupes, perhaps the tallest cliff in the Solar System, and Miranda's three coronae; Ariel's rift
+  valleys; Wunda's bright ring on dark Umbriel; Titania's Messina Chasmata; Oberon's dark-floored craters.
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, Uranus, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
@@ -488,7 +500,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan`, `iapetus` or `uranus`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan`, `iapetus`, `uranus`, `miranda`, `ariel`, `umbriel`, `titania` or `oberon`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -548,7 +560,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -559,6 +571,7 @@ planetarium/
 │   ├── jupiter.js         # in Jupiter: its places and bands, its days and years, and what's at each depth
 │   ├── saturn.js          # in Saturn: its places and bands, its days and years, and what's at each depth
 │   ├── uranus.js          # in Uranus: its places and regions, its days and years, and what's at each depth
+│   ├── uranusmoons.js     # on Uranus's five big moons: their places, from the IAU's names, and their sizes
 │   ├── rings.js           # Saturn's rings: their profile, what's where, and their shadow (JS twin of scene/rings.js)
 │   ├── io.js              # on Io: its places, its size and pull
 │   ├── europa.js          # on Europa: its places, its size and pull
@@ -599,7 +612,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path, Saturn's rings (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -693,6 +706,10 @@ planetarium/
   VLA, Akins and others, 2023), the dark spot of 2006 from Hubble (Hammel and others, 2009), Berg from Keck and
   Hubble (Sromovsky and others). Its air: hydrogen sulphide above the clouds (Irwin and others, 2018), models of its
   insides below. Its pole and spin are the IAU's, via astronomy-engine
+- Maps of Uranus's moons: the USGS's, from Voyager 2's pictures (NASA/JPL/USGS), as [NASA's 3D
+  Resources](https://github.com/nasa/NASA-3D-Resources) publish them, in grey, their unseen north made up from their
+  south (`tools/fetch-uranus-moon-maps.sh`). Places on them: the IAU's [Gazetteer of Planetary
+  Nomenclature](https://planetarynames.wr.usgs.gov/)
 - Mimas's orbit: fitted to JPL Horizons (SAT441), as the other moons' are
 - Places on the Moon: craters and seas from the IAU's [Gazetteer of Planetary Nomenclature](https://planetarynames.wr.usgs.gov/), landing sites from NASA and the missions' published positions. Its orientation (where 0° N 0° E is, and its wobble) is the IAU model, via astronomy-engine
 - Earth by day and its city lights: NASA's Blue Marble: Next Generation and Black Marble (VIIRS, 2016), public
@@ -718,7 +735,7 @@ planetarium/
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
    still to come: rising far enough to see the solar system from outside, true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons, ✅ to Uranus; still to come: Neptune, Uranus's moons, orbit trails
+   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons, ✅ to Uranus, ✅ to its five big moons; still to come: Neptune, orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
    overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above
@@ -726,7 +743,8 @@ planetarium/
    moons: Jupiter hanging still and huge, eclipsing the Sun every time round; ✅ and in Saturn: above its clouds,
    under its rings and their shadow, and down to its core; ✅ and on Saturn's seven big moons: Saturn hanging still,
    its rings edge on; ✅ and on Titan, down through its haze; ✅ Enceladus's jets, ✅ the rings' shadow on the moons;
-   ✅ and in Uranus: lying on its side, its blue-green sky, down to its core; still to come: Uranus's rings close up,
+   ✅ and in Uranus: lying on its side, its blue-green sky, down to its core; ✅ and on Uranus's five big moons:
+   Uranus hanging still, half lit, and the Sun circling over the north for decades; still to come: Uranus's rings close up,
    Titan's seas and rain, Phobos's and Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
