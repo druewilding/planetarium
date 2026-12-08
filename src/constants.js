@@ -134,3 +134,19 @@ export const TITANIA_DAY_DAYS = 8.705872; // (8 days 17 hours)
 // Oberon: the outermost, old and cratered, with a mountain on its edge.
 export const OBERON_RADIUS_KM = 761.4;
 export const OBERON_DAY_DAYS = 13.463239; // (13 days 11 hours)
+
+// Neptune: the other ice giant, a little smaller than Uranus but heavier. As in Uranus,
+// a hot, dense fluid of water, ammonia and methane under a few thousand km of hydrogen and
+// helium makes up most of it, round a core of rock. It's squashed by 1.7%; its size is
+// where the pressure is the same as the Earth's at sea level (1 bar), just under the tops
+// of its clouds.
+export const NEPTUNE_RADIUS_KM = 24622; // mean
+export const NEPTUNE_EQUATOR_KM = 24764;
+export const NEPTUNE_POLAR_KM = 24341;
+// As for Uranus (see URANUS_CORE_KM), a ball for something to stand on: a core of rock and
+// iron a little smaller than the Earth, though no one knows how sharp its edge is.
+export const NEPTUNE_CORE_KM = 5000;
+// (It turns once in 15 hours 58 minutes, the IAU's rate, which is the same as the turn of
+// two long-lived marks near its south pole: Voyager 2's radio measurements gave 16 hours
+// 7 minutes. Its year is so long that sunrise to sunrise is less than a second longer.)
+export const NEPTUNE_DAY_DAYS = 0.66527; // (15 hours 58 minutes)

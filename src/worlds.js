@@ -2,7 +2,7 @@
 // little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
 // Io, Europa, Ganymede and Callisto, and Saturn (in it, too) and its seven big moons,
 // Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus, and Uranus (in it) and its five
-// big moons, Miranda, Ariel, Umbriel, Titania and Oberon. Each has a centre (in
+// big moons, Miranda, Ariel, Umbriel, Titania and Oberon, and Neptune (in it). Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -24,6 +24,7 @@
 // too: they turn backwards with it, so their north poles, as the IAU has them, point down
 // their orbits' poles, not up them (see lockedAxes). 0° N 0° E faces Uranus, with east
 // longitudes, as the gazetteer has them (from 0° to 360°), so the side each leads with is at 90° E.
+// On Neptune, east longitudes as the IAU has them.
 
 import { Matrix4 } from "three";
 
@@ -62,6 +63,10 @@ import {
   MIRANDA_DAY_DAYS,
   MIRANDA_RADIUS_KM,
   MOON_DAY_DAYS,
+  NEPTUNE_CORE_KM,
+  NEPTUNE_DAY_DAYS,
+  NEPTUNE_EQUATOR_KM,
+  NEPTUNE_POLAR_KM,
   OBERON_DAY_DAYS,
   OBERON_RADIUS_KM,
   PHOBOS_DAY_DAYS,
@@ -88,6 +93,7 @@ import {
   VENUS_RADIUS_KM,
 } from "./constants.js";
 import { JUPITER_CLOUDS } from "./jupiterair.js";
+import { NEPTUNE_CLOUDS } from "./neptuneair.js";
 import { moonOffset, MOONS_OF } from "./satellites.js";
 import { SATURN_CLOUDS } from "./saturnair.js";
 import { earthAxes } from "./space.js";
@@ -145,6 +151,9 @@ export const saturnAxes = (ms) => bodyAxes(A.Body.Saturn, ms);
 // (Uranus's turn as the IAU has it: backwards, once in 17 hours 14 minutes, about the pole
 // on the north side of the Solar System's plane, so the Sun rises in the west.)
 export const uranusAxes = (ms) => bodyAxes(A.Body.Uranus, ms);
+// (Neptune's as the IAU has it: once in 15 hours 58 minutes, its pole wobbling by under a
+// degree over a few thousand years.)
+export const neptuneAxes = (ms) => bodyAxes(A.Body.Neptune, ms);
 
 /**
  * A moon that keeps one face to its planet, as Phobos and Deimos do to Mars: its x
@@ -188,7 +197,7 @@ const unit = (a) => scale(a, 1 / Math.hypot(a.x, a.y, a.z));
 // - `clouds`: where its clouds are, and what they do to the light (VENUS_CLOUDS in
 //   clouds.js, JUPITER_CLOUDS in jupiterair.js, SATURN_CLOUDS in saturnair.js); the globe
 //   drawn from above is their top.
-// - `equatorKm`, `poleKm`: a world squashed by its turning (Jupiter, Saturn, Uranus), the size of
+// - `equatorKm`, `poleKm`: a world squashed by its turning (Jupiter, Saturn, Uranus, Neptune), the size of
 //   its globe across its equator and through its poles (see surfaceLift).
 // - `rings`: Saturn's and Uranus's, round their equators (see rings.js).
 // - `day`: off the Earth, a day lasts weeks or months, and the Sun's path is drawn
@@ -473,6 +482,46 @@ export const WORLDS = {
     },
     day: { days: URANUS_DAY_DAYS, stepHours: 0.1, markDays: 1 },
     planet: "Uranus",
+  },
+  // Neptune: the other ice giant, no ground either. Its "ground" here is its core (see
+  // NEPTUNE_CORE_KM), nearly 20,000 km below the clouds. A flight there comes in just
+  // above them, and stays up; from there the − button goes down through them, a stop at a
+  // time, to the core.
+  neptune: {
+    id: "neptune",
+    name: "Neptune",
+    radiusKm: NEPTUNE_CORE_KM,
+    equatorKm: NEPTUNE_EQUATOR_KM,
+    poleKm: NEPTUNE_POLAR_KM,
+    companion: null,
+    moons: MOONS_OF.Neptune.map((m) => m.id),
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const v = A.HelioVector(A.Body.Neptune, t);
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: v.x - e.x, y: v.y - e.y, z: v.z - e.z };
+    },
+    axes: neptuneAxes,
+    albedo: 0.44, // (the clouds' top)
+    rock: [0.3, 0.3, 0.3], // (the core: lost in the white-hot glow round it, whatever it is)
+    clouds: NEPTUNE_CLOUDS,
+    // (Well short of where the Sun's pull outdoes Neptune's: 116 million km. Triton goes
+    // round 355,000 km out.) The stops: out among its moons, high over it, just above the
+    // clouds, into each of their decks, and on down to the core (see neptuneHeightNote in
+    // neptune.js).
+    heights: {
+      rise: NEPTUNE_CLOUDS.top + 100,
+      highest: 1000000,
+      glideEnd: NEPTUNE_CLOUDS.top + 120000,
+      leave: NEPTUNE_CLOUDS.top + 400,
+      arrive: NEPTUNE_CLOUDS.top + 100,
+      // (Each, km down from the top of the clouds: the last, a kilometre above the core.)
+      stops: [-200000, -30000, -2000, -100, 5, 50, 150, 300, 2000, 5000, 10000, 15000, NEPTUNE_CLOUDS.top - 1]
+        .map((down) => NEPTUNE_CLOUDS.top - down)
+        .reverse(),
+    },
+    day: { days: NEPTUNE_DAY_DAYS, stepHours: 0.1, markDays: 1 },
+    planet: "Neptune",
   },
   // Io: the innermost of Jupiter's big moons, a little bigger than the Moon, 422,000 km
   // from Jupiter's middle, going round every 42 hours. It keeps one face to Jupiter,
@@ -779,7 +828,7 @@ export const WORLDS = {
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth, Venus, Mars, Jupiter, Saturn, Uranus and Titan do; the Moon, Mercury and the other moons don't). */
+/** Whether a world has air (the Earth, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and Titan do; the Moon, Mercury and the other moons don't). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
@@ -794,7 +843,7 @@ export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.t
 /** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
-/** The giant planets you can go into (Jupiter, Saturn, Uranus): no ground, only air, squashed by their turning. */
+/** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */
 export const GIANTS = Object.keys(WORLDS).filter((w) => WORLDS[w].equatorKm);
 
 /** A world's name in a sentence: "the Earth", "the Moon", but "Mars", "Phobos", "Io". */
@@ -810,7 +859,7 @@ export const equatorKm = (world) => WORLDS[world].equatorKm ?? globeRadiusKm(wor
 /**
  * How far out from its mean size a world's surface is towards `d` (a J2000 direction
  * from its centre), in km: 0, but on Jupiter, squashed by its fast turning, 1,600 km
- * more over the equator and 3,000 km less over the poles (on Saturn, 2,000 and 3,900; on Uranus, 200 and 400).
+ * more over the equator and 3,000 km less over the poles (on Saturn, 2,000 and 3,900; on Uranus, 200 and 400; on Neptune, 140 and 280).
  * Heights are measured from there (see positionOn), so its cloud tops are at the same
  * height all round it.
  */

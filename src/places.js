@@ -23,6 +23,7 @@ import {
 } from "./marsmoons.js";
 import { MERCURY_SITES, mercuryPlaceName, mercurySiteAt } from "./mercury.js";
 import { MIMAS_SITES, mimasPlaceName, mimasSiteAt } from "./mimas.js";
+import { NEPTUNE_SITES, neptunePlaceName, neptuneSiteAt } from "./neptune.js";
 import { RHEA_SITES, rheaPlaceName, rheaSiteAt } from "./rhea.js";
 import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
 import { TETHYS_SITES, tethysPlaceName, tethysSiteAt } from "./tethys.js";
@@ -219,6 +220,22 @@ export const PLACES = {
     overhead: [
       { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("uranus", ms) },
       { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("uranus", ms) },
+    ],
+  },
+  // (Its map is Hubble's, of the tops of its clouds in 2026: the south, tipped towards the
+  // Sun now, with the far north, in the dark, filled in from the south.)
+  neptune: {
+    sites: NEPTUNE_SITES,
+    siteAt: neptuneSiteAt,
+    placeName: neptunePlaceName,
+    map: "textures/neptune.jpg",
+    search: "Search Neptune: Great Dark Spot, Scooter…",
+    mapName: "Map of Neptune’s clouds",
+    hint: "Click a dot to go over that place (the poles, where storms have been seen), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. It’s Hubble’s map of the tops of the clouds from 2026, when its bright clouds were few: they come and go, and the dark storms drift, so the storms’ dots are only along their tracks. The far north couldn’t be seen, and is filled in from the south. The shading shows where it is night right now: a day on Neptune lasts 16 hours, but north of about 70° N it’s a night that lasts until about 2046.",
+    describe: (s) => (s.year ? `${KINDS[s.kind]} · ${s.year}` : KINDS[s.kind]),
+    overhead: [
+      { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("neptune", ms) },
+      { name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("neptune", ms) },
     ],
   },
   // (Its map is the USGS's, from Galileo's and Voyager's pictures, with Galileo's colour.

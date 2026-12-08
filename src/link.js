@@ -12,7 +12,7 @@
 // Earth by hand, you're over somewhere else: `over` (lat,lon, as it was at the
 // take-off moment) and `spin` (degrees the view has turned about straight down).
 //
-// `body` is the world you’re standing on (earth, moon, mercury, venus, mars, phobos, deimos, jupiter, io, europa, ganymede, callisto, saturn, mimas, enceladus, tethys, dione, rhea, titan, iapetus, uranus, miranda, ariel, umbriel, titania or oberon), so
+// `body` is the world you’re standing on (earth, moon, mercury, venus, mars, phobos, deimos, jupiter, io, europa, ganymede, callisto, saturn, mimas, enceladus, tethys, dione, rhea, titan, iapetus, uranus, miranda, ariel, umbriel, titania, oberon or neptune), so
 // lat/lon mean the same thing on any of them. There they're its own; `home` (lat,lon) is your
 // place on the Earth, whose time zone (`tz`) the clock keeps, and where going
 // back to the Earth takes you. Up above the Moon or Mercury, `up`, `from`, `over` and `spin` work as above the
