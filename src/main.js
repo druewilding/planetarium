@@ -417,7 +417,7 @@ async function main() {
   scene.add(mercuryGlobe.mesh);
   const marsGlobe = createEarth(shared, glsl, { world: "mars" });
   scene.add(marsGlobe.mesh);
-  // The planets' moons you can stand on (Phobos and Deimos, taken as round, Io, Europa)
+  // The planets' moons you can stand on (Phobos and Deimos, taken as round, and Jupiter's big four)
   // seen from above them. (Standing on one, its planet is the globe in the sky, so its
   // map's wanted too.)
   const moonGlobes = Object.fromEntries(MOON_WORLDS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
@@ -1976,7 +1976,7 @@ async function main() {
       const c = WORLDS.mars.centre(clock.ms);
       aim(marsGlobe, "mars", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
     }
-    // A planet's moon below you, up above it (Phobos, Deimos, Io, Europa): in its planet's shadow
+    // A planet's moon below you, up above it (Phobos, Deimos, Jupiter's big four): in its planet's shadow
     // now and then, and on its side facing the planet, lit by it.
     for (const id of MOON_WORLDS) {
       const g = globes[id];

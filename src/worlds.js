@@ -1,6 +1,6 @@
 // The worlds you can stand on: the Earth, the Moon, Mercury, Venus, Mars, Mars's
-// little moons, Phobos and Deimos, Jupiter (or rather, in it), and its moons Io and
-// Europa. Each has a centre (in
+// little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
+// Io, Europa, Ganymede and Callisto. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -11,20 +11,25 @@
 // longitudes too, as MESSENGER's, Magellan's and Viking's maps have them. On Phobos and
 // Deimos, 0° N 0° E is the middle of the side that faces Mars, with east longitudes. On
 // Jupiter, east longitudes too, in a frame turning with the Great Red Spot (see
-// jupiterAxes). On Io and Europa, as on Phobos: 0° N 0° E faces Jupiter, with east
-// longitudes (the IAU's gazetteer gives theirs in west longitudes: here they're
-// turned round).
+// jupiterAxes). On Jupiter's moons, as on Phobos: 0° N 0° E faces Jupiter, with east
+// longitudes (the IAU's gazetteer gives all four big moons' in west longitudes: here
+// they're turned round. Its downloadable files for Ganymede and Callisto are already
+// in east longitudes, from 0° to 360°).
 
 import { Matrix4 } from "three";
 
 import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
 import { VENUS_CLOUDS } from "./clouds.js";
 import {
+  CALLISTO_DAY_DAYS,
+  CALLISTO_RADIUS_KM,
   DEIMOS_DAY_DAYS,
   DEIMOS_RADIUS_KM,
   EARTH_RADIUS_KM,
   EUROPA_DAY_DAYS,
   EUROPA_RADIUS_KM,
+  GANYMEDE_DAY_DAYS,
+  GANYMEDE_RADIUS_KM,
   IO_DAY_DAYS,
   IO_RADIUS_KM,
   JUPITER_CORE_KM,
@@ -369,6 +374,43 @@ export const WORLDS = {
     heights: { rise: 5000, highest: 10000, glideEnd: 3000, leave: 100 },
     day: { days: EUROPA_DAY_DAYS, stepHours: 0.5, markDays: 1 },
   },
+  // Ganymede: the third, the biggest moon in the Solar System, 1,070,000 km from
+  // Jupiter's middle, going round in a week. Jupiter hangs 7½° across over the side
+  // facing it. Like Europa's, its ice sends up a whiff of oxygen: no air.
+  ganymede: {
+    id: "ganymede",
+    name: "Ganymede",
+    radiusKm: GANYMEDE_RADIUS_KM,
+    companion: null,
+    orbits: "Jupiter",
+    satellite: "Ganymede",
+    centre: (ms) => moonCentre("Ganymede", "jupiter", ms),
+    axes: (ms) => lockedAxes("Ganymede", ms),
+    airless: true,
+    albedo: 0.43,
+    rock: [0.45, 0.42, 0.38], // (dark old ice and paler grooved bands, a brownish grey: see its map)
+    // (Short of where Jupiter's pull outdoes its own, about 32,000 km out from its middle.)
+    heights: { rise: 5000, highest: 20000, glideEnd: 3000, leave: 100 },
+    day: { days: GANYMEDE_DAY_DAYS, stepHours: 1, markDays: 1 },
+  },
+  // Callisto: the outermost, 1,883,000 km from Jupiter's middle, going round in 17
+  // days. Jupiter hangs 4° across over the side facing it. No air to speak of.
+  callisto: {
+    id: "callisto",
+    name: "Callisto",
+    radiusKm: CALLISTO_RADIUS_KM,
+    companion: null,
+    orbits: "Jupiter",
+    satellite: "Callisto",
+    centre: (ms) => moonCentre("Callisto", "jupiter", ms),
+    axes: (ms) => lockedAxes("Callisto", ms),
+    airless: true,
+    albedo: 0.22,
+    rock: [0.24, 0.22, 0.19], // (dark, dusty, brownish, with bright crater rims: see its map)
+    // (Short of where Jupiter's pull outdoes its own, about 50,000 km out from its middle.)
+    heights: { rise: 5000, highest: 30000, glideEnd: 3000, leave: 100 },
+    day: { days: CALLISTO_DAY_DAYS, stepHours: 1, markDays: 1 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
@@ -383,10 +425,10 @@ export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
  */
 export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
 
-/** A moon of a planet you can stand on (Phobos, Deimos, Io, Europa): the planet it goes round's world ("mars"), or null. */
+/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
 
-/** The worlds that are a planet's moons (Phobos, Deimos, Io, Europa). */
+/** The worlds that are a planet's moons (Phobos, Deimos, Io, Europa, Ganymede, Callisto). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
 /** A world's name in a sentence: "the Earth", "the Moon", but "Mars", "Phobos", "Io". */

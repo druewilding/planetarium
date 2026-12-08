@@ -47,3 +47,13 @@ export const IO_DAY_DAYS = 1.769861; // (42 hours 29 minutes)
 // keeps one face to Jupiter too, going round in 3 days 13 hours.
 export const EUROPA_RADIUS_KM = 1560.8;
 export const EUROPA_DAY_DAYS = 3.554094; // (3 days 13 hours 18 minutes)
+
+// Ganymede, the third: the biggest moon in the Solar System, bigger than Mercury. It
+// keeps one face to Jupiter, going round in 7 days 3¾ hours.
+export const GANYMEDE_RADIUS_KM = 2634.1;
+export const GANYMEDE_DAY_DAYS = 7.166387; // (7 days 4 hours)
+
+// Callisto, the outermost: nearly as big as Mercury, and the most cratered world known.
+// It keeps one face to Jupiter too, going round in 16 days 16 hours.
+export const CALLISTO_RADIUS_KM = 2410.3;
+export const CALLISTO_DAY_DAYS = 16.753553; // (16 days 18 hours)
