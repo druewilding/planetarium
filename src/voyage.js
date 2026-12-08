@@ -123,6 +123,25 @@ export function enlargedOnArrival(radii, scale, endRadii, startRadii = Infinity)
   return scale ** (x * x * (3 - 2 * x));
 }
 
+// From a moon to its own planet, the glide ends at most this share of the way out to where
+// you set off, nearer the planet than the moon (see glideEndKm).
+const MOON_TO_PLANET_END = 0.7;
+
+/**
+ * How high over the world `to` a glide there from `from` ends (km, over its `radiusKm`), when
+ * you set off `outKm` from its centre: its usual `glideEnd`, or, from one of its own moons,
+ * if that's no nearer it than the moon, 70% of the way out to you. (Uranus's usual end, 120,000 km over its clouds, is further out
+ * than Miranda goes round, and Saturn's further than Mimas, Enceladus and Tethys: going
+ * there, you'd head out through the moon you're leaving, and come back in past it.)
+ */
+export function glideEndKm(from, to, outKm) {
+  const usual = WORLDS[to].heights.glideEnd;
+  const R = WORLDS[to].radiusKm;
+  // (From Phobos, Mars's usual end is nearer it already.)
+  if (WORLDS[from].orbits?.toLowerCase() !== to || R + usual < outKm) return usual;
+  return MOON_TO_PLANET_END * outKm - R;
+}
+
 /** Where the trip ends at the instant `ms` (J2000, AU, from the Earth's centre). */
 function endOf({ to, toKm }, ms) {
   return to.pos ?? positionOn(to.world, to.lat, to.lon, ms, toKm);

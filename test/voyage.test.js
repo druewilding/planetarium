@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 
 import { A, AU_KM } from "../src/astro.js";
 import { craftAt, orbitsFrom, pathOrbit } from "../src/spacecraft.js";
-import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, GLOBE_WITHIN, leavingRate } from "../src/voyage.js";
+import {
+  changeOverRadii,
+  enlargedOnArrival,
+  glide,
+  GLIDE_SECONDS,
+  glideEndKm,
+  GLOBE_WITHIN,
+  leavingRate,
+} from "../src/voyage.js";
 import { placeUnder, positionOn, WORLDS } from "../src/worlds.js";
 
 const MS = Date.parse("2026-11-28T20:00:00Z");
@@ -334,5 +342,44 @@ describe("straight to a spacecraft", () => {
         for (let i = 0; i <= 200; i++) expect(km(glide(t, i / 200, ms).pos, EARTH)).toBeGreaterThan(6600);
       }
     }
+  });
+});
+
+describe("from a moon to its own planet", () => {
+  const ms = Date.parse("2026-12-08T17:15:00Z");
+  /** The glide from high over the middle of the moon's side facing its planet, down to its planet. */
+  const tripFrom = (moon) => {
+    const planet = WORLDS[moon].orbits.toLowerCase();
+    const km = WORLDS[moon].heights.leave;
+    const start = positionOn(moon, 0, 0, ms, km);
+    const under = placeUnder(planet, start, ms);
+    const toKm = glideEndKm(
+      moon,
+      planet,
+      Math.hypot(...["x", "y", "z"].map((k) => start[k] - WORLDS[planet].centre(ms)[k])) * AU_KM
+    );
+    return { from: { world: moon, lat: 0, lon: 0 }, to: { world: planet, lat: under.lat, lon: under.lon }, km, toKm };
+  };
+
+  it("heads straight in, never back through the moon you left (Miranda, Mimas, Enceladus, Tethys)", () => {
+    for (const moon of ["miranda", "mimas", "enceladus", "tethys", "ariel", "titan"]) {
+      const trip = tripFrom(moon);
+      const planet = trip.to.world;
+      let last = Infinity;
+      for (let t = 0; t <= 1; t += 0.01) {
+        const { pos } = glide(trip, t, ms);
+        // (Never nearer the moon than where you set off, and always nearer the planet.)
+        expect(km(pos, WORLDS[moon].centre(ms))).toBeGreaterThan(WORLDS[moon].radiusKm + trip.km * 0.99);
+        const out = km(pos, WORLDS[planet].centre(ms));
+        expect(out).toBeLessThanOrEqual(last + 1);
+        last = out;
+      }
+    }
+  });
+
+  it("ends where it always has from Phobos, and to a planet from anywhere else", () => {
+    expect(glideEndKm("phobos", "mars", 9378)).toBe(WORLDS.mars.heights.glideEnd);
+    expect(glideEndKm("earth", "uranus", 3e9)).toBe(WORLDS.uranus.heights.glideEnd);
+    expect(glideEndKm("miranda", "uranus", 129848)).toBeCloseTo(0.7 * 129848 - WORLDS.uranus.radiusKm, 3);
   });
 });
