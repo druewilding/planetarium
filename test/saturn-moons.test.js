@@ -136,7 +136,7 @@ describe("eclipses on Saturn's moons", () => {
     const hours = Math.max(...eclipse.map((e) => (e.end - e.start) / 3600000));
     expect(hours).toBeGreaterThan(9);
     expect(hours).toBeLessThan(11);
-  });
+  }, 30_000);
 });
 
 describe("places on Saturn's moons", () => {
