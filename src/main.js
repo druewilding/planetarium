@@ -29,9 +29,10 @@ import { PLACES } from "./places.js";
 import { planetFrom, planetshineLux } from "./planetshine.js";
 import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
 import { approachPoint, approachShare, arrivalView, rideFrame } from "./ride.js";
+import { ringCrossing, ringPartAt, ringProfile } from "./rings.js";
 import {
+  ECLIPSE_SEEN,
   glare,
-  JUPITER_MOONS,
   MOON_REACH_KM,
   moonOffset,
   MOONS_OF,
@@ -39,6 +40,7 @@ import {
   SATELLITES,
   sunLeftByMoons,
 } from "./satellites.js";
+import { overSaturn, saturnDepthText, saturnHeightNote } from "./saturn.js";
 import {
   ATMOSPHERES,
   averageSkyLuminance,
@@ -60,6 +62,7 @@ import { createOrbits } from "./scene/orbits.js";
 import { createOverlays } from "./scene/overlays.js";
 import { createPlanetDiscs, discExtent } from "./scene/planets.js";
 import { createPlanetPoints, createPointsMaterial, createStars } from "./scene/points.js";
+import { createRings, setRingProfile } from "./scene/rings.js";
 import { pathOn, towardsFrom } from "./sites.js";
 import {
   craftAt,
@@ -108,6 +111,7 @@ import {
   alongGreatCircle,
   carriedRound,
   equatorKm,
+  GIANTS,
   globeRadiusKm,
   hasAir,
   isPlanetWorld,
@@ -423,9 +427,23 @@ async function main() {
   // map's wanted too.)
   const moonGlobes = Object.fromEntries(MOON_WORLDS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
   for (const g of Object.values(moonGlobes)) scene.add(g.mesh);
-  // Jupiter seen from above: the top of its clouds, from Hubble's map.
-  const jupiterGlobe = createEarth(shared, glsl, { world: "jupiter" });
-  scene.add(jupiterGlobe.mesh);
+  // Jupiter and Saturn seen from above: the tops of their clouds, from Hubble's maps.
+  const giantGlobes = Object.fromEntries(GIANTS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
+  for (const g of Object.values(giantGlobes)) scene.add(g.mesh);
+  // Saturn's rings close up (see scene/rings.js), and their profile, once it's in.
+  const saturnRings = createRings(shared, glsl, {
+    equatorKm: WORLDS.saturn.equatorKm,
+    squash: WORLDS.saturn.poleKm / WORLDS.saturn.equatorKm,
+  });
+  scene.add(saturnRings.mesh);
+  let rings = null; // (see ringProfile in rings.js)
+  fetch("data/saturn-rings.json")
+    .then((r) => r.json())
+    .then((json) => {
+      rings = ringProfile(json);
+      setRingProfile(rings);
+    })
+    .catch((err) => console.warn("Couldn’t load the profile of Saturn’s rings", err));
   const worldMaps = {}; // world → the promise of its map
   /** Load the map of a world whose map isn't in yet (Mercury's, Mars's…): any other, nothing. */
   function loadWorldMap(to) {
@@ -433,7 +451,7 @@ async function main() {
     const g = {
       mercury: mercuryGlobe,
       mars: marsGlobe,
-      jupiter: jupiterGlobe,
+      ...giantGlobes,
       ...moonGlobes,
     }[to];
     if (!g) return;
@@ -593,6 +611,12 @@ async function main() {
   const airless = () => !hasAir(world);
   /** Venus's clouds (see clouds.js), on a world wrapped in them, or null. */
   const clouds = () => WORLDS[world].clouds ?? null;
+  /** A giant planet, with no ground (Jupiter, Saturn): heights over it are from its core, far below its clouds. */
+  const giant = (w) => GIANTS.includes(w);
+  /** Where you are over a giant planet, in words: "60 km above the clouds", "At the core". */
+  const DEPTH_TEXT = { jupiter: jupiterDepthText, saturn: saturnDepthText };
+  /** A place name for after "over": "the Great Red Spot", "the Hexagon", or as it is elsewhere. */
+  const overPlace = (w, name) => ({ jupiter: overJupiter, saturn: overSaturn })[w]?.(name) ?? name;
   // Under Venus's clouds (0 out of them, 1 deep in): the sky's lines and names fade to
   // a ghost, and the stars' names go, so it feels like the overcast it is (see frame).
   let cloudVeil = 0;
@@ -661,18 +685,31 @@ async function main() {
     const a = dir.angleTo(p.dir);
     return a > 1e-6 && a < shownRadius(p); // (as drawn: true to size, see shownRadius)
   }
-  /** On a world whose moons can cover part of the Sun (Mars, or Phobos), take that out of its light. */
+  /**
+   * On a world whose moons can cover part of the Sun (Mars, or Phobos), take that out of
+   * its light; and by Saturn, under its rings' shadow, what they take out of it.
+   */
   function moonsOverSun(s) {
     const w = WORLDS[s.world];
     const planet = w?.moons ? w.planet : w?.orbits;
     if (planet) s.sun.visibleFraction *= sunLeftByMoons(s, planet);
+    const p = planet && WORLDS[planet.toLowerCase()]?.rings ? s.planets.find((x) => x.id === planet) : null;
+    if (p && rings) {
+      const you = p.vecAU.clone().multiplyScalar(-AU_KM);
+      const crossing = ringCrossing(rings, you, s.sun.trueDir, planetPole(planet, s));
+      // (For the Sun's card: which ring it's behind, and how much gets through.)
+      if (crossing && crossing.through < 0.999) {
+        s.sun.visibleFraction *= crossing.through;
+        s.sun.behindRings = { part: ringPartAt(crossing.rKm)?.name ?? "rings", through: crossing.through };
+      }
+    }
     return s;
   }
   /** Standing on another world, for computeSky: where you are, and your horizon. */
   const worldGroundFrame = new THREE.Matrix4();
-  function onWorldGround(ms = clock.ms, spot = worldSpot) {
+  function onWorldGround(ms = clock.ms, spot = worldSpot, km = EYE_KM) {
     return {
-      posAU: positionOn(world, spot.lat, spot.lon, ms, EYE_KM),
+      posAU: positionOn(world, spot.lat, spot.lon, ms, km),
       eqjToWorld: surfaceFrame(world, spot.lat, spot.lon, ms, worldGroundFrame),
       air: 0,
       world,
@@ -923,10 +960,14 @@ async function main() {
   // your spot on the ground.
   let groundSky = null;
   function skyFromGround() {
-    if (!isAloft()) return sky;
+    // (In a giant planet's air, where you are: there's no ground to stand on but its core,
+    // far below, and from Saturn's clouds its rings' shadow is somewhere else.)
+    if (!isAloft() || (giant(world) && carriedRound(world, aloft.km))) return sky;
     const spot = here();
     if (groundSky?.ms !== clock.ms || groundSky.spot !== spot || groundSky.craftWanted !== craftWanted()) {
-      const above = offEarth() ? onWorldGround(clock.ms, spot) : null;
+      // (Over a giant planet, from the top of its clouds.)
+      const km = giant(world) ? WORLDS[world].clouds.top : EYE_KM;
+      const above = offEarth() ? onWorldGround(clock.ms, spot, km) : null;
       groundSky = { ...moonsOverSun(computeSky(clock.ms, loc, above)), spot, craftWanted: craftWanted() };
       const { from, air } = craftViewpoint(above);
       groundSky.spacecraft = spacecraftIn(groundSky, from, air);
@@ -1696,7 +1737,7 @@ async function main() {
     // (Down through Venus's clouds: where you're heading.)
     const c = clouds();
     if (c && to < heights().stops.at(-1) * 1.001)
-      showToast({ venus: heightNote, jupiter: jupiterHeightNote }[world](to), 6000);
+      showToast({ venus: heightNote, jupiter: jupiterHeightNote, saturn: saturnHeightNote }[world](to), 6000);
   }
   riseBtn.addEventListener("click", () => (isAloft() ? comeDown() : riseUp()));
   $("alt-up").addEventListener("click", () => changeHeight(true));
@@ -1807,7 +1848,7 @@ async function main() {
     if (isAloft())
       showToast(
         clouds()
-          ? `You’re just above the clouds of ${theWorld(v.to)}, over ${v.to === "jupiter" ? overJupiter(worldSpot.name) : worldSpot.name}. Go down into them with −, or Land to go right down to ${v.to === "jupiter" ? "the core, 60,000 km below" : "the ground"}. The clock still keeps the time back home in ${loc.name}.`
+          ? `You’re just above the clouds of ${theWorld(v.to)}, over ${overPlace(v.to, worldSpot.name)}. Go down into them with −, or Land to go right down to ${giant(v.to) ? `the core, ${kmText(WORLDS[v.to].clouds.top)} below` : "the ground"}. The clock still keeps the time back home in ${loc.name}.`
           : `You’re high above ${theWorld(v.to)}, over ${worldSpot.name}. Go lower with −, or Land to go right down to the ground. The clock still keeps the time back home in ${loc.name}.`,
         10000
       );
@@ -1829,7 +1870,7 @@ async function main() {
     mercury: mercuryGlobe,
     venus: venusGlobe,
     mars: marsGlobe,
-    jupiter: jupiterGlobe,
+    ...giantGlobes,
     ...moonGlobes,
   };
   const globe = () => globes[world];
@@ -1902,7 +1943,7 @@ async function main() {
       globeTurn.makeBasis(toVector3(x), toVector3(y), toVector3(z)).premultiply(frame);
       toGlobe.setFromMatrix4(globeTurn).transpose();
       const sunPos = rel(sun).applyMatrix4(frame).multiplyScalar(inRadii);
-      g.update({
+      const params = {
         earthDir: fromYou.clone().applyMatrix4(frame).normalize(),
         heightRadii: fromYou.length() * inRadii - 1,
         trueHeight: fromYou.length() * inRadii - 1,
@@ -1917,7 +1958,9 @@ async function main() {
         ...extra,
         // (On the way to it, drawn as big as it's shown: as if nearer, as the Earth from the Moon.)
         ...(ahead?.id === id ? { heightRadii: 1 / Math.sin(ahead.shown) - 1 } : {}),
-      });
+      };
+      g.update(params);
+      return params;
     }
     // The Earth: below you, up above it, or in the sky, from the Moon.
     // (From Mercury it's a point of light, drawn with the planets: see farPoints.)
@@ -2018,33 +2061,46 @@ async function main() {
         }
       );
     }
-    // Jupiter's clouds below you, up above them: as Venus's, with its big moons' shadows on
-    // them. (Or, from Io, overhead, true to size, 19° across.)
-    const jupiterAbove = planetAbove(world) === "jupiter";
-    jupiterGlobe.mesh.visible =
-      (world === "jupiter" && isAloft() && aloft.km > WORLDS.jupiter.clouds.top) || jupiterAbove || fadingIn("jupiter");
-    if (jupiterGlobe.mesh.visible) {
-      const bright = WORLDS.jupiter.albedo / WORLDS.moon.albedo;
+    // Jupiter's or Saturn's clouds below you, up above them: as Venus's, with its big moons'
+    // shadows on them. (Or, from Io, Jupiter overhead, true to size, 19° across.) And
+    // Saturn's rings round it, with their shadow on its clouds.
+    saturnRings.mesh.visible = false;
+    for (const id of GIANTS) {
+      const g = giantGlobes[id];
+      const above = planetAbove(world) === id;
+      g.mesh.visible = (world === id && isAloft() && aloft.km > WORLDS[id].clouds.top) || above || fadingIn(id);
+      if (!g.mesh.visible) continue;
+      const bright = WORLDS[id].albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
-      const c = WORLDS.jupiter.centre(clock.ms);
-      const inRadii = AU_KM / equatorKm("jupiter");
-      const casters = JUPITER_MOONS.map((m) => ({
+      const c = WORLDS[id].centre(clock.ms);
+      const inRadii = AU_KM / equatorKm(id);
+      // (Its moons, in its equator's radii: the four biggest cast their shadows on it, and
+      // any of them can be in front of the rings.)
+      const moons = MOONS_OF[WORLDS[id].planet].map((m) => ({
         pos: toVector3(moonOffset(m.id, clock.ms).pos).applyMatrix4(frame).multiplyScalar(inRadii),
-        radius: m.radiusKm / equatorKm("jupiter"),
+        radius: (m.radiusKm * (m.id.toLowerCase() === world ? 1 : bodyScale())) / equatorKm(id),
       }));
-      aim(
-        jupiterGlobe,
-        "jupiter",
+      const casters = moons
+        .map((m, i) => ({ ...m, radius: MOONS_OF[WORLDS[id].planet][i].radiusKm / equatorKm(id) }))
+        .sort((a, b) => b.radius - a.radius)
+        .slice(0, 4);
+      const params = aim(
+        g,
+        id,
         c,
         { x: 0, y: 0, z: 0 },
         {
           sunE: sky.sun.illuminance,
-          airGlow: jupiterAbove ? 0 : airGlow,
+          airGlow: above ? 0 : airGlow,
           local,
-          starlit: WORLDS.jupiter.clouds.starlit,
+          starlit: WORLDS[id].clouds.starlit,
           casters,
         }
       );
+      if (WORLDS[id].rings) {
+        saturnRings.mesh.visible = true;
+        saturnRings.update({ ...params, moons: ahead?.id === id ? [] : moons });
+      }
     }
   }
 
@@ -2105,8 +2161,8 @@ async function main() {
     return sky.earth.dir.clone().addScaledVector(dir.sub(sky.earth.dir), k).normalize();
   }
 
-  /** How high you are: over Jupiter, above or below the top of its clouds (its core's 60,000 km below them). */
-  const altitudeText = (km) => (world === "jupiter" ? jupiterDepthText(km) : `${kmText(km)} up`);
+  /** How high you are: over Jupiter or Saturn, above or below the top of its clouds (its core's far below them). */
+  const altitudeText = (km) => (giant(world) ? DEPTH_TEXT[world](km) : `${kmText(km)} up`);
 
   /** Where you are, from the Earth's centre (J2000, AU): up above it, on another world, or on the ground. */
   function youFromEarth() {
@@ -2373,8 +2429,8 @@ async function main() {
     const from = riding
       ? theName(riding)
       : isAloft()
-        ? world === "jupiter"
-          ? `${altitudeText(aloft.tween?.to ?? aloft.km).toLowerCase()} of Jupiter, over ${overJupiter(worldSpot.name)}`
+        ? giant(world)
+          ? `${altitudeText(aloft.tween?.to ?? aloft.km).toLowerCase()} of ${theWorld(world)}, over ${overPlace(world, worldSpot.name)}`
           : `${altitudeText(aloft.tween?.to ?? aloft.km).replace(" up", "")} above ${offEarth() ? `${worldSpot.name} on ${theWorld(world)}` : loc.name}`
         : place;
     const what = selection
@@ -3934,13 +3990,15 @@ async function main() {
     // it, faint moonlight scattered near the horizon shows as a grey glowing band.
     exposure = 0.7 / (adapt + 0.5);
     // A solar eclipse you can see: offer the glasses. Once on, they stay on until you take them off.
-    const eclipseUp = sky.sun.visibleFraction < 1 && sky.sun.alt > -1 && !sunThrough;
+    // (Not for Saturn's rings dimming it: nothing's taking a bite out of its disc. See moonsOverSun.)
+    const uncovered = sky.sun.visibleFraction / (sky.sun.behindRings?.through ?? 1);
+    const eclipseUp = uncovered < 1 - ECLIPSE_SEEN && sky.sun.alt > -1 && !sunThrough;
     const offerGlasses = eclipseUp || glasses;
     if (glassesBtn.hidden === offerGlasses) glassesBtn.hidden = !offerGlasses;
     // In totality the glasses show nothing at all: it's the one time to take them off.
     const glassesText = !glasses
       ? "Eclipse glasses"
-      : sky.sun.visibleFraction < 1e-4
+      : uncovered < 1e-4
         ? "Totality! Take them off"
         : "Take glasses off";
     if (glassesLabel.textContent !== glassesText) glassesLabel.textContent = glassesText;

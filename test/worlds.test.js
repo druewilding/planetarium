@@ -194,8 +194,8 @@ describe("going round to the exact opposite place", () => {
 
 describe("isWorld", () => {
   it("knows the worlds, and only them: not anything else a link might say", () => {
-    for (const id of ["earth", "moon", "mercury", "venus", "mars", "jupiter"]) expect(isWorld(id)).toBe(true);
-    for (const id of ["saturn", "constructor", "__proto__", "toString", "", undefined, null]) {
+    for (const id of ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn"]) expect(isWorld(id)).toBe(true);
+    for (const id of ["uranus", "constructor", "__proto__", "toString", "", undefined, null]) {
       expect(isWorld(id)).toBe(false);
       expect(isPlanetWorld(id)).toBe(false);
     }

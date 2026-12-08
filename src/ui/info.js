@@ -9,6 +9,8 @@ import {
   JUPITER_POLAR_KM,
   MARS_RADIUS_KM,
   MERCURY_RADIUS_KM,
+  SATURN_EQUATOR_KM,
+  SATURN_POLAR_KM,
   VENUS_RADIUS_KM,
 } from "../constants.js";
 import {
@@ -33,7 +35,6 @@ import {
   jupiterBand,
   jupiterDepthText,
 } from "../jupiter.js";
-import { belowTops, pressureAt, temperatureAt } from "../jupiterair.js";
 import { describeSky } from "../lightpollution.js";
 import {
   earthFrom,
@@ -66,6 +67,7 @@ import {
 import { PLACES } from "../places.js";
 import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
 import {
+  ECLIPSE_SEEN,
   fromTheMoon,
   glare,
   moonEventsBetween,
@@ -75,6 +77,16 @@ import {
   nextMoonEvents,
   SATELLITES,
 } from "../satellites.js";
+import {
+  SATURN_APHELION_MKM,
+  SATURN_DAY_DAYS,
+  SATURN_FACTS,
+  SATURN_PERIHELION_MKM,
+  SATURN_SPIN_DAYS,
+  SATURN_YEAR_DAYS,
+  saturnBand,
+  saturnDepthText,
+} from "../saturn.js";
 import { seasonAt } from "../season.js";
 import { distanceOn, formatLatLon, riseSetOn, towardsFrom } from "../sites.js";
 import { bodyPosition, distanceAU, LIGHT_SPEED_KM_S, LIGHT_YEAR_AU, LIGHT_YEAR_KM, starPosition } from "../space.js";
@@ -430,8 +442,9 @@ export function createInfo({
     // (Phobos turns once in under eight hours, Deimos in 30.)
     phobos: { days: 0.5, stepHours: 0.04 },
     deimos: { days: 2, stepHours: 0.15 },
-    // (Jupiter turns in under ten hours.)
+    // (Jupiter turns in under ten hours, Saturn in under eleven.)
     jupiter: { days: 1, stepHours: 0.1 },
+    saturn: { days: 1, stepHours: 0.1 },
     // (Io turns once in 42 hours.)
     io: { days: 2, stepHours: 0.1 },
     // (Europa in three and a half days, Ganymede in a week, Callisto in 17 days.)
@@ -442,9 +455,10 @@ export function createInfo({
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
   // From Jupiter, its moons rise every 10 to 13 hours, as it turns under them (Amalthea, the
-  // nearest, going round nearly as fast as it turns, every two and a half days).
+  // nearest, going round nearly as fast as it turns, every two and a half days); from
+  // Saturn, every 11 to 16 hours.
   const MOON_SEARCH = { Phobos: { days: 1, stepHours: 0.25 }, Deimos: { days: 6, stepHours: 1 } };
-  const JUPITER_MOON_SEARCH = { days: 3, stepHours: 0.1 };
+  const GIANT_MOON_SEARCH = { days: 3, stepHours: 0.1 };
   // And each from the other: one rises about every 10 hours. From Io, the others rise
   // every 16 hours (Amalthea, going round faster) to three and a half days (Europa);
   // from Europa, up to every seven days (Ganymede); from Ganymede and Callisto, up to
@@ -457,8 +471,8 @@ export function createInfo({
     ganymede: { days: 14, stepHours: 0.3 },
     callisto: { days: 14, stepHours: 0.3 },
   };
-  /** Where you are in Jupiter: "60 km above the clouds", "150 km below the clouds", "At the core". */
-  const depthText = (s) => jupiterDepthText(s.heightKm ?? 0);
+  /** Where you are in Jupiter or Saturn: "60 km above the clouds", "150 km below the clouds", "At the core". */
+  const depthText = (s, world = s.standingOn) => GIANT[world].depthText(s.heightKm ?? 0);
   /** The planet you're on, or whose moon you're on: "Mars", "Jupiter" (or null). */
   const planetOf = (s) => WORLDS[s.standingOn].planet ?? WORLDS[s.standingOn].orbits ?? null;
   /** The world you'd stand on, for one of the planets' moons ("Phobos" → "phobos"), if you can. */
@@ -890,7 +904,7 @@ export function createInfo({
   function sunOnPlanet(s, full) {
     if (s.standingOn === "venus") return sunOnVenus(s, full);
     if (s.standingOn === "mars") return sunOnMars(s, full);
-    if (s.standingOn === "jupiter") return sunOnJupiter(s, full);
+    if (GIANT[s.standingOn]) return sunOnGiant(s, full);
     if (planetAbove(s.standingOn)) return sunOnMoonWorld(s, full);
     let html = `<dl>${position(s.sky.sun, null)}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
     if (!full) return html;
@@ -955,15 +969,24 @@ export function createInfo({
     <p class="note">Now and then Phobos crosses the Sun, a dark, lumpy shape taking a bite out of it for about half a minute: the rovers have filmed it.</p></div>`;
     return html;
   }
-  /** The Sun from Jupiter: a fifth as wide as from home, and now and then hidden by one of its big moons. */
-  function sunOnJupiter(s, full) {
+  /**
+   * The Sun from Jupiter or Saturn: a fifth or a tenth as wide as from home, now and then
+   * hidden by one of its moons, and from Saturn, under its rings' shadow, dimmed by them.
+   */
+  function sunOnGiant(s, full) {
     const sun = s.sky.sun;
-    const covered = 1 - sun.visibleFraction;
+    const g = GIANT[s.standingOn];
+    const ring = sun.behindRings;
+    const covered = 1 - sun.visibleFraction / (ring?.through ?? 1); // (by moons)
     const eclipseRow =
-      covered > 0 && sun.alt > -1
-        ? `<dt>Eclipse</dt><dd>${covered > 0.995 ? "Total" : `${(covered * 100).toFixed(0)}% covered`}, by ${moonOverSun(s)}</dd>`
+      covered > ECLIPSE_SEEN && sun.alt > -1
+        ? `<dt>Eclipse</dt><dd>${covered > 0.995 ? "Total" : `${pct(covered)} covered`}, by ${moonOverSun(s)}</dd>`
         : "";
-    let html = `<dl>${position(sun, null)}${eclipseRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
+    const ringRow =
+      ring && sun.alt > -1
+        ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by the ${ring.part}` : `The ${ring.part}: ${pct(ring.through)} of its light gets through`}</dd>`
+        : "";
+    let html = `<dl>${position(sun, null)}${eclipseRow}${ringRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
     if (!full) return html;
     const f = fromYou(s).sun;
     const k = sunCloser(s);
@@ -973,11 +996,12 @@ export function createInfo({
       <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
       <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 60).toFixed(1)}′ · ${Math.round(k * 100)}% as wide as from the Earth</dd>
       <dt>Sunshine</dt><dd>${(k * k * 100).toFixed(1)}% as bright as on the Earth, above the clouds</dd>
-      <dt>A day here</dt><dd>${hoursText(JUPITER_DAY_DAYS)}, sunrise to sunrise</dd>
+      <dt>A day here</dt><dd>${hoursText(g.dayDays)}, sunrise to sunrise</dd>
     </dl>
-    <p class="note">How a day works here: Jupiter turns faster than any other planet, once in ${hoursText(JUPITER_SPIN_DAYS)}, so the Sun crosses the sky in under five hours. It’s hardly tilted (${JUPITER_FACTS.tilt}°), so there are no seasons to speak of. A year here is nearly 12 of ours.</p>
-    <p class="note">From here the Sun is a small, dazzling disc, a fifth as wide as from home, and its light is 27 times fainter: still far brighter than the full Moon, and too bright to look at. Its four big moons often cross in front of it, and each of them looks wider than the Sun from here, so where their shadows fall on the clouds (black dots, easy to see from the Earth in a small telescope), the Sun is in total eclipse.</p>
-    <p class="note">Below the clouds, the sunlight soon gives out: by 150 km down it’s dark, and deeper still, the only light is the glow of the hot air itself.</p></div>`;
+    ${g
+      .sunNotes()
+      .map((n) => `<p class="note">${n}</p>`)
+      .join("\n    ")}</div>`;
     return html;
   }
 
@@ -1026,6 +1050,75 @@ export function createInfo({
     const min = Math.round(days * 1440);
     return min % 60 ? `${Math.floor(min / 60)} hours ${min % 60} minutes` : `${min / 60} hours`;
   };
+
+  // The giant planets you can go into, for their cards (see giantUnderfoot, sunOnGiant).
+  const GIANT = {
+    jupiter: {
+      name: "Jupiter",
+      body: Body.Jupiter,
+      band: jupiterBand,
+      depthText: jupiterDepthText,
+      clouds: WORLDS.jupiter.clouds,
+      equatorKm: JUPITER_EQUATOR_KM,
+      polarKm: JUPITER_POLAR_KM,
+      earths: 11,
+      weighs: "318 times as much as the Earth: more than all the other planets put together, twice over",
+      gravity: `About ${JUPITER_FACTS.gravity} times the Earth’s, at the clouds`,
+      air: "Hydrogen, with a seventh helium, all the way down",
+      cloudsText: "Ammonia ice on top, then ammonium hydrosulphide, then water",
+      perihelion: JUPITER_PERIHELION_MKM,
+      aphelion: JUPITER_APHELION_MKM,
+      yearDays: JUPITER_YEAR_DAYS,
+      spinDays: JUPITER_SPIN_DAYS,
+      dayDays: JUPITER_DAY_DAYS,
+      about: [
+        "The biggest planet by far, a ball of hydrogen and helium, like a small star that never got going. There’s nowhere to stand: below its clouds the air just gets hotter and thicker, until thousands of kilometres down it’s a hot liquid, and deeper still a liquid metal. Use − to go down through it, a stop at a time, to the core, 60,000 km below the clouds.",
+        "It turns so fast that it bulges at the equator, and its clouds are drawn out into bands round it: pale zones, where the air rises, and darker belts, where it sinks. Storms come and go along them, some lasting for centuries. Its magnetic field is the strongest of any planet, and traps radiation round it deadly to anyone out here.",
+      ],
+      sunNotes: () => [
+        `How a day works here: Jupiter turns faster than any other planet, once in ${hoursText(JUPITER_SPIN_DAYS)}, so the Sun crosses the sky in under five hours. It’s hardly tilted (${JUPITER_FACTS.tilt}°), so there are no seasons to speak of. A year here is nearly 12 of ours.`,
+        "From here the Sun is a small, dazzling disc, a fifth as wide as from home, and its light is 27 times fainter: still far brighter than the full Moon, and too bright to look at. Its four big moons often cross in front of it, and each of them looks wider than the Sun from here, so where their shadows fall on the clouds (black dots, easy to see from the Earth in a small telescope), the Sun is in total eclipse.",
+        "Below the clouds, the sunlight soon gives out: by 150 km down it’s dark, and deeper still, the only light is the glow of the hot air itself.",
+      ],
+      earthNote:
+        "From Jupiter, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it low in the sky just after sunset or before sunrise, or from above the clouds. Through a telescope it goes through phases, like a tiny Moon.",
+      moonGap: "two minutes of arc (a thirtieth of a degree)",
+    },
+    saturn: {
+      name: "Saturn",
+      body: Body.Saturn,
+      band: saturnBand,
+      depthText: saturnDepthText,
+      clouds: WORLDS.saturn.clouds,
+      equatorKm: SATURN_EQUATOR_KM,
+      polarKm: SATURN_POLAR_KM,
+      earths: 9.4,
+      weighs: "95 times as much as the Earth, but it’s so light for its size that it would float in water",
+      gravity: "About the same as the Earth’s, at the clouds",
+      air: "Hydrogen, with a little helium, all the way down",
+      cloudsText: "Ammonia ice on top, then ammonium hydrosulphide, then water, all under a haze",
+      rings: "270,000 km across, but mostly only about ten metres thick",
+      perihelion: SATURN_PERIHELION_MKM,
+      aphelion: SATURN_APHELION_MKM,
+      yearDays: SATURN_YEAR_DAYS,
+      spinDays: SATURN_SPIN_DAYS,
+      dayDays: SATURN_DAY_DAYS,
+      about: [
+        "The second biggest planet, and the lightest for its size: on average, less dense than water. As in Jupiter, there’s nowhere to stand: below its clouds the air just gets hotter and thicker, until thousands of kilometres down it’s a hot liquid, and deeper still a liquid metal. Use − to go down through it, a stop at a time, to the core, 46,000 km below the clouds.",
+        "Its rings are countless lumps of nearly pure water ice, each going round it on its own, in its equator. They may be young, a few hundred million years old, though that’s still argued, and they’re slowly raining down onto Saturn. It turns so fast that it bulges at the equator more than any other planet, a tenth wider than from pole to pole. Its clouds go round at different speeds, and its magnetic field hides how fast its insides turn: Cassini found out from the ripples they make in the rings: once in 10 hours 34 minutes. (Its map here turns with its magnetic field, every 10 hours 39.)",
+      ],
+      sunNotes: () => [
+        `How a day works here: Saturn turns once in ${hoursText(SATURN_SPIN_DAYS)}, nearly as fast as Jupiter, so the Sun crosses the sky in about five hours. It’s tipped ${SATURN_FACTS.tilt}°, more than the Earth, so it has seasons, each over seven years long: a year here is 29 and a half of ours.`,
+        "From here the Sun is a small, dazzling disc, a tenth as wide as from home, and its light is 90 times fainter: still thousands of times brighter than the full Moon from home. For years at a time the rings’ shadow lies across the winter half of Saturn: there, by day, the Sun is dimmed as it passes behind the thinner rings, and hidden for hours behind the B ring. Only for a few years either side of Saturn’s equinoxes, every 15 years, do its moons’ shadows fall on the clouds.",
+        "Below the clouds, the sunlight soon gives out: by 400 km down it’s dark, and deeper still, the only light is the glow of the hot air itself.",
+      ],
+      earthNote:
+        "From Saturn, the Earth is a faint star that never strays more than 6° from the Sun, lost in its glare nearly all the time: only from above the clouds, just after sunset or before sunrise, could you hope to see it. In 2013 Cassini photographed it from behind Saturn, a pale blue dot beneath the rings, on a day when people at home were asked to wave.",
+      moonGap: "a minute of arc (a sixtieth of a degree)",
+    },
+  };
+  /** A share as a percentage: "40%", "3%", "0.5%". */
+  const pct = (x) => `${x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100)}%`;
   /** A day on a moon: in hours, up to two of the Earth's ("42 hours 29 minutes"), then in days ("7 days 4 hours"). */
   const dayText = (days) => (days < 2 ? hoursText(days) : periodText(days));
   /** How long Mars takes to turn once. */
@@ -1054,14 +1147,14 @@ export function createInfo({
       <dt>Home</dt><dd>${esc(s.loc.name)}</dd>
     </dl>
     <p class="note">${
-      s.standingOn === "jupiter"
-        ? "From Jupiter, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it low in the sky just after sunset or before sunrise, or from above the clouds. Through a telescope it goes through phases, like a tiny Moon."
+      GIANT[s.standingOn]
+        ? GIANT[s.standingOn].earthNote
         : planetOf(s) === "Jupiter"
           ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it in the black sky just after sunset or before sunrise. Through a telescope it goes through phases, like a tiny Moon.`
           : planetOf(s) === "Mars"
             ? `From ${worldName(s)}, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084.`
             : `From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home.`
-    } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter of a degree" : planetOf(s) === "Jupiter" ? "two minutes of arc (a thirtieth of a degree)" : "half of a degree"} away, going round it once a month.</p>
+    } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter of a degree" : (GIANT[planetOf(s)?.toLowerCase()]?.moonGap ?? "half of a degree")} away, going round it once a month.</p>
     <p class="note">Everything you see of home is ${lightMin.toFixed(0)} minutes old: that’s how long its light takes to get here.</p></div>`;
     return html;
   }
@@ -1171,14 +1264,16 @@ export function createInfo({
     return `<div class="section"><h4>Moons</h4><dl>${rows}</dl></div>`;
   }
 
-  /** Jupiter itself, while you're in it: over its clouds, in them, or deep below them. */
-  function jupiterUnderfoot(s) {
+  /** Jupiter or Saturn itself, while you're in it: over its clouds, in them, or deep below them. */
+  function giantUnderfoot(s) {
     const { spot, sky, ms } = s;
-    const fromSun = A.HelioVector(Body.Jupiter, new Date(ms)).Length() * AU_KM;
-    const down = belowTops(s.heightKm ?? 0);
-    const c = temperatureAt(s.heightKm ?? 0) - 273.15;
+    const g = GIANT[s.standingOn];
+    const km = s.heightKm ?? 0;
+    const fromSun = A.HelioVector(g.body, new Date(ms)).Length() * AU_KM;
+    const down = g.clouds.belowTops(km);
+    const c = g.clouds.temperatureAt(km) - 273.15;
     const celsius = c > 1000 ? Math.round(c / 100) * 100 : Math.round(c / 10) * 10; // (only roughly known, deep down)
-    const bar = pressureAt(s.heightKm ?? 0);
+    const bar = g.clouds.pressureAt(km);
     const barText =
       bar < 0.1
         ? "Almost none: you’re above the air"
@@ -1188,31 +1283,32 @@ export function createInfo({
     return `<dl>
         <dt>You’re over</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
-        <dt>In the band</dt><dd>${jupiterBand(spot.lat).name}</dd>
+        <dt>In the band</dt><dd>${g.band(spot.lat).name}</dd>
         <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"}</dd>
         <dt>You’re</dt><dd>${depthText(s)}</dd>
         ${down > -5 ? `<dt>Around you</dt><dd>${celsius.toLocaleString("en-GB")} °C, ${barText.charAt(0).toLowerCase()}${barText.slice(1)}</dd>` : ""}
       </dl>
       ${siteNote(s)}
-      ${marsMoonsSection(s, "Jupiter")}
+      ${marsMoonsSection(s, g.name)}
       <div class="section"><h4>Facts</h4><dl>
-        <dt>Size</dt><dd>${sig(JUPITER_EQUATOR_KM * 2, 4)} km across the equator (${sig(JUPITER_POLAR_KM * 2, 4)} pole to pole), 11 times the Earth</dd>
-        <dt>Weighs</dt><dd>318 times as much as the Earth: more than all the other planets put together, twice over</dd>
-        <dt>Gravity</dt><dd>About ${JUPITER_FACTS.gravity} times the Earth’s, at the clouds</dd>
-        <dt>Air</dt><dd>Hydrogen, with a seventh helium, all the way down</dd>
-        <dt>Clouds</dt><dd>Ammonia ice on top, then ammonium hydrosulphide, then water</dd>
-        <dt>From the Sun</dt><dd>${(fromSun / 1e6).toFixed(0)} million km now (${JUPITER_PERIHELION_MKM.toFixed(0)}–${JUPITER_APHELION_MKM.toFixed(0)} over its year)</dd>
-        <dt>A year</dt><dd>${(JUPITER_YEAR_DAYS / 365.25).toFixed(1)} Earth years round the Sun</dd>
-        <dt>Turns once in</dt><dd>${hoursText(JUPITER_SPIN_DAYS)}</dd>
-        <dt>A day</dt><dd>${hoursText(JUPITER_DAY_DAYS)}, sunrise to sunrise</dd>
+        <dt>Size</dt><dd>${sig(g.equatorKm * 2, 4)} km across the equator (${sig(g.polarKm * 2, 4)} pole to pole), ${g.earths} times the Earth</dd>
+        <dt>Weighs</dt><dd>${g.weighs}</dd>
+        <dt>Gravity</dt><dd>${g.gravity}</dd>
+        <dt>Air</dt><dd>${g.air}</dd>
+        <dt>Clouds</dt><dd>${g.cloudsText}</dd>
+        ${g.rings ? `<dt>Rings</dt><dd>${g.rings}</dd>` : ""}
+        <dt>From the Sun</dt><dd>${(fromSun / 1e6).toFixed(0)} million km now (${g.perihelion.toFixed(0)}–${g.aphelion.toFixed(0)} over its year)</dd>
+        <dt>A year</dt><dd>${(g.yearDays / 365.25).toFixed(1)} Earth years round the Sun</dd>
+        <dt>Turns once in</dt><dd>${hoursText(g.spinDays)}</dd>
+        <dt>A day</dt><dd>${hoursText(g.dayDays)}, sunrise to sunrise</dd>
       </dl>
-      <p class="note">The biggest planet by far, a ball of hydrogen and helium, like a small star that never got going. There’s nowhere to stand: below its clouds the air just gets hotter and thicker, until thousands of kilometres down it’s a hot liquid, and deeper still a liquid metal. Use − to go down through it, a stop at a time, to the core, 60,000 km below the clouds.</p>
-      <p class="note">It turns so fast that it bulges at the equator, and its clouds are drawn out into bands round it: pale zones, where the air rises, and darker belts, where it sinks. Storms come and go along them, some lasting for centuries. Its magnetic field is the strongest of any planet, and traps radiation round it deadly to anyone out here.</p></div>`;
+      ${g.about.map((n) => `<p class="note">${n}</p>`).join("\n      ")}</div>`;
   }
 
-  /** The overview, over (or in) Jupiter. */
-  function jupiterOverview(s) {
+  /** The overview, over (or in) Jupiter or Saturn. */
+  function giantOverview(s) {
     const { sky, spot } = s;
+    const g = GIANT[s.standingOn];
     const visible = sky.planets
       .filter((p) => p.alt > 0 && p.mag < 6)
       .sort((a, b) => a.mag - b.mag)
@@ -1223,15 +1319,15 @@ export function createInfo({
       .join("");
     const where = depthText(s).toLowerCase();
     return {
-      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Jupiter · ${sunUp(sky) ? "day" : "night"} · ${where}</p></div>`,
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On ${g.name} · ${sunUp(sky) ? "day" : "night"} · ${where}</p></div>`,
       body: `${siteNote(s)}
       ${behindClouds(s, "the Sun, the stars or anything else in the sky")}
-      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnJupiter(s, false)}
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnGiant(s, false)}
         <p class="note">${Math.round(sunCloser(s) * 100)}% as wide as it looks from the Earth right now, and ${(sunCloser(s) ** 2 * 100).toFixed(1)}% as bright.</p></div>
-      ${marsMoonsSection(s, "Jupiter")}
+      ${marsMoonsSection(s, g.name)}
       <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
       <div class="section"><h4>${clouded(s) ? "Planets up now, behind the clouds" : "Planets up now"}</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
-      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to go over somewhere else on Jupiter, or go back from the Earth’s card.</p>`,
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to go over somewhere else on ${g.name}, or go back from the Earth’s card.</p>`,
       foot: "",
     };
   }
@@ -1373,10 +1469,10 @@ export function createInfo({
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
   const planetSizeText = (id) =>
-    id === "Jupiter"
-      ? `${sig(JUPITER_EQUATOR_KM * 2, 4)} km across the equator`
+    GIANT[id.toLowerCase()]
+      ? `${sig(GIANT[id.toLowerCase()].equatorKm * 2, 4)} km across the equator`
       : `${sig(MARS_RADIUS_KM * 2, 4)} km across`;
-  const planetSpinText = (id) => (id === "Jupiter" ? hoursText(JUPITER_SPIN_DAYS) : spinText());
+  const planetSpinText = (id) => (GIANT[id.toLowerCase()] ? hoursText(GIANT[id.toLowerCase()].spinDays) : spinText());
 
   /** The moon you're standing on itself (Phobos, Deimos, or one of Jupiter's big four). */
   function moonWorldUnderfoot(s) {
@@ -1388,7 +1484,7 @@ export function createInfo({
     const size = facts.size.map((x) => x.toLocaleString("en-GB")).join(" × ");
     const planet = w.orbits;
     const side = partlyUp(planetAboveOf(s)) ? `facing ${planet}` : `on the far side, away from ${planet}`;
-    const planetKm = planet === "Jupiter" ? JUPITER_EQUATOR_KM : MARS_RADIUS_KM;
+    const planetKm = GIANT[planet.toLowerCase()]?.equatorKm ?? MARS_RADIUS_KM;
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
@@ -1400,7 +1496,7 @@ export function createInfo({
         <dt>Size</dt><dd>${size} km${facts.size.length === 1 ? " across" : ""}${facts.lumpy ? " (drawn here as if it were round)" : ""}</dd>
         <dt>Gravity</dt><dd>${facts.gravity}</dd>
         <dt>Escape speed</dt><dd>${facts.escape}</dd>
-        <dt>From ${planet}’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - planetKm, 2)} km above its ${planet === "Jupiter" ? "clouds" : "ground"}</dd>
+        <dt>From ${planet}’s middle</dt><dd>${facts.orbitKm.toLocaleString("en-GB")} km, ${sig(facts.orbitKm - planetKm, 2)} km above its ${GIANT[planet.toLowerCase()] ? "clouds" : "ground"}</dd>
         <dt>Goes round ${planet} in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>A day</dt><dd>${dayText(w.day.days)}, sunrise to sunrise</dd>
       </dl>
@@ -2017,6 +2113,21 @@ export function createInfo({
       "Out with Himalia, Elara is a faint star from here, about 80 km across, going round in eight and a half months.",
   };
 
+  // Saturn's moons as you see them from its clouds.
+  const FROM_SATURN = {
+    Enceladus:
+      "From the clouds Enceladus is a small white disc, about a third as wide as the full Moon from home: the brightest thing in the Solar System, its fresh ice sending back nearly all the sunlight that falls on it. From cracks near its south pole, jets of water vapour and ice spray out from an ocean under its ice, and feed Saturn’s faint, wide E ring. It goes round in 33 hours, rising about every 16.",
+    Tethys:
+      "From the clouds Tethys looks about half as wide as the full Moon from home: a ball of ice 1,060 km across, with a crater, Odysseus, two fifths as wide as itself, and a canyon running three quarters of the way round it. It goes round in 45 hours.",
+    Dione:
+      "From the clouds Dione looks about two fifths as wide as the full Moon from home: icy and cratered, with bright streaks across the side it trails with, which Cassini found are cliffs of ice hundreds of metres high. It goes round in 2 days 18 hours.",
+    Rhea: "From the clouds Rhea looks about a third as wide as the full Moon from home: Saturn’s second biggest moon, an old, cratered ball of ice 1,530 km across. It goes round in four and a half days.",
+    Titan:
+      "From the clouds Titan looks half as wide as the full Moon from home, a dull orange ball: the only moon with thick air, thicker than the Earth’s, its haze hiding a land of dunes, rivers, and lakes and seas of liquid methane. The Huygens probe landed on it in 2005. It goes round in 16 days, so it rises and sets as Saturn turns, about every 11 hours.",
+    Iapetus:
+      "Far out, 3.6 million km from Saturn, Iapetus is a star from here, just big enough to see as a tiny disc: one side as bright as snow, the side it leads with as dark as coal, and round its equator a ridge 20 km high. It goes round in 79 days.",
+  };
+
   /** One of a planet's moons, from the planet: Phobos and Deimos from Mars, or Jupiter's. */
   function moonFromItsPlanet(s, m) {
     const { sky } = s;
@@ -2028,13 +2139,13 @@ export function createInfo({
     const events = moonEvents(m.id, s.ms);
     const [a, b, c] = def.shapeKm ?? [def.radiusKm, def.radiusKm, def.radiusKm];
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60; // (its middle-sized axis, across the sky)
-    const search = MOON_SEARCH[m.id] ?? JUPITER_MOON_SEARCH;
+    const search = MOON_SEARCH[m.id] ?? GIANT_MOON_SEARCH;
     return `<dl>${position(m, null)}
         <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${m.light < 0.5 ? `, dark in ${parent}’s shadow` : ""}</dd>
         ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, search)}</dl>
       <div class="section"><h4>Coming up</h4><dl>
         ${moonEventRow("eclipse", `In ${parent}’s shadow`, events.eclipse, s)}
-        ${parent === "Jupiter" ? moonEventRow("shadow", "Its shadow on the clouds", events.shadow, s) : ""}
+        ${GIANT[parent.toLowerCase()] ? moonEventRow("shadow", "Its shadow on the clouds", events.shadow, s) : ""}
       </dl></div>
       ${clouded(s) ? behindClouds(s, esc(m.name)) : ""}
       <div class="section"><h4>Facts</h4><dl>
@@ -2045,7 +2156,7 @@ export function createInfo({
         <dt>Goes round in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>Size</dt><dd>${def.shapeKm ? `${Math.round(2 * a)} × ${Math.round(2 * b)} × ${Math.round(2 * c)} km` : `${sig(def.radiusKm * 2, 4)} km across`}</dd>
       </dl>
-      <p class="note">${(parent === "Jupiter" ? FROM_JUPITER : FROM_MARS)[m.id] ?? ""}</p></div>`;
+      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
   }
 
   /** One of the planets' moons. */
@@ -2600,10 +2711,10 @@ export function createInfo({
   /** The world below you (the Earth, the Moon, a planet or one of Mars's moons), seen from up above it, with the story of the place right under you. */
   function earthDetails(e) {
     if (!e) return "";
-    const km = (v) => (v < 1e6 ? `${Math.round(v).toLocaleString()} km` : `${(v / 1e6).toFixed(1)} million km`);
+    const km = (v) => (v < 1e6 ? `${Math.round(v).toLocaleString("en-GB")} km` : `${(v / 1e6).toFixed(1)} million km`);
     return `<dl>
         <dt>Below you</dt><dd>${esc(e.below)}, ${e.daylight}</dd>
-        <dt>Height</dt><dd>${e.world === "jupiter" ? depthText({ heightKm: e.km }) : `${km(e.km)} up`}</dd>
+        <dt>Height</dt><dd>${GIANT[e.world] ? depthText({ heightKm: e.km }, e.world) : `${km(e.km)} up`}</dd>
         <dt>Across the sky</dt><dd>${e.across.toFixed(e.across < 10 ? 1 : 0)}°</dd>
         <dt>Lit</dt><dd>${(e.lit * 100).toFixed(0)}% of the side facing you</dd>
       </dl>
@@ -2617,12 +2728,12 @@ export function createInfo({
         <dt>Clouds</dt><dd>${{ above: "You’re above them", in: "You’re in them", below: "You’re below them" }[e.clouds]}</dd>
         <dt>Turns once in</dt><dd>${Math.round(VENUS_SPIN_DAYS)} days, backwards</dd>
         <dt>A year</dt><dd>${Math.round(VENUS_YEAR_DAYS)} days round the Sun</dd>`
-            : e.world === "jupiter"
+            : GIANT[e.world]
               ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
-        <dt>Size</dt><dd>${km(JUPITER_EQUATOR_KM * 2)} across</dd>
+        <dt>Size</dt><dd>${km(GIANT[e.world].equatorKm * 2)} across</dd>
         <dt>Clouds</dt><dd>${{ above: "You’re above them", in: "You’re in them", below: "You’re below them" }[e.clouds]}</dd>
-        <dt>Turns once in</dt><dd>${hoursText(JUPITER_SPIN_DAYS)}</dd>
-        <dt>A year</dt><dd>${(JUPITER_YEAR_DAYS / 365.25).toFixed(1)} years round the Sun</dd>`
+        <dt>Turns once in</dt><dd>${hoursText(GIANT[e.world].spinDays)}</dd>
+        <dt>A year</dt><dd>${(GIANT[e.world].yearDays / 365.25).toFixed(1)} years round the Sun</dd>`
               : planetAbove(e.world)
                 ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${ON_MOON_WORLD[e.world].size.map((x) => x.toLocaleString("en-GB")).join(" × ")} km</dd>
@@ -2773,7 +2884,7 @@ export function createInfo({
     if (onMoon(s)) return moonOverview(s);
     if (s.standingOn === "venus") return venusOverview(s);
     if (s.standingOn === "mars") return marsOverview(s);
-    if (s.standingOn === "jupiter") return jupiterOverview(s);
+    if (GIANT[s.standingOn]) return giantOverview(s);
     if (planetAbove(s.standingOn)) return moonWorldOverview(s);
     if (onPlanet(s)) return mercuryOverview(s);
     const { sky, loc } = s;
@@ -2881,8 +2992,9 @@ export function createInfo({
         kind = s.below ? "Below you" : "Where you’re standing";
         body = s.below
           ? earthDetails(s.below)
-          : ({ venus: venusUnderfoot, mars: marsUnderfoot, jupiter: jupiterUnderfoot }[s.standingOn]?.(s) ??
-            mercuryUnderfoot(s));
+          : ({ venus: venusUnderfoot, mars: marsUnderfoot, jupiter: giantUnderfoot, saturn: giantUnderfoot }[
+              s.standingOn
+            ]?.(s) ?? mercuryUnderfoot(s));
       } else if (p.id.toLowerCase() === planetAbove(s.standingOn)) body = planetFromItsMoon(s, p, true);
       else body = planetDetails(s, p);
     } else if (sel.type === "satellite") {

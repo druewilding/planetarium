@@ -1018,6 +1018,12 @@ export function moonsOf(sky, parent) {
 }
 
 /**
+ * How much of the Sun has to be covered for an eclipse to count (0…1): for the Sun's card
+ * and the eclipse glasses alike, so neither offers what the other doesn't mention.
+ */
+export const ECLIPSE_SEEN = 1e-4;
+
+/**
  * Standing on (or over) a planet with moons, how much of the Sun's disc they leave
  * showing (0…1): from Mars, Phobos crossing the Sun hides about a third of it, for
  * half a minute. (Taken as round: near enough, for something this small on the Sun.)
