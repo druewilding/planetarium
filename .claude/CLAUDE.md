@@ -120,7 +120,7 @@ first.
   decades at a time it never sets over one pole's half and never rises over the other's. Hubble sees only its north
   now: the south of its map is the north's bands, mirrored (`tools/fetch-uranus-map.sh`). Its sky's methane is
   drawn as the Earth's ozone is (`ozone` in `ATMOSPHERES.uranus`, a layer over the clouds), and its globe's billows
-  are fainter (`billows` in `HAZES`, `earth.js`). Its rings aren't drawn.
+  are fainter (`billows` in `HAZES`, `earth.js`). Its rings are drawn by the same shader as Saturn's (`scene/rings.js`), from a profile built from a table of its rings (`URANUS_RINGS`, `uranusRingProfile` in `rings.js`, a km a step); each ringed planet has its own profile textures (`RING_UNIFORMS[planet]`) and parts (`RING_SYSTEMS`), and `ringMeshes` in `main.js` holds one mesh each. They're as dark as they really are, so only the epsilon ring shows much.
 - **Uranus's moons** turn backwards with it: `lockedAxes(id, ms, true)` puts their north poles down their orbits'
   poles, as the IAU has them (Uranus's side), so their leading sides are at 90° E, not 90° W. The Sun circles over
   one pole for decades, so their cards' day, Uranus-shine and eclipse notes come from `uranusMoon` in `ui/info.js`

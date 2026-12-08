@@ -67,8 +67,8 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const radiusKm = equatorKm(world);
   const squash = WORLDS[world].poleKm ? WORLDS[world].poleKm / radiusKm : 1;
   const giant = squash < 1;
-  // (Saturn: its rings' shadow falls across its clouds. See scene/rings.js. And, near
-  // Saturn's equinoxes, across some of its moons: see setRingsOf in satellites.js.)
+  // (Saturn and Uranus: their rings' shadow falls across their clouds. See scene/rings.js.
+  // And, near their equinoxes, across some of their moons: see setRingsOf in satellites.js.)
   const ringed = !!WORLDS[world].rings;
   const ringedPlanet = !!WORLDS[WORLDS[world].orbits?.toLowerCase()]?.rings;
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
@@ -78,7 +78,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   const otherKm = shade ? globeRadiusKm(shade.toLowerCase()) : 0;
   const uniforms = {
     ...shared,
-    ...(ringed || ringedPlanet ? RING_UNIFORMS : {}),
+    ...(ringed ? RING_UNIFORMS[WORLDS[world].planet] : ringedPlanet ? RING_UNIFORMS[WORLDS[world].orbits] : {}),
     uRingAxes: { value: new THREE.Matrix3() }, // (a ringed planet's moon) world frame → the planet's own axes
     uDay: { value: null },
     uNight: { value: null },

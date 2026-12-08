@@ -30,7 +30,7 @@ import { planetFrom, planetshineLux } from "./planetshine.js";
 import { plumeStrength } from "./plume.js";
 import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
 import { approachPoint, approachShare, arrivalView, rideFrame } from "./ride.js";
-import { ringCrossing, ringPartAt, ringProfile } from "./rings.js";
+import { ringCrossing, ringPartAt, ringProfile, uranusRingProfile } from "./rings.js";
 import {
   ECLIPSE_SEEN,
   glare,
@@ -436,23 +436,33 @@ async function main() {
   // Jupiter, Saturn and Uranus seen from above: the tops of their clouds, from Hubble's maps.
   const giantGlobes = Object.fromEntries(GIANTS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
   for (const g of Object.values(giantGlobes)) scene.add(g.mesh);
-  // Saturn's rings close up (see scene/rings.js), and their profile, once it's in.
-  const saturnRings = createRings(shared, glsl, {
-    equatorKm: WORLDS.saturn.equatorKm,
-    squash: WORLDS.saturn.poleKm / WORLDS.saturn.equatorKm,
-  });
-  scene.add(saturnRings.mesh);
+  // Saturn's and Uranus's rings close up (see scene/rings.js), and their profiles, once they're in.
+  const ringMeshes = Object.fromEntries(
+    GIANTS.filter((w) => WORLDS[w].rings).map((w) => [
+      w,
+      createRings(shared, glsl, {
+        planet: WORLDS[w].planet,
+        equatorKm: WORLDS[w].equatorKm,
+        squash: WORLDS[w].poleKm / WORLDS[w].equatorKm,
+      }),
+    ])
+  );
+  for (const r of Object.values(ringMeshes)) scene.add(r.mesh);
   // Enceladus's jets (see scene/jets.js).
   const jets = createJets(shared, glsl);
   scene.add(jets.mesh);
-  let rings = null; // (see ringProfile in rings.js)
+  // Each ringed planet's profile (see ringProfile in rings.js), by its id ("Saturn"), once it's in.
+  // (Uranus's is built from a table of its rings; Saturn's measured profile is fetched.)
+  const ringProfiles = {};
+  const addRings = (profile) => {
+    ringProfiles[profile.planet] = profile;
+    setRingProfile(profile);
+    setRingsOf(profile.planet, profile); // (their shadow on its moons)
+  };
+  addRings(uranusRingProfile());
   fetch("data/saturn-rings.json")
     .then((r) => r.json())
-    .then((json) => {
-      rings = ringProfile(json);
-      setRingProfile(rings);
-      setRingsOf("Saturn", rings); // (their shadow on its moons)
-    })
+    .then((json) => addRings(ringProfile(json)))
     .catch((err) => console.warn("Couldn’t load the profile of Saturn’s rings", err));
   const worldMaps = {}; // world → the promise of its map
   /** Load the map of a world whose map isn't in yet (Mercury's, Mars's…): any other, nothing. */
@@ -717,13 +727,18 @@ async function main() {
     const planet = w?.moons ? w.planet : w?.orbits;
     if (planet) s.sun.visibleFraction *= sunLeftByMoons(s, planet);
     const p = planet && WORLDS[planet.toLowerCase()]?.rings ? s.planets.find((x) => x.id === planet) : null;
+    const rings = planet && ringProfiles[planet];
     if (p && rings) {
       const you = p.vecAU.clone().multiplyScalar(-AU_KM);
       const crossing = ringCrossing(rings, you, s.sun.trueDir, planetPole(planet, s));
       // (For the Sun's card: which ring it's behind, and how much gets through.)
       if (crossing && crossing.through < 0.999) {
         s.sun.visibleFraction *= crossing.through;
-        s.sun.behindRings = { part: ringPartAt(crossing.rKm)?.name ?? "rings", through: crossing.through };
+        // (In running text: "the B ring", "ring 6".)
+        s.sun.behindRings = {
+          part: ringPartAt(crossing.rKm, planet)?.phrase ?? "the rings",
+          through: crossing.through,
+        };
       }
     }
     return s;
@@ -2134,7 +2149,7 @@ async function main() {
     // Jupiter's, Saturn's or Uranus's clouds below you, up above them: as Venus's, with its big moons'
     // shadows on them. (Or, from Io, Jupiter overhead, true to size, nearly 20° across.) And
     // Saturn's rings round it, with their shadow on its clouds.
-    saturnRings.mesh.visible = false;
+    for (const r of Object.values(ringMeshes)) r.mesh.visible = false;
     for (const id of GIANTS) {
       const g = giantGlobes[id];
       const above = planetAbove(world) === id;
@@ -2170,8 +2185,8 @@ async function main() {
         }
       );
       if (WORLDS[id].rings) {
-        saturnRings.mesh.visible = true;
-        saturnRings.update({ ...params, moons: ahead?.id === id ? [] : moons });
+        ringMeshes[id].mesh.visible = true;
+        ringMeshes[id].update({ ...params, moons: ahead?.id === id ? [] : moons });
       }
     }
   }

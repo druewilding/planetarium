@@ -55,12 +55,12 @@ const skyIn = (spot, t, km = TOP + 100) =>
   });
 
 describe("Uranus as a world", () => {
-  it("is one you can go to, out among the planets, with air, clouds and moons, but no rings drawn", () => {
+  it("is one you can go to, out among the planets, with air, clouds, moons and rings", () => {
     expect(isWorld("uranus")).toBe(true);
     expect(isPlanetWorld("uranus")).toBe(true);
     expect(hasAir("uranus")).toBe(true);
     expect(WORLDS.uranus.planet).toBe("Uranus");
-    expect(WORLDS.uranus.rings).toBeUndefined();
+    expect(WORLDS.uranus.rings).toBe(true);
     expect(WORLDS.uranus.moons).toEqual(["Miranda", "Ariel", "Umbriel", "Titania", "Oberon"]);
     expect(GIANTS).toContain("uranus");
   });

@@ -1,5 +1,6 @@
-// Saturn's rings close up: up above Saturn, or just over its clouds, or flying in to it.
-// (From further off, as a disc on the sky, they're drawn with Saturn in planets.js.)
+// Saturn's and Uranus's rings close up: up above the planet, or just over its clouds, or
+// flying in to it, or from its moons. (Saturn's, from further off, as a disc on the sky,
+// are drawn with it in planets.js. Uranus's, dark and narrow, can't be seen from far off.)
 //
 // Like the globes (see earth.js), they're a shell round you, and each pixel works out
 // where its line of sight meets the plane of Saturn's equator, where the rings lie, and
@@ -8,12 +9,12 @@
 // a whole ring to a pixel; close by, a few km. What's behind them shows through as much
 // as the light does (e^−τ/μ), and they're lit as a layer of countless lumps of ice: from
 // the Sun's side, by the light they send back; from the other, by what comes through.
-// Saturn hides them where it's in front of them, and its shadow falls across them, on
-// its night side. Their own shadow on Saturn's clouds is in earth.js.
+// The planet hides them where it's in front of them, and its shadow falls across them, on
+// its night side. Their own shadow on its clouds is in earth.js.
 
 import * as THREE from "three";
 
-import { RINGS_INNER_KM, RINGS_OUTER_KM, ringSums } from "../rings.js";
+import { RING_SYSTEMS, ringSums } from "../rings.js";
 
 // In front of the giant planets' globes (915: see shellOrder in earth.js), behind a moon's
 // globe (910) and the ground (900).
@@ -24,16 +25,25 @@ const ORDER = 6.5;
 const ROW = 1024; // (the running sums, in rows of this many)
 const MOONS = 8;
 
-/** The rings' profile, as running sums (see ringSums), shared by every shader that needs it. */
-export const RING_UNIFORMS = {
-  uRingSums: { value: null },
-  uRingFrom: { value: 0 },
-  uRingStep: { value: 1 },
-  uRingN: { value: 0 }, // (0 until the profile's in)
-};
+/**
+ * Each ringed planet's profile ("Saturn", "Uranus"), as running sums (see ringSums), shared
+ * by every shader that needs it: the rings, and the globes they cast their shadow on.
+ */
+export const RING_UNIFORMS = Object.fromEntries(
+  Object.keys(RING_SYSTEMS).map((planet) => [
+    planet,
+    {
+      uRingSums: { value: null },
+      uRingFrom: { value: 0 },
+      uRingStep: { value: 1 },
+      uRingN: { value: 0 }, // (0 until the profile's in)
+    },
+  ])
+);
 
-/** Once the profile's in (see ringProfile in rings.js): into a texture, for the shaders. */
+/** Once a planet's profile is in (see ringProfile in rings.js): into a texture, for the shaders. */
 export function setRingProfile(profile) {
+  const u = RING_UNIFORMS[profile.planet];
   const sums = ringSums(profile);
   const n = sums.length / 4;
   const rows = Math.ceil(n / ROW);
@@ -41,10 +51,10 @@ export function setRingProfile(profile) {
   data.set(sums);
   const texture = new THREE.DataTexture(data, ROW, rows, THREE.RGBAFormat, THREE.FloatType);
   texture.needsUpdate = true;
-  RING_UNIFORMS.uRingSums.value = texture;
-  RING_UNIFORMS.uRingFrom.value = profile.fromKm;
-  RING_UNIFORMS.uRingStep.value = profile.stepKm;
-  RING_UNIFORMS.uRingN.value = n - 1;
+  u.uRingSums.value = texture;
+  u.uRingFrom.value = profile.fromKm;
+  u.uRingStep.value = profile.stepKm;
+  u.uRingN.value = n - 1;
 }
 
 /** Looking up the profile (see ringSums): what a stretch of the rings lets through, and what's there. */
@@ -59,12 +69,12 @@ export const RING_LOOKUP = /* glsl */ `
   }
   // The running sums at u steps out (straight between steps, and on past the ends, clear).
   vec4 ringSum(float u) {
-    if (u <= 0.0) return vec4(u, 0.0, 0.0, 0.0);
-    if (u >= uRingN) return ringSumAt(uRingN) + vec4(u - uRingN, 0.0, 0.0, 0.0);
+    if (u <= 0.0) return vec4(0.0);
+    if (u >= uRingN) return ringSumAt(uRingN);
     float i = floor(u);
     return mix(ringSumAt(i), ringSumAt(i + 1.0), u - i);
   }
-  // The rings from r0 to r1 km out from Saturn's middle, on average (over a step at least):
+  // The rings from r0 to r1 km out from the planet's middle, on average (over a step at least):
   // how much light gets straight through (e^-tau), and the colour of what's there (\`look\`).
   float ringsOver(float r0, float r1, out vec3 look) {
     look = vec3(0.0);
@@ -72,20 +82,21 @@ export const RING_LOOKUP = /* glsl */ `
     float mid = 0.5 * (r0 + r1);
     float w = max((r1 - r0) / uRingStep, 1.0);
     float u = (mid - uRingFrom) / uRingStep;
-    vec4 c = ringSum(u + 0.5 * w) - ringSum(u - 0.5 * w);
-    look = c.yzw / max(w - c.x, 1e-4);
-    return clamp(c.x / w, 0.0, 1.0);
+    vec4 c = ringSum(u + 0.5 * w) - ringSum(u - 0.5 * w); // (x: how much of the light it stops)
+    look = c.yzw / max(c.x, 1e-4);
+    return clamp(1.0 - c.x / w, 0.0, 1.0);
   }
 `;
 
 /**
- * The rings, for a ringed giant (`world`: Saturn), with its squashed globe's shape:
- * `equatorKm`, and `squash` (its polar radius over its equator's).
+ * The rings, for a ringed giant (`planet`: "Saturn", "Uranus"), with its squashed globe's
+ * shape: `equatorKm`, and `squash` (its polar radius over its equator's).
  */
-export function createRings(shared, glsl, { equatorKm, squash }) {
+export function createRings(shared, glsl, { planet, equatorKm, squash }) {
+  const { inner, outer } = RING_SYSTEMS[planet];
   const uniforms = {
     ...shared,
-    ...RING_UNIFORMS,
+    ...RING_UNIFORMS[planet],
     uEarthDir: { value: new THREE.Vector3(0, -1, 0) }, // from you to its centre
     uHeight: { value: 1 }, // how far out you are, less 1, in its equator's radii
     uToEarth: { value: new THREE.Matrix3() }, // world frame → its own axes (z up its pole)
@@ -149,7 +160,7 @@ export function createRings(shared, glsl, { equatorKm, squash }) {
         // (How much of the rings this pixel spans: worked out before anything's left out,
         // for its neighbours. Across the line where the plane meets the sky it's huge.)
         float span = min(fwidth(r), 20000.0);
-        if (t <= 0.0 || r + span < ${(RINGS_INNER_KM - 2000).toFixed(1)} || r - span > ${(RINGS_OUTER_KM + 500).toFixed(1)}) discard;
+        if (t <= 0.0 || r + span < ${(inner - 2000).toFixed(1)} || r - span > ${(outer + 500).toFixed(1)}) discard;
         // Hidden behind the globe, or a moon?
         float g = toGlobe(o, v);
         if (g > 0.0 && g < t) discard;
@@ -183,7 +194,7 @@ export function createRings(shared, glsl, { equatorKm, squash }) {
         else if (s.z * o.z > 0.0) i = mu0 / (mu + mu0) * (1.0 - exp(-tau * (1.0 / mu + 1.0 / mu0)));
         else if (abs(mu - mu0) < 1e-3) i = tau / mu0 * exp(-tau / mu0);
         else i = mu0 / (mu - mu0) * (exp(-tau / mu) - exp(-tau / mu0));
-        // Saturn's shadow: does the way to the Sun from here pass through it? (Its edge
+        // The planet's shadow: does the way to the Sun from here pass through it? (Its edge
         // blurred by the Sun's width, a few tens of km out here.)
         vec3 qs = vec3(q.xy, 0.0);
         vec3 ss = vec3(s.xy, s.z / SQUASH);

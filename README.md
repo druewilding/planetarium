@@ -399,7 +399,8 @@ sky with no connection (the hills and place names need one the first time you vi
   then, from models, ammonium hydrosulphide and water), into the dark, the hydrogen glowing red-hot 2,000 km down,
   then the "ices", a hot, dense fluid of water, ammonia and methane, from 5,000 km down, and on to the core, 20,000 km
   below the clouds. The location button opens Hubble's map, with its places: the poles, the polar cap, the northern
-  jet stream, the dark spot of 2006 and Berg. Its narrow, dark rings aren't drawn. The height buttons go up to 1.5
+  jet stream, the dark spot of 2006 and Berg. Its rings are drawn as they are, narrow and as dark as charcoal: from far
+  above, the epsilon ring is a faint ellipse round it, and from its moons, all the rings are a thin line across it. The height buttons go up to 1.5
   million km, past Oberon. (Its air below the clouds is the same simple model as Jupiter's and Saturn's, in
   `giantair.js`, with Uranus's numbers in `uranusair.js`.)
 - **Go to Uranus's moons:** each of its five big moons' cards (Miranda, Ariel, Umbriel, Titania and Oberon) has **Go
@@ -572,7 +573,7 @@ planetarium/
 │   ├── saturn.js          # in Saturn: its places and bands, its days and years, and what's at each depth
 │   ├── uranus.js          # in Uranus: its places and regions, its days and years, and what's at each depth
 │   ├── uranusmoons.js     # on Uranus's five big moons: their places, from the IAU's names, and their sizes
-│   ├── rings.js           # Saturn's rings: their profile, what's where, and their shadow (JS twin of scene/rings.js)
+│   ├── rings.js           # Saturn's and Uranus's rings: their profiles, what's where, and their shadow (JS twin of scene/rings.js)
 │   ├── io.js              # on Io: its places, its size and pull
 │   ├── europa.js          # on Europa: its places, its size and pull
 │   ├── ganymede.js        # on Ganymede: its places, its size and pull
@@ -604,7 +605,7 @@ planetarium/
 │   │   ├── points.js      # stars and planets as points
 │   │   ├── deepsky.js     # clusters, nebulae and galaxies as soft glows
 │   │   ├── planets.js     # planets as discs, zoomed right in (phases, Saturn's rings)
-│   │   ├── rings.js       # Saturn's rings close up, from its profile: lit, see-through, and in Saturn's shadow
+│   │   ├── rings.js       # Saturn's and Uranus's rings close up, from their profiles: lit, see-through, and in the planet's shadow
 │   │   ├── lines.js       # lines on the sky (refraction-aware)
 │   │   ├── overlays.js    # constellations, grids, paths
 │   │   ├── orbits.js      # the Moon's, the Earth's and the planets' orbits, in perspective
@@ -706,6 +707,8 @@ planetarium/
   VLA, Akins and others, 2023), the dark spot of 2006 from Hubble (Hammel and others, 2009), Berg from Keck and
   Hubble (Sromovsky and others). Its air: hydrogen sulphide above the clouds (Irwin and others, 2018), models of its
   insides below. Its pole and spin are the IAU's, via astronomy-engine
+- Uranus's rings: each ring's radius, width and optical depth from Voyager 2's and the Earth's occultations (French
+  and others, 1991; Esposito and others, 1991), as NASA's Planetary Rings Node lists them
 - Maps of Uranus's moons: the USGS's, from Voyager 2's pictures (NASA/JPL/USGS), as [NASA's 3D
   Resources](https://github.com/nasa/NASA-3D-Resources) publish them, in grey, their unseen north made up from their
   south (`tools/fetch-uranus-moon-maps.sh`). Places on them: the IAU's [Gazetteer of Planetary
@@ -744,7 +747,7 @@ planetarium/
    under its rings and their shadow, and down to its core; ✅ and on Saturn's seven big moons: Saturn hanging still,
    its rings edge on; ✅ and on Titan, down through its haze; ✅ Enceladus's jets, ✅ the rings' shadow on the moons;
    ✅ and in Uranus: lying on its side, its blue-green sky, down to its core; ✅ and on Uranus's five big moons:
-   Uranus hanging still, half lit, and the Sun circling over the north for decades; still to come: Uranus's rings close up,
+   Uranus hanging still, half lit, and the Sun circling over the north for decades; ✅ Uranus's rings; still to come:
    Titan's seas and rain, Phobos's and Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
