@@ -117,17 +117,17 @@ vec3 skyAt(vec3 d) {
 
 /** Atmospheric refraction, applied to directions near the horizon. */
 export const REFRACTION = /* glsl */ `
-uniform float uRefract;
+uniform float uRefract; // (0…1: how much of the air is above you, or 0 with it off)
 
 vec3 refractDir(vec3 d) {
-  if (uRefract < 0.5) return d;
+  if (uRefract <= 0.0) return d;
   float alt = asin(clamp(d.y, -1.0, 1.0));
   float altDeg = degrees(alt);
   if (altDeg < -89.0) return d;
   float hd = max(altDeg, -1.0);
   float r = 1.02 / tan(radians(hd + 10.3 / (hd + 5.11))) / 60.0;
   if (altDeg < -1.0) r *= (altDeg + 90.0) / 89.0;
-  float alt2 = alt + radians(r);
+  float alt2 = alt + radians(r) * uRefract;
   float h = length(d.xz);
   if (h < 1e-6) return d;
   return vec3(d.x / h * cos(alt2), sin(alt2), d.z / h * cos(alt2));
