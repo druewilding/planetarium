@@ -11,6 +11,8 @@ import {
   MERCURY_RADIUS_KM,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
+  URANUS_EQUATOR_KM,
+  URANUS_POLAR_KM,
   VENUS_RADIUS_KM,
 } from "../constants.js";
 import {
@@ -121,6 +123,16 @@ import {
 } from "../timezone.js";
 import { TITAN_FACTS } from "../titan.js";
 import { planTonight } from "../tonight.js";
+import {
+  URANUS_APHELION_MKM,
+  URANUS_DAY_DAYS,
+  URANUS_FACTS,
+  URANUS_PERIHELION_MKM,
+  URANUS_SPIN_DAYS,
+  URANUS_YEAR_DAYS,
+  uranusBand,
+  uranusDepthText,
+} from "../uranus.js";
 import { VENUS_DAY_DAYS, VENUS_GROUND, VENUS_SPIN_DAYS, VENUS_YEAR_DAYS } from "../venus.js";
 import { isPlanetWorld, planetAbove, theWorld, WORLDS } from "../worlds.js";
 
@@ -451,9 +463,10 @@ export function createInfo({
     // (Phobos turns once in under eight hours, Deimos in 30.)
     phobos: { days: 0.5, stepHours: 0.04 },
     deimos: { days: 2, stepHours: 0.15 },
-    // (Jupiter turns in under ten hours, Saturn in under eleven.)
+    // (Jupiter turns in under ten hours, Saturn in under eleven, Uranus in 17.)
     jupiter: { days: 1, stepHours: 0.1 },
     saturn: { days: 1, stepHours: 0.1 },
+    uranus: { days: 1.5, stepHours: 0.1 },
     // (Io turns once in 42 hours.)
     io: { days: 2, stepHours: 0.1 },
     // (Europa in three and a half days, Ganymede in a week, Callisto in 17 days.)
@@ -473,9 +486,9 @@ export function createInfo({
   // Deimos for two and a half days, then down for as long.
   // From Jupiter, its moons rise every 10 to 13 hours, as it turns under them (Amalthea, the
   // nearest, going round nearly as fast as it turns, every two and a half days); from
-  // Saturn, every 11 to 16 hours.
+  // Saturn, every 11 to 16 hours; from Uranus, every 18 to 35 hours.
   const MOON_SEARCH = { Phobos: { days: 1, stepHours: 0.25 }, Deimos: { days: 6, stepHours: 1 } };
-  const GIANT_MOON_SEARCH = { days: 3, stepHours: 0.1 };
+  const GIANT_MOON_SEARCH = { days: 3.5, stepHours: 0.1 };
   // And each from the other: one rises about every 10 hours. From Io, the others rise
   // every 16 hours (Amalthea, going round faster) to three and a half days (Europa);
   // from Europa, up to every seven days (Ganymede); from Ganymede and Callisto, up to
@@ -497,7 +510,7 @@ export function createInfo({
     titan: { days: 21, stepHours: 0.5 },
     iapetus: { days: 21, stepHours: 0.5 },
   };
-  /** Where you are in Jupiter or Saturn: "60 km above the clouds", "150 km below the clouds", "At the core". */
+  /** Where you are in Jupiter, Saturn or Uranus: "60 km above the clouds", "150 km below the clouds", "At the core". */
   const depthText = (s, world = s.standingOn) => GIANT[world].depthText(s.heightKm ?? 0);
   /** The planet you're on, or whose moon you're on: "Mars", "Jupiter" (or null). */
   const planetOf = (s) => WORLDS[s.standingOn].planet ?? WORLDS[s.standingOn].orbits ?? null;
@@ -506,7 +519,7 @@ export function createInfo({
   /** The world you're on, by name: "Mercury", "Venus". */
   const worldName = (s) => WORLDS[s.standingOn].name;
   const clouded = (s) => cloudsHide(s.clouds, s.atmosphere);
-  /** What wraps the world you're on: "clouds" (Venus, Jupiter, Saturn), or "haze" (Titan). */
+  /** What wraps the world you're on: "clouds" (Venus, Jupiter, Saturn, Uranus), or "haze" (Titan). */
   const cloudWord = (s) => WORLDS[s.standingOn].clouds?.word ?? "clouds";
   /** A note that it can't be seen from here, for anything in the sky, in or under Venus's clouds (or Titan's haze). */
   const behindClouds = (s, what = "it") =>
@@ -998,7 +1011,7 @@ export function createInfo({
     return html;
   }
   /**
-   * The Sun from Jupiter or Saturn: a fifth or a tenth as wide as from home, now and then
+   * The Sun from Jupiter, Saturn or Uranus: a fifth, a tenth or a nineteenth as wide as from home, now and then
    * hidden by one of its moons, and from Saturn, under its rings' shadow, dimmed by them.
    */
   function sunOnGiant(s, full) {
@@ -1154,6 +1167,38 @@ export function createInfo({
         "From Saturn, the Earth is a faint star that never strays more than 6° from the Sun, lost in its glare nearly all the time: only from above the clouds, just after sunset or before sunrise, could you hope to see it. In 2013 Cassini photographed it from behind Saturn, a pale blue dot beneath the rings, on a day when people at home were asked to wave.",
       moonGap: "a minute of arc (a sixtieth of a degree)",
     },
+    uranus: {
+      name: "Uranus",
+      body: Body.Uranus,
+      band: uranusBand,
+      depthText: uranusDepthText,
+      clouds: WORLDS.uranus.clouds,
+      equatorKm: URANUS_EQUATOR_KM,
+      polarKm: URANUS_POLAR_KM,
+      earths: 4,
+      weighs: "14 and a half times as much as the Earth",
+      gravity: "A little less than the Earth’s, at the clouds",
+      air: "Hydrogen, with a sixth helium, and a little methane, which makes it blue-green",
+      cloudsText: "Methane ice on top, then hydrogen sulphide; deeper, from models, ammonium hydrosulphide and water",
+      rings: "Thirteen narrow rings of rubble as dark as charcoal (not drawn here)",
+      perihelion: URANUS_PERIHELION_MKM,
+      aphelion: URANUS_APHELION_MKM,
+      yearDays: URANUS_YEAR_DAYS,
+      spinDays: URANUS_SPIN_DAYS,
+      dayDays: URANUS_DAY_DAYS,
+      about: [
+        "The third biggest planet, four times as wide as the Earth, and an ice giant: most of it isn’t hydrogen, as Jupiter and Saturn are, but a hot, dense fluid of water, ammonia and methane, under a few thousand kilometres of hydrogen and helium. As in them, there’s nowhere to stand: use − to go down through it, a stop at a time, to the core, 20,000 km below the clouds.",
+        `It lies on its side, tipped over by ${Math.round(URANUS_FACTS.tilt)}°, perhaps knocked over by something as big as the Earth long ago, and its rings and moons go round its tipped equator. William Herschel found it in 1781, the first planet found with a telescope. Only one spacecraft has been here: Voyager 2, which flew past in January 1986.`,
+      ],
+      sunNotes: () => [
+        `How a day works here: Uranus turns once in ${hoursText(URANUS_SPIN_DAYS)}, backwards, as Venus does, so the Sun rises in the west. But it lies on its side, so for most of its 84-year year the Sun doesn’t rise and set as at home: near the pole that faces it, it circles the sky for years without setting, and near the other, it stays down for years. Only around its equinoxes (the last in 2007, the next in 2049) does it rise and set all over Uranus, every 17 hours.`,
+        "From here the Sun is a tiny, dazzling disc, a nineteenth as wide as from home, and its light is nearly 400 times fainter: still about as bright as a well-lit room, and far too bright to look at. Its big moons’ shadows only fall on the clouds for a few years around its equinoxes: the rest of the time they pass above or below it.",
+        "Below the clouds, the sunlight soon gives out: by 200 km down it’s dark, and deeper still, the only light is the glow of the hot air itself.",
+      ],
+      earthNote:
+        "From Uranus, the Earth is a faint star that never strays more than 3° from the Sun, lost in its glare all the time: you couldn’t hope to see it by eye. In 1990 Voyager 1 looked back at it from twice as far out, and it was a pale blue dot.",
+      moonGap: "half a minute of arc (a hundred-and-twentieth of a degree)",
+    },
   };
   /** A share as a percentage: "40%", "3%", "0.5%". */
   const pct = (x) => `${x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100)}%`;
@@ -1302,7 +1347,7 @@ export function createInfo({
     return `<div class="section"><h4>Moons</h4><dl>${rows}</dl></div>`;
   }
 
-  /** Jupiter or Saturn itself, while you're in it: over its clouds, in them, or deep below them. */
+  /** Jupiter, Saturn or Uranus itself, while you're in it: over its clouds, in them, or deep below them. */
   function giantUnderfoot(s) {
     const { spot, sky, ms } = s;
     const g = GIANT[s.standingOn];
@@ -1343,7 +1388,7 @@ export function createInfo({
       ${g.about.map((n) => `<p class="note">${n}</p>`).join("\n      ")}</div>`;
   }
 
-  /** The overview, over (or in) Jupiter or Saturn. */
+  /** The overview, over (or in) Jupiter, Saturn or Uranus. */
   function giantOverview(s) {
     const { sky, spot } = s;
     const g = GIANT[s.standingOn];
@@ -2396,6 +2441,22 @@ export function createInfo({
       "Far out, 3.6 million km from Saturn, Iapetus is a star from here, just big enough to see as a tiny disc: one side as bright as snow, the side it leads with as dark as coal, and round its equator a ridge 20 km high. It goes round in 79 days.",
   };
 
+  // Uranus's moons as you see them from its clouds: they go round its equator, tipped over
+  // with it, slower than it turns, so they rise and set as it turns under them, in the
+  // west, as the Sun does here.
+  const FROM_URANUS = {
+    Miranda:
+      "From the clouds Miranda is a small grey disc, half as wide as the full Moon from home: the nearest of Uranus’s big moons, 104,000 km above the clouds, and the smallest, patched together from grooved, ridged ground and cliffs up to 20 km high. It goes round in 34 hours, so it rises about every 35.",
+    Ariel:
+      "From the clouds Ariel is the biggest of the moons in the sky, three quarters as wide as the full Moon from home, and the brightest of them: young, icy ground cut by long valleys. It goes round in two and a half days, rising about once a day.",
+    Umbriel:
+      "From the clouds Umbriel looks about half as wide as the full Moon from home: the darkest of Uranus’s big moons, old and cratered, with a mysterious bright ring on the floor of one crater, Wunda. It goes round in four days, rising about every 21 hours.",
+    Titania:
+      "From the clouds Titania looks two fifths as wide as the full Moon from home, though it’s Uranus’s biggest moon, 1,580 km across: icy, cratered and split by canyons. It goes round in eight and a half days, rising about every 19 hours.",
+    Oberon:
+      "From the clouds Oberon looks under a third as wide as the full Moon from home: the furthest out of the big five, old and cratered, with a mountain near its edge that Voyager 2 saw standing 11 km high. It goes round in 13 and a half days, rising about every 18 hours.",
+  };
+
   /** One of a planet's moons, from the planet: Phobos and Deimos from Mars, or Jupiter's. */
   function moonFromItsPlanet(s, m) {
     const { sky } = s;
@@ -2425,7 +2486,7 @@ export function createInfo({
         <dt>Goes round in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>Size</dt><dd>${def.shapeKm ? `${Math.round(2 * a)} × ${Math.round(2 * b)} × ${Math.round(2 * c)} km` : `${sig(def.radiusKm * 2, 4)} km across`}</dd>
       </dl>
-      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
+      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN, Uranus: FROM_URANUS }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
   }
 
   /** One of the planets' moons. */
@@ -3261,9 +3322,13 @@ export function createInfo({
         kind = s.below ? "Below you" : "Where you’re standing";
         body = s.below
           ? earthDetails(s.below)
-          : ({ venus: venusUnderfoot, mars: marsUnderfoot, jupiter: giantUnderfoot, saturn: giantUnderfoot }[
-              s.standingOn
-            ]?.(s) ?? mercuryUnderfoot(s));
+          : ({
+              venus: venusUnderfoot,
+              mars: marsUnderfoot,
+              jupiter: giantUnderfoot,
+              saturn: giantUnderfoot,
+              uranus: giantUnderfoot,
+            }[s.standingOn]?.(s) ?? mercuryUnderfoot(s));
       } else if (p.id.toLowerCase() === planetAbove(s.standingOn)) body = planetFromItsMoon(s, p, true);
       else body = planetDetails(s, p);
     } else if (sel.type === "satellite") {

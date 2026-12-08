@@ -97,3 +97,19 @@ export const TITAN_DAY_DAYS = 15.969115; // (15 days 23 hours)
 // Iapetus: far out, one side bright, the other dark, with a ridge round its middle.
 export const IAPETUS_RADIUS_KM = 734.3;
 export const IAPETUS_DAY_DAYS = 79.920281; // (79 days 22 hours)
+
+// Uranus: an ice giant. Under a few thousand km of hydrogen and helium, a hot, dense
+// fluid of water, ammonia and methane makes up most of it, round a core of rock. It's
+// hardly squashed (2% wider across the equator than from pole to pole); its size is
+// where the pressure is the same as the Earth's at sea level (1 bar), just under the
+// tops of its clouds.
+export const URANUS_RADIUS_KM = 25362; // mean
+export const URANUS_EQUATOR_KM = 25559;
+export const URANUS_POLAR_KM = 24973;
+// As for Jupiter (see JUPITER_CORE_KM), a ball for something to stand on: models put a
+// core of rock and iron about the Earth's size at its middle, though no one knows how
+// sharp its edge is.
+export const URANUS_CORE_KM = 5000;
+// (It turns backwards, as Venus does: once in 17 hours 14 minutes. Its year is so long
+// that sunrise to sunrise, near the equator, is only a second or two shorter.)
+export const URANUS_DAY_DAYS = 0.71832; // (17 hours 14 minutes)

@@ -110,6 +110,7 @@ import {
   outOfSightView,
   overviewZoom,
 } from "./ui/view.js";
+import { overUranus, uranusDepthText, uranusHeightNote } from "./uranus.js";
 import { heightNote } from "./venus.js";
 import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, leavingRate } from "./voyage.js";
 import {
@@ -432,7 +433,7 @@ async function main() {
   // map's wanted too.)
   const moonGlobes = Object.fromEntries(MOON_WORLDS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
   for (const g of Object.values(moonGlobes)) scene.add(g.mesh);
-  // Jupiter and Saturn seen from above: the tops of their clouds, from Hubble's maps.
+  // Jupiter, Saturn and Uranus seen from above: the tops of their clouds, from Hubble's maps.
   const giantGlobes = Object.fromEntries(GIANTS.map((w) => [w, createEarth(shared, glsl, { world: w })]));
   for (const g of Object.values(giantGlobes)) scene.add(g.mesh);
   // Saturn's rings close up (see scene/rings.js), and their profile, once it's in.
@@ -633,12 +634,12 @@ async function main() {
   const airless = () => !hasAir(world);
   /** Venus's clouds (see clouds.js), on a world wrapped in them, or null. */
   const clouds = () => WORLDS[world].clouds ?? null;
-  /** A giant planet, with no ground (Jupiter, Saturn): heights over it are from its core, far below its clouds. */
+  /** A giant planet, with no ground (Jupiter, Saturn, Uranus): heights over it are from its core, far below its clouds. */
   const giant = (w) => GIANTS.includes(w);
   /** Where you are over a giant planet, in words: "60 km above the clouds", "At the core". */
-  const DEPTH_TEXT = { jupiter: jupiterDepthText, saturn: saturnDepthText };
+  const DEPTH_TEXT = { jupiter: jupiterDepthText, saturn: saturnDepthText, uranus: uranusDepthText };
   /** A place name for after "over": "the Great Red Spot", "the Hexagon", or as it is elsewhere. */
-  const overPlace = (w, name) => ({ jupiter: overJupiter, saturn: overSaturn })[w]?.(name) ?? name;
+  const overPlace = (w, name) => ({ jupiter: overJupiter, saturn: overSaturn, uranus: overUranus })[w]?.(name) ?? name;
   // Under Venus's clouds (0 out of them, 1 deep in): the sky's lines and names fade to
   // a ghost, and the stars' names go, so it feels like the overcast it is (see frame).
   let cloudVeil = 0;
@@ -1760,7 +1761,13 @@ async function main() {
     const c = clouds();
     if (c && to < heights().stops.at(-1) * 1.001)
       showToast(
-        { venus: heightNote, jupiter: jupiterHeightNote, saturn: saturnHeightNote, titan: titanHeightNote }[world](to),
+        {
+          venus: heightNote,
+          jupiter: jupiterHeightNote,
+          saturn: saturnHeightNote,
+          uranus: uranusHeightNote,
+          titan: titanHeightNote,
+        }[world](to),
         6000
       );
   }
@@ -2122,7 +2129,7 @@ async function main() {
         }
       );
     }
-    // Jupiter's or Saturn's clouds below you, up above them: as Venus's, with its big moons'
+    // Jupiter's, Saturn's or Uranus's clouds below you, up above them: as Venus's, with its big moons'
     // shadows on them. (Or, from Io, Jupiter overhead, true to size, nearly 20° across.) And
     // Saturn's rings round it, with their shadow on its clouds.
     saturnRings.mesh.visible = false;
@@ -2224,7 +2231,7 @@ async function main() {
     return sky.earth.dir.clone().addScaledVector(dir.sub(sky.earth.dir), k).normalize();
   }
 
-  /** How high you are: over Jupiter or Saturn, above or below the top of its clouds (its core's far below them). */
+  /** How high you are: over Jupiter, Saturn or Uranus, above or below the top of its clouds (its core's far below them). */
   const altitudeText = (km) => (giant(world) ? DEPTH_TEXT[world](km) : `${kmText(km)} up`);
 
   /** Where you are, from the Earth's centre (J2000, AU): up above it, on another world, or on the ground. */

@@ -17,6 +17,7 @@ import {
   MARS_RADIUS_KM,
   SATURN_RADIUS_KM,
   TITAN_RADIUS_KM,
+  URANUS_RADIUS_KM,
   VENUS_RADIUS_KM,
 } from "../constants.js";
 import { BELOW_HORIZON_FADE, GLOW_AZ, GLOW_ROWS, glowAt } from "../lightpollution.js";
@@ -146,6 +147,32 @@ ATMOSPHERES.saturn = {
   mieG: 0.7,
   ozone: [0, 0, 0],
   extinctionK: 0.12,
+};
+
+// Uranus's clear air above its clouds: hydrogen and helium, as Saturn's, with a little
+// methane, and colder still, so at the cloud tops each km of it is denser: it scatters
+// about four fifths as much as the Earth's air at sea level, thinning by e every 26 km,
+// so from the clouds there's two and a half times as much air to see through overhead as
+// at home. The methane takes in red light (here, as `ozone` does on the Earth, in a layer
+// over the clouds), so the sky's a deeper blue-green, and the Sun a little blue-green as
+// it sets. Its haze is thin. Its "ground" is the top of the clouds (the globe below you,
+// in earth.js); below that, see uranusair.js.
+const uranusThinning = 0.82;
+ATMOSPHERES.uranus = {
+  ...ATMOSPHERES.earth,
+  planetRadius: URANUS_RADIUS_KM,
+  height: 250,
+  observerHeight: 100,
+  rayleigh: ATMOSPHERES.earth.rayleigh.map((b) => b * uranusThinning),
+  rayleighScale: 26,
+  mie: [0.003, 0.003, 0.003],
+  mieExtinction: 1.1,
+  mieScale: 30,
+  mieG: 0.7,
+  ozone: [3e-3, 0.6e-3, 0.05e-3],
+  ozoneCenter: 0,
+  ozoneWidth: 60,
+  extinctionK: 0.15,
 };
 
 // Titan, above its haze: what's left of the air up there is very thin, with a faint,

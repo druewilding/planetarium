@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, or in Jupiter or Saturn) at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, or in Jupiter, Saturn or Uranus) at any moment, or lift off above it. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -53,14 +53,14 @@ first.
   `bentSun` in `scene/earth.js`, the rings' profile and shadow in `rings.js` (`ringSums`, `ringCrossing`) and `RING_LOOKUP` in
   `scene/rings.js`, Enceladus's jets in `plume.js` (`jetsDensity`, `broadDensity`, `phase`) and `scene/jets.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
-  from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its four big moons, Saturn and its seven, other worlds later).
-- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan" or "iapetus". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
+  from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its four big moons, Saturn and its seven, Uranus, other worlds later).
+- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus" or "uranus". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
   zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
   applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
   From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet
-  (Mercury, Venus, Mars, Jupiter, Saturn: `isPlanetWorld`) it works everything out from there (`skyFromPlanet`: light-time from where you are,
+  (Mercury, Venus, Mars, Jupiter, Saturn, Uranus: `isPlanetWorld`) it works everything out from there (`skyFromPlanet`: light-time from where you are,
   magnitudes and phases lit as seen from there), marks that planet `underfoot` in `sky.planets`, and puts the Earth
-  and the Moon in `sky.far`, drawn as planets are. A planet with moons of its own (Mars, Jupiter, Saturn: `moons` in its `WORLDS`
+  and the Moon in `sky.far`, drawn as planets are. A planet with moons of its own (Mars, Jupiter, Saturn, Uranus: `moons` in its `WORLDS`
   entry) has them overhead: `moonsOf` treats the planet you're on (`underfoot`) as the ground, not a disc beside
   them, `updateNearMoons` draws them as lumpy ellipsoids (`shapeKm` in `satellites.js`), and `moonsOverSun` takes
   what they cover out of the Sun's light. Up above such a planet or one of its moons, their orbits are drawn in
@@ -84,25 +84,25 @@ first.
   refraction, the eye set by the ground, the haze. `offEarth()` is for whatever only makes sense on the Earth (its
   terrain, light pollution, the Sun's path today (off it, `updateDayPath` draws it through a whole day there), Tonight, Earth rise/set searches); `onMoon()` and `onPlanet()` for the
   rest. Rise and set off the Earth come from `riseSetOn` in `sites.js`; each world's places and map are in
-  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`, `marsmoons.js`, `jupiter.js`, `saturn.js`, `io.js`, `europa.js`, `ganymede.js`, `callisto.js`, `mimas.js`, `enceladus.js`, `tethys.js`, `dione.js`, `rhea.js`, `titan.js`, `iapetus.js`). Each world with air has its own entry in
+  `places.js` (`lunar.js`, `mercury.js`, `venus.js`, `mars.js`, `marsmoons.js`, `jupiter.js`, `saturn.js`, `uranus.js`, `io.js`, `europa.js`, `ganymede.js`, `callisto.js`, `mimas.js`, `enceladus.js`, `tethys.js`, `dione.js`, `rhea.js`, `titan.js`, `iapetus.js`). Each world with air has its own entry in
   `ATMOSPHERES` (`scene/atmosphere.js`): Mars's dust scatters differently in each colour (`mie`, `mieExtinction` and
   `mieG` can each be one number or three). The sky texture is half floats (at most 65,504 cd/m²), so an atmosphere whose sky gets brighter than that sets `store` to keep it smaller there (Mars: an eighth), and `skyAt` scales it back up. Flights between the planets swing round the Sun (`voyage.js`). On the way, the world ahead is drawn as its own globe long before you change over to it (`arriving` in `main.js`: enlarged like a planet's disc, easing to true size slowly enough that it never shrinks on screen (`enlargedOnArrival`), cross-faded from its point, lit as it will be close up), so nothing swaps; and far from the Earth (`OUT_AU`), `computeSky` places bodies by the light reaching you there, not the Earth.
 - **Clouds** (`clouds()` in `main.js`: a world's `clouds` deck, Venus's `VENUS_CLOUDS` in `clouds.js`, and
-  Jupiter's `JUPITER_CLOUDS` and Saturn's `SATURN_CLOUDS`, both made by `giantAir` in `giantair.js` from each planet's
-  numbers in `jupiterair.js` and `saturnair.js`, and Titan's haze, `TITAN_HAZE` in `titanair.js`, each with the same functions;
+  Jupiter's `JUPITER_CLOUDS`, Saturn's `SATURN_CLOUDS` and Uranus's `URANUS_CLOUDS`, all made by `giantAir` in `giantair.js` from each planet's
+  numbers in `jupiterair.js`, `saturnair.js` and `uranusair.js`, and Titan's haze, `TITAN_HAZE` in `titanair.js`, each with the same functions;
   Titan's also has `colours`, how much thicker it is in red, green and blue, so the Sun shows through it orange, and
   `word`, "haze", for words on screen): above them, the thin air is drawn
   as the Earth's is (`ATMOSPHERES[world]`, its ground the clouds' top, which is also its globe's radius,
   `globeRadiusKm`). In and below them, `deck.light` gives the fog or overcast (the `overcast` term in the sky shader
   and `skyRadiance`) and the hot air's own glow, and `deck.above` dims everything straight through
   (`throughClouds`, `uExtK`). A flight there hovers at `heights.arrive`, and the height buttons step through
-  `heights.stops` (`nextHeight`), with a note at each (`heightNote`, `jupiterHeightNote`, `saturnHeightNote`, `titanHeightNote`). Titan is both a moon world and a
+  `heights.stops` (`nextHeight`), with a note at each (`heightNote`, `jupiterHeightNote`, `saturnHeightNote`, `uranusHeightNote`, `titanHeightNote`). Titan is both a moon world and a
   clouded one: its globe from above is the top of its haze (`hazeTopsMap`), not its map, which is only for the map
   panel. Seen from another moon, it's as big as its haze top too (`seenKm` in `satellites.js`); from under the haze,
   Saturn's globe is hidden (`cloudVeil`) and its light on the ground dimmed by the haze.
-- **Jupiter and Saturn** (`GIANTS` in `worlds.js`, `giant()` in `main.js`; their cards share `giantUnderfoot`,
+- **Jupiter, Saturn and Uranus** (`GIANTS` in `worlds.js`, `giant()` in `main.js`; their cards share `giantUnderfoot`,
   `giantOverview` and `sunOnGiant`, from the `GIANT` table in `ui/info.js`) have no ground. **Jupiter**'s `radiusKm`
-  is its core's, 60,000 km below the clouds (`JUPITER_CORE_KM`; Saturn's, 46,000 km), so heights over it are from
+  is its core's, 60,000 km below the clouds (`JUPITER_CORE_KM`; Saturn's, 46,000 km; Uranus's, 20,000 km), so heights over it are from
   there (`belowTops` turns them into depths below the clouds, and `jupiterDepthText` into
   words on screen, for both the status line and the card). Use
   `globeRadiusKm` for its size anywhere it's a globe (voyages, arriving, what's in view), never `radiusKm`. It's
@@ -115,6 +115,12 @@ first.
   still against the stars; a link written meanwhile keeps the moment that started (`carriedFrom`), and opening one
   takes off now, over the same place. The card's sky "from the ground" (`skyFromGround`) is where you are in a giant's
   air, and its cloud tops above that, never its core.
+- **Uranus** lies on its side and turns backwards: its axes are the IAU's (`uranusAxes`), whose north pole is the
+  one on the north side of the Solar System's plane, 82° from the ecliptic's, so the Sun rises in the west, and for
+  decades at a time it never sets over one pole's half and never rises over the other's. Hubble sees only its north
+  now: the south of its map is the north's bands, mirrored (`tools/fetch-uranus-map.sh`). Its sky's methane is
+  drawn as the Earth's ozone is (`ozone` in `ATMOSPHERES.uranus`, a layer over the clouds), and its globe's billows
+  are fainter (`billows` in `HAZES`, `earth.js`). Its rings aren't drawn.
 - **Saturn's rings** close up (`scene/rings.js`): a shell round you at 912 (in front of the giants' globes at 915,
   behind a moon's at 910), drawn after the Sun and the planets (`renderOrder` 6.5) so they dim what's behind them;
   whatever's in front (the globe, the moons in `uMoons`) is left out per pixel. Each pixel meets the ring plane,
