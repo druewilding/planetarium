@@ -51,7 +51,7 @@ first.
   drawing): `airmass` and `limitingMag` in `deepsky.js` and `glsl.SEEING`, `seeing()` and `scene/deepsky.js`, the
   projection in `projection.js` and `glsl.PROJECTION`, the red ring round the Earth in `eclipses.js` (`ringLight`) and
   `bentSun` in `scene/earth.js`, the rings' profile and shadow in `rings.js` (`ringSums`, `ringCrossing`) and `RING_LOOKUP` in
-  `scene/rings.js`. Change both together.
+  `scene/rings.js`, Enceladus's jets in `plume.js` (`jetsDensity`, `broadDensity`, `phase`) and `scene/jets.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
   from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its four big moons, Saturn and its seven, other worlds later).
 - **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan" or "iapetus". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
@@ -123,6 +123,17 @@ first.
   side or through them, with Saturn's shadow. From far off, on the sky, they're still `scene/planets.js`'s. Their
   shadow on the clouds is in `earth.js` (`ringed`); on you, `moonsOverSun` takes it out of the Sun's light and sets
   `sky.sun.behindRings` for the card. The profile loads at start; until it's in, there are no rings close up.
+  Once it's in, `setRingsOf` hands it to `satellites.js` too: a moon's `light` then includes the rings' shadow
+  (`ringLight` is their share alone; "dark in Saturn's shadow" is `light / ringLight < 0.5`), and moonEventsBetween
+  finds `rings` events, in it but out of Saturn's. Saturn's moons' globes draw it per pixel (`ringedPlanet` in
+  `earth.js`, with `ringAxes`). Only Mimas, Tethys, Rhea, Titan and Iapetus ever get it (`ringShadow` in their
+  ON_MOON_WORLD entries); Enceladus's and Dione's orbits are too flat.
+- **Enceladus's jets** (`scene/jets.js`): a shell at 905 (in front of its globe at 910, behind the ground at 900),
+  added on top (`renderOrder` 6.6), shown on or above Enceladus or flying in. Each pixel steps through the jets
+  (fine, even steps, only in the little room over the pole they're in) and the broad plume (coarser, packed round
+  where the line of sight comes nearest the ground) separately: the jets are a few km wide, and coarser steps show as
+  grain or bands. Anything with a hard edge shows that way too, so the plume's edge and Enceladus's shadow are soft.
+  `plumeStrength` is how strong they are along Enceladus's orbit; `lit` its sunlight past Saturn and its rings.
 - **Spacecraft** (the ISS, Tiangong, Hubble) are in `spacecraft.js`; "satellite" in the code means a planet's moon.
   Their orbits are CelesTrak's two-line elements (from the sister project `planetarium-orbits`, which gathers
   them every few hours, `ORBITS_URL`; CelesTrak itself only for any it hasn't), run through SGP4 (`satellite.js`, loaded as jsDelivr's one-file

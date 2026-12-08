@@ -53,7 +53,7 @@ export const ENCELADUS_SITES = [
     kind: "point",
     lat: -90,
     lon: 0,
-    note: "Enceladus’s south pole, among the tiger stripes, the youngest ground on Enceladus, with hardly a crater on it. Here the ice is only a few kilometres thick over the ocean, and warm: Cassini found heat pouring out of the stripes. Saturn sits on the horizon here, half of it hidden, and never sets.",
+    note: "Enceladus’s south pole, among the tiger stripes, the youngest ground on Enceladus, with hardly a crater on it. Here the ice is only a few kilometres thick over the ocean, and warm: Cassini found heat pouring out of the stripes. Saturn sits on the horizon here, half of it hidden, and never sets. Look towards the Sun, and the jets glow above you, lit from behind; with the Sun at your back, they all but vanish.",
   },
   {
     id: "baghdad",

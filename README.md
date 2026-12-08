@@ -360,10 +360,16 @@ sky with no connection (the hills and place names need one the first time you vi
   as brightly as a dim room on Mimas and Enceladus, twilight on Tethys, Dione and Rhea, and the full Moon at home on
   Iapetus. Saturn only covers the Sun in the years round its equinoxes: for about six years on Mimas, two on Rhea and
   eleven months on Titan, then every time round, for two to six hours at noon on the side facing it; on Iapetus,
-  only a few times round every 14 or 15 years, for up to ten hours. Each moon's card says how each of the others
+  only a few times round every 14 or 15 years, for up to ten hours. Beside Saturn's shadow, near its equinoxes, the
+  rings' shadow falls on the moons whose orbits are tipped a little to them, dimming or hiding the Sun for up to
+  two hours on Mimas and Tethys, hundreds of times, and now and then on Rhea, Titan and Iapetus: the Sun's card
+  says when, and a moon in it, seen from elsewhere, fades. Each moon's card says how each of the others
   looks from it, worked out from their orbits: how far it strays from Saturn, how often it swings from side to side
   or rises and sets, and how wide it is at its nearest. **Mimas**, with Herschel, a crater a third its own width;
-  **Enceladus**, the whitest world, with the four tiger stripes round its south pole that its jets spray from;
+  **Enceladus**, the whitest world, with the four tiger stripes round its south pole that its jets spray from,
+  hundreds of km up: from its south, or from above it, they glow over the pole, brightest looking towards the Sun
+  (its grains of ice send light on forwards), a few times stronger furthest from Saturn, and lit high above you
+  after sunset (`plume.js`; how bright is set by eye from Cassini's pictures, not measured);
   **Tethys**, with Odysseus and the canyon Ithaca Chasma; **Dione** and **Rhea**, cratered, with bright cliffs of ice
   on the sides they trail with, and Rhea's bright-rayed Inktomi; **Iapetus**, coal-dark Cassini Regio on the side
   it leads with, snow-white on the rest, and the ridge round its equator. Their maps are Cassini's (Mimas's is
@@ -694,8 +700,8 @@ planetarium/
    its clouds, down through them, and on down to its core, with its moons overhead; ✅ and on Jupiter's four big
    moons: Jupiter hanging still and huge, eclipsing the Sun every time round; ✅ and in Saturn: above its clouds,
    under its rings and their shadow, and down to its core; ✅ and on Saturn's seven big moons: Saturn hanging still,
-   its rings edge on; ✅ and on Titan, down through its haze; still to come: Titan's seas and rain, Enceladus's jets,
-   Phobos's and Deimos's true, lumpy shapes
+   its rings edge on; ✅ and on Titan, down through its haze; ✅ Enceladus's jets, ✅ the rings' shadow on the moons;
+   still to come: Titan's seas and rain, Phobos's and Deimos's true, lumpy shapes
 5. Planets and moons: ✅ discs with phases and Saturn's rings, ✅ Jupiter's four big moons, their shadows and
    eclipses, ✅ Pluto, ✅ the big moons of Mars, Saturn, Uranus, Neptune and Pluto
 6. ✅ The Martian sky, with its blue sunset

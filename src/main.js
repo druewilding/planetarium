@@ -27,6 +27,7 @@ import { readLink, writeLink } from "./link.js";
 import { earthFrom, earthshineLux, towardsBody } from "./lunar.js";
 import { PLACES } from "./places.js";
 import { planetFrom, planetshineLux } from "./planetshine.js";
+import { plumeStrength } from "./plume.js";
 import { createProjection, eyeScale, groundGlare, telescopeGain } from "./projection.js";
 import { approachPoint, approachShare, arrivalView, rideFrame } from "./ride.js";
 import { ringCrossing, ringPartAt, ringProfile } from "./rings.js";
@@ -38,6 +39,7 @@ import {
   MOONS_OF,
   moonsOf,
   SATELLITES,
+  setRingsOf,
   sunLeftByMoons,
 } from "./satellites.js";
 import { overSaturn, saturnDepthText, saturnHeightNote } from "./saturn.js";
@@ -55,6 +57,7 @@ import { createGround, createMoon, createSkylineTexture, createSun, SUN_LUMINANC
 import { createDeepSky } from "./scene/deepsky.js";
 import { createEarth } from "./scene/earth.js";
 import * as glsl from "./scene/glsl.js";
+import { createJets } from "./scene/jets.js";
 import { setFade } from "./scene/lines.js";
 import { createMilkyWay } from "./scene/milkyway.js";
 import { createMoonOrbits } from "./scene/moonorbits.js";
@@ -438,12 +441,16 @@ async function main() {
     squash: WORLDS.saturn.poleKm / WORLDS.saturn.equatorKm,
   });
   scene.add(saturnRings.mesh);
+  // Enceladus's jets (see scene/jets.js).
+  const jets = createJets(shared, glsl);
+  scene.add(jets.mesh);
   let rings = null; // (see ringProfile in rings.js)
   fetch("data/saturn-rings.json")
     .then((r) => r.json())
     .then((json) => {
       rings = ringProfile(json);
       setRingProfile(rings);
+      setRingsOf("Saturn", rings); // (their shadow on its moons)
     })
     .catch((err) => console.warn("Couldn’t load the profile of Saturn’s rings", err));
   const worldMaps = {}; // world → the promise of its map
@@ -1881,6 +1888,8 @@ async function main() {
 
   const globeTurn = new THREE.Matrix4();
   const toGlobe = new THREE.Matrix3();
+  const ringTurn = new THREE.Matrix4();
+  const toRings = new THREE.Matrix3(); // (world frame → Saturn's axes, for its moons' globes)
   /** The globe drawn for the world below you while you're up: the Earth's, the Moon's, a planet's or a moon's. */
   const globes = {
     earth,
@@ -1953,6 +1962,12 @@ async function main() {
     const fadingIn = (id) => ahead?.id === id && ahead.early && ahead.fade > 0;
     /** One globe: `centre` from the Earth's (AU), seen from you; `other`, what might shade it. */
     function aim(g, id, centre, other, extra) {
+      const params = aimAt(id, centre, other, extra);
+      g.update(params);
+      return params;
+    }
+    /** How to draw one, seen from you (see aim): for its globe, or what's round it (Enceladus's jets). */
+    function aimAt(id, centre, other, extra) {
       const R = equatorKm(id);
       const inRadii = AU_KM / R;
       const rel = (v) => toVector3({ x: v.x - centre.x, y: v.y - centre.y, z: v.z - centre.z });
@@ -1977,7 +1992,6 @@ async function main() {
         // (On the way to it, drawn as big as it's shown: as if nearer, as the Earth from the Moon.)
         ...(ahead?.id === id ? { heightRadii: 1 / Math.sin(ahead.shown) - 1 } : {}),
       };
-      g.update(params);
       return params;
     }
     // The Earth: below you, up above it, or in the sky, from the Moon.
@@ -2051,7 +2065,15 @@ async function main() {
       const c = WORLDS[id].centre(clock.ms);
       const planet = planetAbove(id);
       const p = planetFrom(planet, c, clock.ms);
+      // (Saturn's: for its rings' shadow, which falls on some of its moons near its equinoxes.)
+      let ringAxes = null;
+      if (WORLDS[planet].rings) {
+        const { x, y, z } = WORLDS[planet].axes(clock.ms);
+        ringTurn.makeBasis(toVector3(x), toVector3(y), toVector3(z)).premultiply(frame);
+        ringAxes = toRings.setFromMatrix4(ringTurn).transpose();
+      }
       aim(g, id, c, WORLDS[planet].centre(clock.ms), {
+        ringAxes,
         sunE: sky.sun.illuminance,
         airGlow: WORLDS[id].clouds ? airGlow : 0, // (close above Titan's haze, in the thin air over it)
         starlit: WORLDS[id].clouds?.starlit ?? 0,
@@ -2060,6 +2082,24 @@ async function main() {
         shineDir: toVector3(p.dir).applyMatrix4(frame).normalize(),
         shineSeen: 1,
       });
+    }
+    // Enceladus's jets, over its south pole: standing on it, up above it, or flying in to it.
+    jets.mesh.visible = world === "enceladus" || fadingIn("enceladus");
+    if (jets.mesh.visible) {
+      const c = WORLDS.enceladus.centre(clock.ms);
+      const on = world === "enceladus" && !(isAloft() && aloft.km > 0.005);
+      const bright = WORLDS.enceladus.albedo / WORLDS.moon.albedo;
+      // (Up above it, dimmed as its globe is, by the eye adapting to it; on it, as the ground is.)
+      const local = on ? 1 : Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
+      const me = moonsOf(sky, "Saturn").find((m) => m.id === "Enceladus");
+      jets.update(
+        aimAt("enceladus", c, WORLDS.saturn.centre(clock.ms), {
+          sunE: sky.sun.illuminance,
+          local,
+          lit: me?.light ?? 1,
+          strength: plumeStrength(clock.ms),
+        })
+      );
     }
     // Venus's clouds below you, up above them. (As Mercury, but they send back six times
     // the light: from close above them, the eye's adapted to them anyway; see earthLight.)
