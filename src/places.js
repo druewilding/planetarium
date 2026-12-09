@@ -28,6 +28,7 @@ import { NEPTUNE_SITES, neptunePlaceName, neptuneSiteAt } from "./neptune.js";
 import { PLUTO_SITES, plutoPlaceName, plutoSiteAt } from "./pluto.js";
 import { RHEA_SITES, rheaPlaceName, rheaSiteAt } from "./rhea.js";
 import { SATURN_SITES, saturnPlaceName, saturnSiteAt } from "./saturn.js";
+import { SUN_SITES, sunPlaceName, sunSiteAt } from "./sun.js";
 import { TETHYS_SITES, tethysPlaceName, tethysSiteAt } from "./tethys.js";
 import { TITAN_SITES, titanPlaceName, titanSiteAt } from "./titan.js";
 import { TRITON_SITES, tritonPlaceName, tritonSiteAt } from "./triton.js";
@@ -461,4 +462,20 @@ PLACES.charon = {
   hint: "Click a dot to stand at that place (its dark red polar cap, canyons, mountains in moats, under Pluto, the poles), or anywhere else for that exact spot. The side always facing Pluto is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from New Horizons’ pictures of 2015, in black and white, tinted: it saw none of the far south, so that’s made up, filled in from the ground north of it. The shading shows where it is night right now: Charon turns once in six days nine hours, but the Sun never sets over the far north, and never rises over the far south.",
   describe: (s) => KINDS[s.kind],
   overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("charon", ms) }],
+};
+
+// The Sun: no map of its marks, which come and go (sunspots last days or weeks), just its
+// granulated face, drawn with no darkening towards its edge, and no night side: it's
+// lit all round by its own light (`allDay`).
+PLACES.sun = {
+  sites: SUN_SITES,
+  siteAt: sunSiteAt,
+  placeName: sunPlaceName,
+  map: "textures/sun.svg",
+  search: "Search the Sun: North pole…",
+  mapName: "Map of the Sun",
+  hint: "Click a dot to go over that place (the poles, where going up shows the planets’ orbits from above or below), or anywhere else for that exact spot. Scroll or pinch to zoom, and drag to move around. Its sunspots come and go in days or weeks, so none are shown: only its belts, by latitude. It has no night side: it shines all over with its own light. It turns once in about 25 days at its equator, and 35 near its poles.",
+  describe: (s) => KINDS[s.kind],
+  allDay: true,
+  overhead: [{ name: "Earth overhead", note: "Where the Earth is straight up", at: (ms) => earthOverhead("sun", ms) }],
 };

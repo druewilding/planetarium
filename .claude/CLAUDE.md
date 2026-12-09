@@ -1,6 +1,6 @@
 # planetarium
 
-An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, Uranus's five, Triton, Pluto, Charon, or in Jupiter, Saturn, Uranus or Neptune) at any moment, or lift off above it. Plain HTML,
+An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, Uranus's five, Triton, Pluto, Charon, or in Jupiter, Saturn, Uranus or Neptune) at any moment, or lift off above it, or float over the Sun. Plain HTML,
 CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
 describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
 format, project structure, credits, roadmap ticks).
@@ -57,7 +57,7 @@ first.
   `scene/rings.js`, Enceladus's jets in `plume.js` (`jetsDensity`, `broadDensity`, `phase`) and `scene/jets.js`. Change both together.
 - **Distances** go through `space.js`'s Sun-centred J2000 frame, never Earth-only shortcuts: everything should work
   from any viewpoint (the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its four big moons, Saturn and its seven, Uranus and its five, Neptune and Triton, Pluto and Charon).
-- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus", "uranus", "miranda", "ariel", "umbriel", "titania", "oberon", "neptune", "triton", "pluto" or "charon". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
+- **Worlds:** `world` in `main.js` is "earth", "moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", "mimas", "enceladus", "tethys", "dione", "rhea", "titan", "iapetus", "uranus", "miranda", "ariel", "umbriel", "titania", "oberon", "neptune", "triton", "pluto", "charon" or "sun". Check a name from outside (a link) with `isWorld`, never `WORLDS[name]`, which is true for "constructor". `loc` is always your place on the Earth (its time
   zone runs the clock, and Go home goes there); anywhere else, `worldSpot` is where you stand, and `here()` is whichever
   applies. `worlds.js` places you on any world and gives its horizon frame; `computeSky`'s `above` carries `world`.
   From the Moon it adds `sky.earth`, has the Earth cover the Sun, and marks the Moon as underfoot. From a planet
@@ -150,6 +150,19 @@ first.
   (`STILL_MOONS`). Pluto's map is NASA's colour map from New Horizons (enhanced colour), Charon's the black and white mosaic,
   tinted; both have their unseen south filled in from the north (`tools/fetch-pluto-maps.sh`). Long, narrow places (Belton Regio, 3,300 km by a few hundred) get a smaller
   `km` than the gazetteer's, since `siteAt` takes them as round.
+- **The Sun** (`WORLDS.sun`, `star`; `sun.js`) has no ground: its `radiusKm` is the photosphere, you're always up
+  (no Land: `riseBtn` hidden), a flight there comes in over its north pole (`heights.over`, `arrivalSpot`) at
+  Parker Solar Probe's closest, and the height buttons step through `SUN_STOPS`, never below `heights.lowest`
+  (400 km), with a note at each (`sunHeightNote`). `isPlanetWorld` counts it (the sky's from the Sun, as from a
+  planet), and `skyFromPlanet` marks `sky.sun.underfoot`. Close up it's its own globe (`createEarth` with
+  `glowing`: no map, its face as bright as it is, darker and redder towards its edge, its granules cellular noise
+  fading in by pixel size, and the corona as an added shell, Baumbach's sums by how close the line of sight passes);
+  `sun.mesh` (the flat disc) is hidden while the globe is more than a few pixels across. Its face sets the eye
+  (`SUN_FACE`, not lit by anything, so no `litPartInView`), and the globe's `local` shows it as dazzling as its
+  disc is from home, a little dimmer once it fills the view so the granules show. Its cards are `sunBelow` and
+  `sunOverview` in `ui/info.js`; over it, `position` and `moonRows` are left out (no horizon). Its map
+  (`textures/sun.svg`) is plain, and has no night side (`allDay` in `PLACES.sun`). No sunspots or prominences:
+  they come and go in days.
 - **Uranus's moons** turn backwards with it: `lockedAxes(id, ms, true)` puts their north poles down their orbits'
   poles, as the IAU has them (Uranus's side), so their leading sides are at 90° E, not 90° W. The Sun circles over
   one pole for decades, so their cards' day, Uranus-shine and eclipse notes come from `uranusMoon` in `ui/info.js`
