@@ -1273,9 +1273,7 @@ async function main() {
     if (hover) {
       // (Evenly in scale, as the height buttons go, easing to a stop.)
       aloft.tween = { from: aloft.km, to: hover, t: 0, duration: HOVER_SECONDS, landing, hover: true };
-      // (Over the Sun, there's no standing there to turn to the view from: keep facing it.)
-      if (WORLDS[world].star) faceEarth({ duration: HOVER_SECONDS * 0.9 });
-      else view.lookTo(back, { duration: HOVER_SECONDS * 0.9 });
+      view.lookTo(back, { duration: HOVER_SECONDS * 0.9 });
       return;
     }
     // The climb up to here, run backwards: falling fast, slowing as the ground comes up.
@@ -1480,6 +1478,14 @@ async function main() {
         orbit: craftOrbits[v.ride],
         stage: "rise",
       };
+      return;
+    }
+    // (Over the Sun, there's nothing to come down to or turn for: the glide ends where you
+    // stay, still facing it, still against the stars. See glideEndKm.)
+    if (WORLDS[v.to].star) {
+      aloft.before = null;
+      settleOver();
+      arrived();
       return;
     }
     // There: come down, turning to the view you'd have standing there. (To Venus, only
@@ -1928,13 +1934,30 @@ async function main() {
     };
   }
 
+  /**
+   * Float still over your spot in its own frame (as if you'd lifted off from it now), with
+   * the view turned to match, so nothing on screen moves: a link to here then opens just so.
+   */
+  const settleTurn = new THREE.Quaternion();
+  function settleOver() {
+    const next = groundFrame(here(), clock.ms);
+    settleTurn.setFromRotationMatrix(next).multiply(fromTurn.setFromRotationMatrix(aloft.frame).invert());
+    camera.quaternion.premultiply(settleTurn);
+    faceEuler.setFromQuaternion(camera.quaternion, "YXZ");
+    aloft.frame.copy(next);
+    aloft.dir.copy(groundDir(here(), clock.ms));
+    aloft.takeoff = clock.ms;
+    aloft.turned = false;
+    view.lookTo({ alt: faceEuler.x * R2D, az: -faceEuler.y * R2D, roll: faceEuler.z * R2D }, { duration: 1e-6 });
+    view.update(1e-3); // (now, so the eye's set by the same view this frame)
+  }
+
   /** Down on the other world (or home). */
   function arrived() {
     const v = aloft.voyage;
     aloft.voyage = null;
     // (Hovering, as over a world's clouds: see `arrive` in worlds.js.)
     if (isAloft() && v.to === "sun") {
-      faceEarth({ duration: 1 });
       showToast(
         `You’re ${sunHeightText(aloft.km).replace(" up", "")} above the Sun’s north pole, about as close as Parker Solar Probe came. There’s nowhere to land: go down towards its surface with −, or up with + to look down on the planets going round. The clock still keeps the time back home in ${loc.name}.`,
         12000

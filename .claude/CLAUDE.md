@@ -152,8 +152,10 @@ first.
   `km` than the gazetteer's, since `siteAt` takes them as round.
 - **The Sun** (`WORLDS.sun`, `star`; `sun.js`) has no ground: its `radiusKm` is the photosphere, you're always up
   (no Land: `riseBtn` hidden), a flight there comes in over its north pole (`heights.over`, `arrivalSpot`) at
-  Parker Solar Probe's closest, and the height buttons step through `SUN_STOPS`, never below `heights.lowest`
-  (400 km), with a note at each (`sunHeightNote`). `isPlanetWorld` counts it (the sky's from the Sun, as from a
+  Parker Solar Probe's closest, its glide ending right there (`glideEndKm`), with no coming down or turning after
+  it: `settleOver` swaps to your spot's own frame and turns the view to match, so nothing moves on screen, and
+  the height buttons step through `SUN_STOPS`, never below `heights.lowest`
+  (400 km, where − is greyed out), with a note at each (`sunHeightNote`). `isPlanetWorld` counts it (the sky's from the Sun, as from a
   planet), and `skyFromPlanet` marks `sky.sun.underfoot`. Close up it's its own globe (`createEarth` with
   `glowing`: no map, its face as bright as it is, darker and redder towards its edge, its granules cellular noise
   fading in by pixel size, and the corona as an added shell, Baumbach's sums by how close the line of sight passes);
