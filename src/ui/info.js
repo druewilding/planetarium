@@ -133,6 +133,7 @@ import {
   theName,
 } from "../spacecraft.js";
 import { poleNearness, starFacts, starLuminosity, starTemperature } from "../stars.js";
+import { overSun, SUN_FACTS, SUN_STOPS, sunHeightNote, sunHeightText } from "../sun.js";
 import { skylineAt, spansAboveSkyline } from "../terrain.js";
 import { TETHYS_FACTS } from "../tethys.js";
 import {
@@ -604,6 +605,7 @@ export function createInfo({
     return kept.rs;
   }
   function moonRows(s, key, towards, what, search) {
+    if (s.standingOn === "sun") return ""; // (no ground there to rise or set over)
     const { ms, loc } = s;
     const rs = timesOn(s, key, towards, search);
     const t = (v) =>
@@ -772,7 +774,9 @@ export function createInfo({
   const sunUp = (sky) => partlyUp(sky.sun);
   const partlyUp = (obj) => obj.alt + (obj.angularRadius ?? 0) * R2D > 0;
 
+  let overTheSun = false; // (set in build: over the Sun, there's no horizon)
   function position(obj, skyline) {
+    if (overTheSun) return "";
     // (A disc with its middle below the horizon and its top above it: rising or setting.)
     let where = obj.alt >= 0 ? "up" : partlyUp(obj) ? "partly up" : "below horizon";
     if (obj.alt >= 0 && skyline && obj.alt < skylineAt(skyline, obj.az)) where = "up, behind the mountains";
@@ -897,6 +901,7 @@ export function createInfo({
 
   // ---------------------------------------------------------------- Sections
   function sunDetails(s, full) {
+    if (s.standingOn === "sun") return sunBelow(s);
     if (onMoon(s)) return sunOnMoon(s, full);
     if (onPlanet(s)) return sunOnPlanet(s, full);
     const { sky, loc, ms } = s;
@@ -1348,16 +1353,18 @@ export function createInfo({
       <dt>Home</dt><dd>${esc(s.loc.name)}</dd>
     </dl>
     <p class="note">${
-      GIANT[s.standingOn]
-        ? GIANT[s.standingOn].earthNote
-        : planetOf(s) === "Pluto"
-          ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 2° from the Sun, lost in its glare all the time: you couldn’t hope to see it by eye.`
-          : planetOf(s) === "Jupiter"
-            ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it in the black sky just after sunset or before sunrise. Through a telescope it goes through phases, like a tiny Moon.`
-            : planetOf(s) === "Mars"
-              ? `From ${worldName(s)}, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084.`
-              : `From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home.`
-    } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter of a degree" : planetOf(s) === "Pluto" ? "15 seconds of arc (a two-hundred-and-fortieth of a degree)" : (GIANT[planetOf(s)?.toLowerCase()]?.moonGap ?? "half of a degree")} away, going round it once a month.</p>
+      s.standingOn === "sun"
+        ? "From over the Sun, the Earth is a faint blue star, going round it once a year, 150 million km out."
+        : GIANT[s.standingOn]
+          ? GIANT[s.standingOn].earthNote
+          : planetOf(s) === "Pluto"
+            ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 2° from the Sun, lost in its glare all the time: you couldn’t hope to see it by eye.`
+            : planetOf(s) === "Jupiter"
+              ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it in the black sky just after sunset or before sunrise. Through a telescope it goes through phases, like a tiny Moon.`
+              : planetOf(s) === "Mars"
+                ? `From ${worldName(s)}, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084.`
+                : `From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home.`
+    } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter of a degree" : s.standingOn === "sun" ? "a sixth of a degree" : planetOf(s) === "Pluto" ? "15 seconds of arc (a two-hundred-and-fortieth of a degree)" : (GIANT[planetOf(s)?.toLowerCase()]?.moonGap ?? "half of a degree")} away, going round it once a month.</p>
     <p class="note">Everything you see of home is ${lightMin.toFixed(0)} minutes old: that’s how long its light takes to get here.</p></div>`;
     return html;
   }
@@ -1481,6 +1488,90 @@ export function createInfo({
       </dl>
       <p class="note">The biggest of the dwarf planets, two thirds as wide as the Moon: rock under a thick shell of water ice, as hard as rock out here, frosted over with nitrogen, methane and carbon monoxide ices, which come and go with its seasons as some of its air freezes onto the ground and turns back to gas. Over much of it, sunlight has turned the methane into a dark, reddish tar. Its thin air, of nitrogen, has layers of blue haze high up in it.</p>
       <p class="note">It was counted the ninth planet from when Clyde Tombaugh found it in 1930 until 2006, when bodies nearly as big were found beyond it, in the Kuiper belt. New Horizons flew past in July 2015 and found it far from dead: glaciers of nitrogen ice flow, a great plain of it slowly churns, and there may be an ocean deep under its ice.</p></div>`;
+  }
+
+  /** The Sun's facts, and what it does, for its cards over it. */
+  function sunFacts() {
+    return `<div class="section"><h4>Facts</h4><dl>
+        <dt>Size</dt><dd>1,391,000 km across, 109 times as wide as the Earth</dd>
+        <dt>Mass</dt><dd>333,000 times the Earth’s: all but a seventh of a percent of everything going round it</dd>
+        <dt>Pull at its surface</dt><dd>${SUN_FACTS.gravity} times the Earth’s</dd>
+        <dt>At its surface</dt><dd>About 5,500 °C</dd>
+        <dt>In its core</dt><dd>About 15 million °C</dd>
+        <dt>Turns once in</dt><dd>About 25 days at its equator, 35 near its poles</dd>
+        <dt>Its equator</dt><dd>Tipped ${SUN_FACTS.tilt}° to the planets’ paths</dd>
+        <dt>Age</dt><dd>4.6 billion years, about halfway through its life</dd>
+      </dl>
+      <p class="note">A ball of hot gas, mostly hydrogen and helium, with no solid surface: what looks like one is just where its gas turns clear enough for light to get out. In its core, every second, it turns 600 million tonnes of hydrogen into helium, and 4 million tonnes of it into light. That light takes over 100,000 years to work its way out, and then 8 minutes 20 seconds to reach the Earth.</p>
+      <p class="note">Its face is speckled with granules, each about the size of a country, where hot gas wells up and sinks again in minutes. Sunspots, darker and cooler patches where its magnetism holds the heat in, come and go in days or weeks, more and fewer over an 11-year cycle: it was at its busiest late in 2024.</p></div>`;
+  }
+
+  /** How many times as bright, in words: "485 times as bright", "about as bright", "half as bright", "a 900th as bright". */
+  const brighterText = (k) => {
+    if (k >= 1.5) return `${Math.round(k).toLocaleString("en-GB")} times as bright`;
+    if (k > 0.67) return "about as bright";
+    const n = Math.round(1 / k);
+    const small = { 2: "half", 3: "a third", 4: "a quarter" }[n];
+    if (small) return `${small} as bright`;
+    const an = /^(8|1[18]$|1[18]\d{3}$)/.test(String(n)) ? "an" : "a";
+    return `${an} ${ordinal(n).replace(/^(\d+)(\d{3})/, "$1,$2")} as bright`;
+  };
+
+  /** How long light takes, in words: "23 seconds", "8 minutes", "4.2 hours". */
+  const lightTimeText = (sec) =>
+    sec < 90
+      ? `${Math.round(sec)} seconds`
+      : sec < 5400
+        ? `${Math.round(sec / 60)} minutes`
+        : `${(sec / 3600).toFixed(1)} hours`;
+
+  /** What's at the height-button stop nearest `km`, if you're near one (within half as far again). */
+  const sunStopNote = (km) => {
+    const stop = SUN_STOPS.find((h) => Math.abs(Math.log(h / km)) < Math.log(1.5));
+    return stop ? `<p class="note">${sunHeightNote(stop)}</p>` : "";
+  };
+
+  /** How far each planet is from you, over the Sun, each a link: the nearest first. */
+  function planetsFromSun(s) {
+    const here = s.here ?? s.sky;
+    const au = (d) => (d < 0.1 ? `${((d * AU_KM) / 1e6).toFixed(0)} million km` : `${d.toFixed(d < 10 ? 2 : 1)} AU`);
+    return [...here.planets, here.earth]
+      .sort((a, b) => a.dist - b.dist)
+      .map(
+        (p) =>
+          `<dt><button class="jump" data-select="${p.id === "Earth" ? "earth" : "planet"}" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${au(p.dist)}${p.mag < 6 ? ` · mag ${p.mag.toFixed(1)}` : ""}</dd>`
+      )
+      .join("");
+  }
+
+  /** The Sun, below you, over it. */
+  function sunBelow(s) {
+    const { spot, heightKm } = s;
+    const r = SUN_RADIUS_KM + heightKm;
+    const across = 2 * Math.asin(SUN_RADIUS_KM / r) * R2D;
+    return `<dl>
+        <dt>Below you</dt><dd>${esc(spot.name)}</dd>
+        <dt>Height</dt><dd>${sunHeightText(heightKm)}</dd>
+        <dt>Across the sky</dt><dd>${across < 0.1 ? `${(across * 3600).toFixed(0)}″` : `${across.toFixed(across < 10 ? 1 : 0)}°`}</dd>
+        <dt>Sunshine</dt><dd>${brighterText((AU_KM / r) ** 2)} as at the Earth</dd>
+        <dt>Its light</dt><dd>${lightTimeText(r / LIGHT_SPEED_KM_S)} to get here</dd>
+      </dl>
+      ${sunStopNote(heightKm)}
+      ${sunFacts()}`;
+  }
+
+  /** The overview, over the Sun. */
+  function sunOverview(s) {
+    const { spot, heightKm } = s;
+    return {
+      head: `<div class="info-heading"><h3>Over the Sun</h3><p class="kind">${sunHeightText(heightKm)}, over ${esc(overSun(spot.name))}</p></div>`,
+      body: `${sunStopNote(heightKm)}
+      <div class="section"><h4>The planets from here</h4><dl>${planetsFromSun(s)}</dl>
+        <p class="note">Turn on the planets’ orbits in Layers to see their paths round the Sun. Up above its north pole, they all go round anticlockwise.</p></div>
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunBelow(s)}</div>
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to go over somewhere else on the Sun, or go back from the Earth’s card.</p>`,
+      foot: "",
+    };
   }
 
   /** The overview, standing on Pluto. */
@@ -3558,6 +3649,7 @@ export function createInfo({
     if (s.standingOn === "venus") return venusOverview(s);
     if (s.standingOn === "mars") return marsOverview(s);
     if (s.standingOn === "pluto") return plutoOverview(s);
+    if (s.standingOn === "sun") return sunOverview(s);
     if (GIANT[s.standingOn]) return giantOverview(s);
     if (planetAbove(s.standingOn)) return moonWorldOverview(s);
     if (onPlanet(s)) return mercuryOverview(s);
@@ -3652,8 +3744,9 @@ export function createInfo({
     const title = sel.name;
     let kind = "";
     let body = "";
+    overTheSun = s.standingOn === "sun";
     if (sel.type === "sun") {
-      kind = "Our star";
+      kind = overTheSun ? "Below you" : "Our star";
       body = sunDetails(s, true);
     } else if (sel.type === "moon") {
       kind = !onMoon(s) ? "Earth’s moon" : s.below ? "Below you" : "Where you’re standing";
@@ -3724,6 +3817,7 @@ export function createInfo({
         ${sel.type === "feature" ? goButton(sel.feature.group === "peak" ? "Go to the summit" : "Go there") : ""}
         ${sel.type === "moon" && !onMoon(s) && !s.voyaging ? goButton("Go there", "Fly to the Moon, to the place nearest you, faster than light") : ""}
         ${sel.type === "earth" && offEarth(s) && !s.voyaging ? goButton("Go there", `Fly to the Earth, back to ${esc(s.loc.name)}`) : ""}
+        ${sel.type === "sun" && s.standingOn !== "sun" && !s.voyaging ? goButton("Go there", "Fly to the Sun, high over its north pole, faster than light") : ""}
         ${sel.type === "planet" && worldOf(sel.id) && worldOf(sel.id) !== s.standingOn && !s.voyaging ? goButton("Go there", `Fly to ${esc(sel.name)}, to the place nearest you, faster than light`) : ""}
         ${sel.type === "satellite" && worldOfMoon(sel.id) && worldOfMoon(sel.id) !== s.standingOn && !s.voyaging ? goButton("Go there", `Fly to ${esc(sel.name)}, to the place nearest you, faster than light`) : ""}
         ${sel.type === "spacecraft" ? rideButton(s, sel.id) : ""}

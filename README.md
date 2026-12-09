@@ -1,6 +1,6 @@
 # Planetarium
 
-An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze, or in Uranus's clouds, or on its five big moons, or in Neptune's clouds, or on Triton, or on Pluto or Charon) at any moment and see where the Sun, Moon, planets and
+An accurate, explorable sky in the browser. Stand anywhere on Earth (or on the Moon, Mercury, Venus, Mars, Mars's little moons Phobos and Deimos, in Jupiter's clouds, or on its four big moons, or in Saturn's clouds, under its rings, or on its seven big moons, down through Titan's haze, or in Uranus's clouds, or on its five big moons, or in Neptune's clouds, or on Triton, or on Pluto or Charon, or high over the Sun itself) at any moment and see where the Sun, Moon, planets and
 stars are, with a physically based sky and real brightness. Built to help understand the phases of the Moon, the motion
 of the planets and how the Sun's daily path changes with the seasons and your latitude.
 
@@ -469,6 +469,17 @@ sky with no connection (the hills and place names need one the first time you vi
   polar cap once nicknamed Mordor; Vulcan Planitia, the smooth southern plains (the New Horizons team's name for
   them, not yet the IAU's); Kubrick Mons, Clarke Montes and Butler Mons, mountains in moats; Argo, Mandjet and
   Caleuche Chasmata, its canyons; and Dorothy, its biggest crater.
+- **Go to the Sun:** the Sun's card has **Go there** too. There's nowhere to land, so the flight comes in 6.1 million
+  km over its north pole, as close as Parker Solar Probe came, and you stay up (there's no **Land**). The **−**
+  button goes down a stop at a time, with a note at each: into the corona, among the prominences, the chromosphere,
+  and just above the photosphere, its visible surface, 400 km below you, with its granules, each about 1,000 km
+  across. That's as low as you go: below it, there's only glare. The **+** button goes out: as far from it as
+  Mercury, as the Earth, Jupiter and Neptune, and on to 120 AU, about where Voyager 1 left the Sun's wind, looking
+  down on all the planets going round (turn on their orbits in Layers). Close by, it's drawn as its own globe
+  (`glowing` in `scene/earth.js`), as bright as it is, darker and redder towards its edge, its granules fading in
+  as they grow to a few pixels, with its faint corona round it (Baumbach's sums), and the eye adapts to it;
+  further out, it's a point in its glare again. The **Enlarge** switch isn't shown over it, and nothing's enlarged. Its sunspots and prominences come and go in days, so none are drawn.
+  Its places are only its poles and its belts by latitude (`sun.js`), on a plain map with no night side.
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, Uranus and its moons, Neptune and Triton, Pluto and Charon, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
   the celestial equator, and alt/az and RA/Dec grids.
@@ -555,7 +566,7 @@ sky with no connection (the hills and place names need one the first time you vi
 ```
 
 Every part is optional; whatever a link leaves out stays as it is (here and now, the usual view). `body` is the world
-you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan`, `iapetus`, `uranus`, `miranda`, `ariel`, `umbriel`, `titania`, `oberon`, `neptune`, `triton`, `pluto` or `charon`. On another world, `lat` and `lon` are its own, and
+you're standing on: `earth`, `moon`, `mercury`, `venus`, `mars`, `phobos`, `deimos`, `jupiter`, `io`, `europa`, `ganymede`, `callisto`, `saturn`, `mimas`, `enceladus`, `tethys`, `dione`, `rhea`, `titan`, `iapetus`, `uranus`, `miranda`, `ariel`, `umbriel`, `titania`, `oberon`, `neptune`, `triton`, `pluto`, `charon` or `sun`. On another world, `lat` and `lon` are its own, and
 `home=59.91,10.74` is your place on the Earth (whose time zone, `tz`, the clock keeps):
 `#body=moon&lat=0.6741&lon=23.473&home=59.91,10.74&tz=Europe/Oslo`. Up above any of them, `up` (km) and `from` (when you
 took off) say where you're floating; riding a spacecraft, `ride=iss` (or `tiangong`, `hubble`, `jwst`) takes their
@@ -615,7 +626,7 @@ planetarium/
 │   ├── cachedfetch.js     # fetch, keeping a copy in Cache Storage
 │   ├── space.js           # positions in space (Sun-centred, J2000), for distances from wherever you stand
 │   ├── spacecraft.js      # the ISS, Tiangong, Hubble (CelesTrak, SGP4) and Webb (Horizons): shadow, brightness, passes
-│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, Neptune and Triton, Pluto and Charon): their settings, places on them, and their horizons
+│   ├── worlds.js          # the worlds you can stand on (Earth, Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, Neptune and Triton, Pluto and Charon, and over the Sun): their settings, places on them, and their horizons
 │   ├── sites.js           # naming places on other worlds, and rising and setting there
 │   ├── regions.js         # which country or sea a point on the Earth is in (for what a spacecraft is over)
 │   ├── lunar.js           # on the Moon: its places, the Earth's phase and light
@@ -650,6 +661,7 @@ planetarium/
 │   ├── ride.js            # riding a spacecraft: the frame that turns with its orbit, the flight across to it
 │   ├── voyage.js          # flying from one world to another (round the Sun, if it's in the way)
 │   ├── stars.js           # more about the stars: names, temperatures, true brightness, pole stars
+│   ├── sun.js             # over the Sun: its poles and belts, its turning, and the heights worth stopping at
 │   ├── eclipses.js        # the Earth's shadow on the Moon, the red ring round it, and finding eclipses
 │   ├── constants.js       # sizes and distances shared by the astronomy and the drawing
 │   ├── constellations.js  # the constellations: sizes, stories, who drew them, the Sun’s real dates
@@ -672,7 +684,7 @@ planetarium/
 │   │   └── glsl.js        # shared shader code: tone mapping, sky lookup, refraction
 │   └── ui/                # time bar, compass, location dialog, Moon map, info panel, layers, search, labels, camera
 ├── data/                  # stars, constellations, cities, land, country and sea outlines, Webb's path, Saturn's rings (compact JSON)
-├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, Neptune and Triton, Pluto and Charon, the Milky Way, and the Earth by day, by night and its seas
+├── textures/            # the Moon, Mercury, Venus (radar), Mars, Phobos, Deimos, Jupiter and its big four, Saturn and its seven, Uranus and its five, Neptune and Triton, Pluto and Charon, a plain map of the Sun, the Milky Way, and the Earth by day, by night and its seas
 ├── test/                  # Vitest tests
 └── tools/                 # scripts that produced data/, and the import map updater
 ```
@@ -813,9 +825,9 @@ planetarium/
 
 1. ✅ The sky from your location
 2. Earth from orbit: ✅ textured globe, day/night terminator, ✅ the Moon's, the Earth's and the planets' orbits;
-   still to come: rising far enough to see the solar system from outside, true-scale sizes
+   ✅ rising far enough to see the solar system from outside (over the Sun); still to come: true-scale sizes
 3. Fly-to travel between bodies: ✅ to the Moon and back, ✅ to Mercury, ✅ to Venus, ✅ to Mars, ✅ to Phobos and
-   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons, ✅ to Uranus, ✅ to its five big moons, ✅ to Neptune, ✅ to Triton, ✅ to Pluto and Charon; still to come: orbit trails
+   Deimos, ✅ to Jupiter, ✅ to its four big moons, ✅ to Saturn, ✅ to its seven big moons, ✅ to Uranus, ✅ to its five big moons, ✅ to Neptune, ✅ to Triton, ✅ to Pluto and Charon, ✅ to the Sun; still to come: orbit trails
 4. ✅ Standing on the Moon: Earth's phases, the two-week day; ✅ and on Mercury: the huge Sun, its backwards loop, the
    176-day day; ✅ and on Venus: above, in and under its clouds, the 117-day day; ✅ and on Mars: Phobos and Deimos
    overhead; ✅ and on Phobos and Deimos: Mars hanging still and huge, eclipsing the Sun; ✅ and in Jupiter: above

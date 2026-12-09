@@ -341,6 +341,8 @@ export function createLocation({ cities, land, onChange, getTime, spot = null, g
   new ResizeObserver(resize).observe(canvas);
 
   function drawNightShade(ms) {
+    // (The Sun has no night side.)
+    if (elsewhere() && PLACES[mode].allDay) return shadeCtx.clearRect(0, 0, shade.width, shade.height);
     let subLat;
     let subLon;
     if (elsewhere()) {

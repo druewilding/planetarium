@@ -81,6 +81,7 @@ import {
   sunFromEarth,
   theName,
 } from "./spacecraft.js";
+import { overSun, sunHeightNote, sunHeightText } from "./sun.js";
 import {
   computeProfile,
   createTerrain,
@@ -436,6 +437,9 @@ async function main() {
   scene.add(marsGlobe.mesh);
   const plutoGlobe = createEarth(shared, glsl, { world: "pluto" });
   scene.add(plutoGlobe.mesh);
+  // The Sun seen from above it: its own light, with no map (see glowing in scene/earth.js).
+  const sunGlobe = createEarth(shared, glsl, { world: "sun" });
+  scene.add(sunGlobe.mesh);
   // The planets' moons you can stand on (Phobos and Deimos, taken as round, and Jupiter's big four)
   // seen from above them. (Standing on one, its planet is the globe in the sky, so its
   // map's wanted too.)
@@ -670,7 +674,8 @@ async function main() {
   };
   /** A place name for after "over": "the Great Red Spot", "the Hexagon", or as it is elsewhere. */
   const overPlace = (w, name) =>
-    ({ jupiter: overJupiter, saturn: overSaturn, uranus: overUranus, neptune: overNeptune })[w]?.(name) ?? name;
+    ({ jupiter: overJupiter, saturn: overSaturn, uranus: overUranus, neptune: overNeptune, sun: overSun })[w]?.(name) ??
+    name;
   // Under Venus's clouds (0 out of them, 1 deep in): the sky's lines and names fade to
   // a ghost, and the stars' names go, so it feels like the overcast it is (see frame).
   let cloudVeil = 0;
@@ -716,16 +721,20 @@ async function main() {
         ? world === "moon"
         : sel?.type === "satellite"
           ? WORLDS[world].satellite === sel.id
-          : sel?.type === "planet" && worldOf(sel.id) === world;
+          : sel?.type === "sun"
+            ? world === "sun"
+            : sel?.type === "planet" && worldOf(sel.id) === world;
   /** The world you're on, as a selection. */
   const selectWorld = () =>
     world === "earth"
       ? selectEarth()
       : world === "moon"
         ? selectMoon()
-        : WORLDS[world].satellite
-          ? selectSatellite(SATELLITES.find((m) => m.id === WORLDS[world].satellite))
-          : selectPlanet(PLANETS.find((p) => p.id === WORLDS[world].planet));
+        : world === "sun"
+          ? selectSun()
+          : WORLDS[world].satellite
+            ? selectSatellite(SATELLITES.find((m) => m.id === WORLDS[world].satellite))
+            : selectPlanet(PLANETS.find((p) => p.id === WORLDS[world].planet));
   /** The world you'd stand on, for one of the planets' moons ("Phobos" → "phobos"), if you can. */
   const worldOfMoon = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].satellite === id) ?? null;
   /** The planet whose moons are close by in your sky: the one you're on (Mars), or the one yours goes round. */
@@ -1080,6 +1089,7 @@ async function main() {
       if (selection?.type === "feature") flyTo(selection.feature);
       else if (selection?.type === "moon") goToWorld("moon");
       else if (selection?.type === "earth") goToWorld("earth");
+      else if (selection?.type === "sun") goToWorld("sun");
       else if (selection?.type === "planet" && worldOf(selection.id)) goToWorld(worldOf(selection.id));
       else if (selection?.type === "satellite" && worldOfMoon(selection.id)) goToWorld(worldOfMoon(selection.id));
       else if (selection?.type === "spacecraft") rideCraft(selection.id);
@@ -1203,6 +1213,7 @@ async function main() {
     document.body.classList.toggle("on-moon", offEarth());
     altitudeEl.hidden = !up;
     riseBtn.setAttribute("aria-pressed", String(up));
+    riseBtn.hidden = !!WORLDS[world].star; // (nowhere to land on the Sun)
     riseBtn.querySelector("span").textContent = up ? "Land" : "Lift off";
     riseIcon.setAttribute("d", (up ? LAND_ICON : RISE_ICON) + GROUND_ICON);
     riseBtn.title = up
@@ -1259,6 +1270,7 @@ async function main() {
   function comeDown({ hover = 0 } = {}) {
     if (!isAloft() || aloft.tween?.landing) return;
     if (aloft.voyage && aloft.voyage.stage !== "land") return; // (on the way to another world)
+    if (WORLDS[world].star) return; // (nowhere to land on the Sun)
     stepOff();
     aloft.move = aloft.spin = null; // (landing goes wherever your spot is)
     const landing = { frame: aloft.frame.clone(), dir: aloft.dir.clone() };
@@ -1286,7 +1298,7 @@ async function main() {
     if (sensor.active) stopSensor();
     earth.load(loadEarthMaps, renderer);
     const wasUp = isAloft();
-    km = Math.min(heights().highest, Math.max(MIN_KM, km));
+    km = Math.min(heights().highest, Math.max(heights().lowest ?? MIN_KM, km));
     // Over your own spot, or (turned round the world by hand) over somewhere else.
     const at = over ?? place;
     aloft.frame = groundFrame(at, from, aloft.frame ?? new THREE.Matrix4());
@@ -1380,6 +1392,9 @@ async function main() {
   }
   /** The place on another world nearest you: where you'd be if you fell straight there. */
   function arrivalSpot(to) {
+    // (Over the Sun, high over its north pole: going up from there, you look down on the planets' orbits.)
+    const over = WORLDS[to].heights.over;
+    if (over) return { lat: Math.min(89.99, over.lat), lon: over.lon, name: placeName(over.lat, over.lon, to) };
     const under = placeUnder(to, youFromEarth(), clock.ms);
     return { lat: under.lat, lon: under.lon, name: placeName(under.lat, under.lon, to) };
   }
@@ -1468,6 +1483,14 @@ async function main() {
         orbit: craftOrbits[v.ride],
         stage: "rise",
       };
+      return;
+    }
+    // (Over the Sun, there's nothing to come down to or turn for: the glide ends where you
+    // stay, still facing it, still against the stars. See glideEndKm.)
+    if (WORLDS[v.to].star) {
+      aloft.before = null;
+      settleOver();
+      arrived();
       return;
     }
     // There: come down, turning to the view you'd have standing there. (To Venus, only
@@ -1795,9 +1818,11 @@ async function main() {
   function changeHeight(up) {
     if (!isAloft() || aloft.tween?.landing || aloft.voyage || aloft.ride) return;
     const from = aloft.tween?.to ?? aloft.km;
-    const to = nextHeight(world, from, up, MIN_KM);
+    const to = nextHeight(world, from, up, heights().lowest ?? MIN_KM);
     if (to === from) return; // (already as high, or as low, as you can go)
     aloft.tween = { from: aloft.km, to, t: 0, duration: 1.2 };
+    // (Over the Sun, what's at each stop, all the way out.)
+    if (world === "sun") return showToast(sunHeightNote(to), 9000);
     // (Down through Venus's clouds: where you're heading.)
     const c = clouds();
     if (c && to < heights().stops.at(-1) * 1.001)
@@ -1914,12 +1939,35 @@ async function main() {
     };
   }
 
+  /**
+   * Float still over your spot in its own frame (as if you'd lifted off from it now), with
+   * the view turned to match, so nothing on screen moves: a link to here then opens just so.
+   */
+  const settleTurn = new THREE.Quaternion();
+  function settleOver() {
+    const next = groundFrame(here(), clock.ms);
+    settleTurn.setFromRotationMatrix(next).multiply(fromTurn.setFromRotationMatrix(aloft.frame).invert());
+    camera.quaternion.premultiply(settleTurn);
+    faceEuler.setFromQuaternion(camera.quaternion, "YXZ");
+    aloft.frame.copy(next);
+    aloft.dir.copy(groundDir(here(), clock.ms));
+    aloft.takeoff = clock.ms;
+    aloft.turned = false;
+    view.lookTo({ alt: faceEuler.x * R2D, az: -faceEuler.y * R2D, roll: faceEuler.z * R2D }, { duration: 1e-6 });
+    view.update(1e-3); // (now, so the eye's set by the same view this frame)
+  }
+
   /** Down on the other world (or home). */
   function arrived() {
     const v = aloft.voyage;
     aloft.voyage = null;
     // (Hovering, as over a world's clouds: see `arrive` in worlds.js.)
-    if (isAloft())
+    if (isAloft() && v.to === "sun") {
+      showToast(
+        `You’re ${sunHeightText(aloft.km).replace(" up", "")} above the Sun’s north pole, about as close as Parker Solar Probe came. There’s nowhere to land: go down towards its surface with −, or up with + to look down on the planets going round. The clock still keeps the time back home in ${loc.name}.`,
+        12000
+      );
+    } else if (isAloft())
       showToast(
         clouds()
           ? `You’re just above the ${clouds().word ?? "clouds"} of ${theWorld(v.to)}, over ${overPlace(v.to, worldSpot.name)}. Go down into ${clouds().word ? "it" : "them"} with −, or Land to go right down to ${giant(v.to) ? `the core, ${kmText(WORLDS[v.to].clouds.top)} below` : "the ground"}. The clock still keeps the time back home in ${loc.name}.`
@@ -1947,6 +1995,7 @@ async function main() {
     venus: venusGlobe,
     mars: marsGlobe,
     pluto: plutoGlobe,
+    sun: sunGlobe,
     ...giantGlobes,
     ...moonGlobes,
   };
@@ -1999,6 +2048,8 @@ async function main() {
    */
   let arrivingNow = null; // (arriving(), worked out once a frame in updateGlobes)
   /** The eye's adaptation to a sunlit Earth filling the view (see earthLight), with sunlight `sunE`. */
+  // (The Sun's face, on average, filling the view: see sunFace in scene/earth.js.)
+  const SUN_FACE = 0.83 * SUN_LUMINANCE;
   const earthFilling = (sunE) => 0.7 / ((0.85 * 0.25 * sunE) / Math.PI + 0.5);
   function updateGlobes(sunE, airGlow) {
     if (isAloft()) {
@@ -2115,6 +2166,15 @@ async function main() {
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
       const c = WORLDS.pluto.centre(clock.ms);
       aim(plutoGlobe, "pluto", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
+    }
+    // The Sun below you, up above it, or ahead, flying there: shown as its disc is from home
+    // (see bodies.js), dazzling, whatever the eye's adapted to.
+    sunGlobe.mesh.visible = (world === "sun" && isAloft()) || fadingIn("sun");
+    if (sunGlobe.mesh.visible) {
+      // (Filling the view, the eye settles to it, as a camera would, so its granules show.)
+      const fills = world === "sun" && isAloft() ? smooth(30 * D2R, 75 * D2R, aloft.belowRadius) : 0;
+      const local = (2.5 - 1.1 * fills) / (SUN_LUMINANCE * exposure);
+      aim(sunGlobe, "sun", WORLDS.sun.centre(clock.ms), { x: 0, y: 0, z: 0 }, { sunE: 0, airGlow: 0, local });
     }
     // A planet's moon below you, up above it (Phobos, Deimos, Jupiter's big four): in its planet's shadow
     // now and then, and on its side facing the planet, lit by it.
@@ -2297,7 +2357,8 @@ async function main() {
   }
 
   /** How high you are: over Jupiter, Saturn, Uranus or Neptune, above or below the top of its clouds (its core's far below them). */
-  const altitudeText = (km) => (giant(world) ? DEPTH_TEXT[world](km) : `${kmText(km)} up`);
+  const altitudeText = (km) =>
+    giant(world) ? DEPTH_TEXT[world](km) : world === "sun" ? sunHeightText(km) : `${kmText(km)} up`;
 
   /** Where you are, from the Earth's centre (J2000, AU): up above it, on another world, or on the ground. */
   function youFromEarth() {
@@ -2479,6 +2540,14 @@ async function main() {
     if (!l) return;
     // (No body: stay on the world you're on. One that isn't here yet: the Earth.)
     const to = !l.body ? world : isWorld(l.body) ? l.body : "earth";
+    // (Over the Sun there's no ground: a link there with no height, written on the way in,
+    // say, puts you where a flight there ends, or as high as you are, if you're over it already,
+    // looking straight down at it.)
+    if (WORLDS[to].star && l.place && !l.up && !l.ride) {
+      const km = world === to && isAloft() ? (aloft.tween?.to ?? aloft.km) : WORLDS[to].heights.arrive;
+      // (A view written on the way in was in the frame you flew in with: no use here.)
+      l = { ...l, up: { km, from: clock.ms }, view: { alt: -90, az: 0, ...(l.view?.fov && { fov: l.view.fov }) } };
+    }
     if (l.body && !isWorld(l.body)) {
       showToast(`Standing on ${capitalise(l.body)} isn’t possible yet, so here’s the sky from Earth.`, 8000);
     }
@@ -2566,7 +2635,9 @@ async function main() {
       : isAloft()
         ? giant(world)
           ? `${altitudeText(aloft.tween?.to ?? aloft.km).toLowerCase()} of ${theWorld(world)}, over ${overPlace(world, worldSpot.name)}`
-          : `${altitudeText(aloft.tween?.to ?? aloft.km).replace(" up", "")} above ${offEarth() ? `${worldSpot.name} on ${theWorld(world)}` : loc.name}`
+          : world === "sun"
+            ? `${altitudeText(aloft.tween?.to ?? aloft.km).replace(" up", "")} above ${overSun(worldSpot.name)} of the Sun`
+            : `${altitudeText(aloft.tween?.to ?? aloft.km).replace(" up", "")} above ${offEarth() ? `${worldSpot.name} on ${theWorld(world)}` : loc.name}`
         : place;
     const what = selection
       ? `${selection.name} from ${from}`
@@ -3082,7 +3153,8 @@ async function main() {
       if (score < bestScore) [bestScore, best] = [score, make];
     };
     const perRad = pxPerRad();
-    consider(sky.sun.dir, Math.max(20, shownRadius(sky.sun) * perRad + 6), 10, selectSun);
+    // (Over the Sun, it's the world below you: a click on it picks it as the ground does.)
+    if (!sky.sun.underfoot) consider(sky.sun.dir, Math.max(20, shownRadius(sky.sun) * perRad + 6), 10, selectSun);
     if (onPlanet()) {
       // (Points, like the planets, the Earth a little ahead of the Moon right beside it.)
       consider(sky.earth.dir, Math.max(18, shownRadius(sky.earth) * perRad + 6), 7, selectEarth);
@@ -3454,7 +3526,8 @@ async function main() {
     // (From Phobos, Mars hides a quarter of the sky: see behindPlanetAbove.)
     const hidden = (d) => behindLand(d) || behindPlanetAbove(d);
     if (layers.planetLabels) {
-      if (!hidden(sky.sun.dir))
+      // (Over the Sun, it's the world below you, and isn't named, as a planet you're on isn't.)
+      if (!sky.sun.underfoot && !hidden(sky.sun.dir))
         items.push({
           key: "sun",
           text: "Sun",
@@ -4095,7 +4168,7 @@ async function main() {
       Math.atan(Math.hypot(Math.tan(Math.min(half, 1.5)), Math.tan(Math.min(projection.halfFovX() * D2R, 1.5))))
     );
     /** How much a sunlit globe `rho` (radians) in radius, its centre in direction `dir`, sets the eye (0…1). */
-    const inView = (rho, dir) => {
+    const inView = (rho, dir, sunlit = true) => {
       const overlap = Math.min(1, Math.max(0, (rho + corner - look.angleTo(dir)) / (2 * Math.min(rho, corner))));
       const fills = overlap * Math.min(1, (rho / half) ** 2);
       // (Only once it's a good part of the view: far off, a small bright globe is lit for
@@ -4103,7 +4176,7 @@ async function main() {
       const sizeable = smooth(0.02, 0.1, rho / half);
       // (How much of it you can see is sunlit: see litPartInView.)
       const sunAway = Math.acos(Math.max(-1, Math.min(1, -sky.sun.trueDir.dot(dir))));
-      return (0.85 * Math.sqrt(overlap) * sizeable + 0.15 * fills) * litPartInView(rho, sunAway);
+      return (0.85 * Math.sqrt(overlap) * sizeable + 0.15 * fills) * (sunlit ? litPartInView(rho, sunAway) : 1);
     };
     if (isAloft()) {
       // A bright Earth anywhere in view sets the eye (like the daytime sky does), more
@@ -4118,7 +4191,12 @@ async function main() {
       const albedo = offEarth() ? far : near + (far - near) * smooth(2000, 20000, km);
       // (Over Venus, its clouds' top, once you're out of them.)
       earthLight =
-        smooth(1, 40, km) * overClouds(km) * ((albedo * sunE) / Math.PI) * inView(aloft.belowRadius, aloft.belowDir);
+        world === "sun"
+          ? SUN_FACE * inView(aloft.belowRadius, aloft.belowDir, false)
+          : smooth(1, 40, km) *
+            overClouds(km) *
+            ((albedo * sunE) / Math.PI) *
+            inView(aloft.belowRadius, aloft.belowDir);
       // On the way to another world, before you change over to it, the one ahead too,
       // just as it will once you have (so the eye doesn't jump when you do), and from
       // the moment you set off (so it doesn't jump as the climb turns into the glide).
@@ -4129,7 +4207,10 @@ async function main() {
         const you = youFromEarth();
         const dist = Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) * AU_KM;
         const rho = Math.asin(Math.min(1, globeRadiusKm(ahead) / dist));
-        earthLight += ((WORLDS[ahead].albedo * sunE) / Math.PI) * inView(rho, towardsWorld(ahead));
+        earthLight +=
+          ahead === "sun"
+            ? SUN_FACE * inView(rho, towardsWorld(ahead), false)
+            : ((WORLDS[ahead].albedo * sunE) / Math.PI) * inView(rho, towardsWorld(ahead));
       }
     }
     // From Phobos or Deimos, Mars hangs huge in the sky, and sets the eye as the world below
@@ -4217,6 +4298,8 @@ async function main() {
     // drawn, so an enlarged Sun keeps its glow while it shows; the ground's lit by the real one.)
     const sunShows = airless() ? risenPart(sky.sun.alt - skylineAlt(sky.sun.az), shownRadius(sky.sun) / D2R) : 1;
     sun.update(sky.sun, tSun, exposure, camera, eclipse * sunShows, bodyScale(), sunThrough, glasses, isAloft());
+    // (Over it, or flying there, it's its globe: see updateGlobes. Far out, a point in its glare again.)
+    if (sunGlobe.mesh.visible && sky.sun.angularRadius * pxPerRad() > 4) sun.mesh.visible = false;
     // (On the way to it, as big as it's shown: see arriving.)
     const moonScale = arrivingNow?.id === "moon" ? arrivingNow.shown / sky.moon.angularRadius : bodyScale();
     moon.update(sky.moon, sky, tMoon, exposure, camera, moonScale, moonThrough, isAloft(), offEarth() ? 0 : skyFade);
@@ -4289,7 +4372,7 @@ async function main() {
       const to = aloft.tween?.to ?? aloft.km;
       const stuck = !!aloft.voyage || !!aloft.ride || !!aloft.tween?.landing;
       off("alt-up", stuck || to >= heights().highest * 0.999);
-      off("alt-down", stuck || to <= MIN_KM * 1.001);
+      off("alt-down", stuck || to <= (heights().lowest ?? MIN_KM) * 1.001); // (over the Sun, 400 km)
     }
     if (up !== (lookUpBtn.getAttribute("aria-pressed") === "true")) {
       lookUpBtn.setAttribute("aria-pressed", String(up));

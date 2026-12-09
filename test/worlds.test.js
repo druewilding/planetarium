@@ -274,6 +274,7 @@ describe("each world's settings", () => {
 
   it("gives every world how bright it is from above and how high you go over it", () => {
     for (const w of Object.values(WORLDS)) {
+      if (w.star) continue; // (the Sun: see below)
       expect(w.albedo).toBeGreaterThan(0);
       expect(w.albedo).toBeLessThan(1);
       const { rise, highest, glideEnd, leave, arrive } = w.heights;

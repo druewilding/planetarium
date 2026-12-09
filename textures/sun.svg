@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1024" viewBox="0 0 2048 1024">
+  <!-- The Sun's face, as a map: no darkening towards its edge, no sunspots (they come
+       and go), just its granules, warmer than sunlight, so it reads as the Sun, and faint lines at the edges
+       of its belts (5°, 35° and 60° north and south: see BANDS in src/sun.js). -->
+  <filter id="granules" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.09 0.18" numOctaves="2" seed="7" stitchTiles="stitch" />
+    <feColorMatrix type="matrix" values="0 0 0 0.3 0.78  0 0 0 0.3 0.62  0 0 0 0.24 0.34  0 0 0 0 1" />
+  </filter>
+  <rect width="2048" height="1024" filter="url(#granules)" />
+  <g stroke="#a86a1a" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 10">
+    <line x1="0" x2="2048" y1="483.6" y2="483.6" />
+    <line x1="0" x2="2048" y1="540.4" y2="540.4" />
+    <line x1="0" x2="2048" y1="312.9" y2="312.9" />
+    <line x1="0" x2="2048" y1="711.1" y2="711.1" />
+    <line x1="0" x2="2048" y1="170.7" y2="170.7" />
+    <line x1="0" x2="2048" y1="853.3" y2="853.3" />
+  </g>
+</svg>

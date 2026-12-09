@@ -13,6 +13,7 @@ import { EARTH_RADIUS_KM, SUN_RADIUS_KM } from "../constants.js";
 import { patchFor, patchLayers } from "../earthpatch.js";
 import { RING_AIR, RING_AUREOLE, RING_BEND, RING_GRAZING } from "../eclipses.js";
 import { equatorKm, globeRadiusKm, WORLDS } from "../worlds.js";
+import { SUN_LUMINANCE } from "./bodies.js";
 import { createEarthPatch } from "./earthpatch.js";
 import { RING_LOOKUP, RING_UNIFORMS } from "./rings.js";
 
@@ -51,8 +52,49 @@ const HAZES = {
 // The moons whose shadows can fall on it (Jupiter's big four: see setCasters).
 const CASTERS = 4;
 
+// The Sun's face (cd/m², GLSL): `mu`, the cosine of how far from straight down you're
+// looking at it (1 in the middle of its face, 0 at its edge), darker and redder towards the
+// edge (as measured, more so in blue); and its granules, cells of hot gas welling up, about
+// 1,300 km across, bright in the middle and dark in the lanes between, at a point q on it
+// (in its radii), a share to brighten or darken it by: fading in once they're a few
+// pixels across (`kmPx`: how many km a pixel spans there), with the faint, broad
+// mottling of bigger cells (about 30,000 km across) under them.
+const GLOWING = /* glsl */ `
+  vec3 sunFace(float mu) {
+    // (A little warm: shown beside the screen's own white, pure white would look grey.)
+    return ${SUN_LUMINANCE.toExponential(4)} * vec3(1.0, 0.94, 0.84) * (vec3(0.45, 0.33, 0.2) + vec3(0.55, 0.67, 0.8) * mu);
+  }
+  vec3 cellHash(vec3 p) {
+    p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+    return fract(sin(p) * 43758.5453);
+  }
+  float granulation(vec3 q, float kmPx) {
+    vec3 x = q * ${(SUN_RADIUS_KM / 1300).toFixed(2)};
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    float d1 = 8.0;
+    float d2 = 8.0;
+    for (int a = -1; a <= 1; a++)
+      for (int b = -1; b <= 1; b++)
+        for (int c = -1; c <= 1; c++) {
+          vec3 o = vec3(float(a), float(b), float(c));
+          vec3 r = o + cellHash(i + o) - f;
+          float dd = dot(r, r);
+          if (dd < d1) {
+            d2 = d1;
+            d1 = dd;
+          } else if (dd < d2) d2 = dd;
+        }
+    float lane = smoothstep(0.0, 0.12, sqrt(d2) - sqrt(d1)); // (0 in the dark lanes)
+    float cell = mix(-0.35, 0.2 - 0.4 * d1, lane);
+    float seen = 1.0 - smoothstep(0.12, 0.45, kmPx / 1300.0);
+    float broad = noise3(q * ${(SUN_RADIUS_KM / 30000).toFixed(2)}) - 0.5;
+    return seen * cell + 0.06 * broad * (1.0 - smoothstep(0.2, 0.6, kmPx / 30000.0));
+  }
+`;
+
 /**
- * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", or one of its moons, "uranus", or one of its moons, "neptune", "triton", "pluto" or "charon"), drawn plainly from
+ * `world`: "earth", or another ("moon", "mercury", "venus", "mars", "phobos", "deimos", "jupiter", "io", "europa", "ganymede", "callisto", "saturn", or one of its moons, "uranus", or one of its moons, "neptune", "triton", "pluto", "charon", or "sun", glowing with its own light), drawn plainly from
  * one map, with no air of its own (pass it `map` and its `mapMean`, as for the Moon in
  * bodies.js, or later, with setMap). Venus, Jupiter and Saturn are drawn as the top of their
  * clouds, and Titan as the top of its haze, the globe you see from above them. (Mars's thin, dusty air isn't drawn from above yet.)
@@ -74,6 +116,9 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
   // And, near their equinoxes, across some of their moons: see setRingsOf in satellites.js.)
   const ringed = !!WORLDS[world].rings;
   const ringedPlanet = !!WORLDS[WORLDS[world].orbits?.toLowerCase()]?.rings;
+  // (The Sun: it shines with its own light, granulated, darker and redder towards its
+  // edge, with the faint corona round it. See glowing, below.)
+  const glowing = !!WORLDS[world].star;
   // What can cover the Sun from it: the Moon from the Earth, the Earth from the Moon,
   // Mars from Phobos and Deimos, Jupiter from Io (its clouds' top, not its core). (Nothing
   // from Mercury: it has no moon.)
@@ -123,6 +168,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
     // and its radius (the same), or a radius of 0 for none.
     uCasters: { value: Array.from({ length: CASTERS }, () => new THREE.Vector4()) },
   };
+  if (glowing) uniforms.uReady.value = 1; // (no map to wait for)
   if (map) {
     uniforms.uDay.value = map;
     uniforms.uReady.value = 1;
@@ -263,6 +309,7 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
         return ${(haze.billows ?? 0.3).toFixed(2)} * sum * (1.0 - smoothstep(30.0, 80.0, kmPx));
       }
       vec3 unstretched(vec3 v) { return vec3(v.xy, v.z * ${squash.toFixed(6)}); }
+      ${glowing ? GLOWING : ""}
       float alongTo(vec3 d, float k, bool hitIt, out vec3 at) {
         vec3 o = stretched(uToEarth * (-uEarthDir * k));
         vec3 v = stretched(uToEarth * d);
@@ -366,6 +413,16 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
             : ""
         }
 
+        ${
+          glowing
+            ? `// The Sun's face: as bright as it is, darker and redder towards its edge, with its
+        // granules close up.
+        float mu = max(dot(n, -d), 0.0);
+        vec3 S = sunFace(mu) * (1.0 + granulation(p, length(fwidth(p)) * ${radiusKm.toFixed(1)}));
+        gl_FragColor = vec4(display(S * uLocal).rgb, uAlpha);
+        return;`
+            : ""
+        }
         // On the maps: 180° W at the left edge, the North Pole at the top. Where the
         // edges meet the longitude jumps, which smears a seam; shifting it half a turn
         // moves the jump elsewhere, so use whichever doesn't jump at this pixel.
@@ -564,6 +621,44 @@ export function createEarth(shared, glsl, { world = "earth", map = null, mapMean
             vec3 L = colour * uSunE / PI * ${haze.bright.toFixed(2)} * (1.0 - exp(-tau)) * smoothstep(-0.15, 0.1, sunUp);
             // (Close above the clouds, in the haze yourself, the sky's glow is all around: none of this.)
             gl_FragColor = vec4(display(L * uLocal * (1.0 - uAirGlow)).rgb, uAlpha);
+          }
+        `,
+        side: THREE.BackSide,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    limb.material.extensions = { derivatives: true };
+    limb.renderOrder = -4.9;
+    limb.frustumCulled = false;
+    mesh.add(limb);
+  }
+  if (glowing) {
+    // ---- The corona ----
+    // The Sun's thin outer air, lit by it: about a millionth as bright as its face right by
+    // its edge, fading fast further out (Baumbach's sums, along the line of sight, by how
+    // close it passes the Sun's middle). Next to its face, the eye never sees it; looking
+    // away, from close by, it's a faint glow all round. Added over whatever's behind.
+    const limb = new THREE.Mesh(
+      mesh.geometry,
+      new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: material.vertexShader,
+        fragmentShader: /* glsl */ `
+          ${HEAD}
+          void main() {
+            vec3 d = lineOfSight();
+            float k = 1.0 + uHeight;
+            float along = dot(d, uEarthDir) * k; // how far ahead it comes closest to the middle (radii)
+            float rho = sqrt(max(k * k - along * along, 0.0)); // and how close
+            if (along > 0.0 && rho < 1.0) discard; // (on its face)
+            // (Looking away from it, the near half of that path is behind you: less of it.)
+            float ahead = along > 0.0 ? 1.0 : 0.5 + 0.5 * tanh(1.5 * along / max(rho, 1.0));
+            rho = max(rho, 1.0);
+            float B = 1e-6 * (0.0532 * pow(rho, -2.5) + 1.425 * pow(rho, -7.0) + 2.565 * pow(rho, -17.0));
+            vec3 L = vec3(1.0, 0.97, 0.92) * ${(SUN_LUMINANCE * 0.83).toExponential(4)} * B * ahead;
+            gl_FragColor = vec4(display(L * uLocal).rgb, uAlpha);
           }
         `,
         side: THREE.BackSide,

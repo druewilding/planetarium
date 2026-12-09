@@ -447,6 +447,8 @@ function skyFromPlanet(ms, loc, above) {
   // (Covered by a planet, if one's in the way: from Phobos, Mars hides it for up to an
   // hour on most of its days. See below.)
   sun.visibleFraction = 1;
+  // (Up above the Sun: it's the world below you, drawn as its globe, not a disc in the sky.)
+  if (above.world === "sun") sun.underfoot = true;
 
   const moon = state(Body.Moon);
   const moonLit = lighting(moon);

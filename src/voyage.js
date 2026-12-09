@@ -143,6 +143,8 @@ const MOON_TO_PLANET_END = 0.7;
  */
 export function glideEndKm(from, to, outKm) {
   const { glideEnd, arrive = 0 } = WORLDS[to].heights;
+  // (Over the Sun, the glide ends right where you stay: there's no coming down after it.)
+  if (WORLDS[to].star) return arrive;
   const usual = arrive + (glideEnd - arrive) * ARRIVE_NEARER;
   const R = WORLDS[to].radiusKm;
   // (From Phobos, Mars's is nearer it already.)

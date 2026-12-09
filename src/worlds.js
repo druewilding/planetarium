@@ -3,7 +3,7 @@
 // Io, Europa, Ganymede and Callisto, and Saturn (in it, too) and its seven big moons,
 // Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus, and Uranus (in it) and its five
 // big moons, Miranda, Ariel, Umbriel, Titania and Oberon, Neptune (in it) and Triton, and Pluto and
-// Charon. Each has a centre (in
+// Charon, and the Sun, to float over. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -31,6 +31,8 @@
 // Pluto and Charon each keep one face to the other: 0° N 0° E on each faces the other, with
 // east longitudes, and north poles up Charon's orbit's pole, as the IAU has them (Pluto's
 // turn is backwards, so that's on the south side of the Solar System's plane).
+// Over the Sun (which has no ground: you're always up above it), east longitudes from the
+// IAU's 0°, turning once in 25.4 days, as it does at the sunspots' latitudes.
 
 import { Matrix4 } from "three";
 
@@ -87,6 +89,7 @@ import {
   SATURN_DAY_DAYS,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
+  SUN_RADIUS_KM,
   TETHYS_DAY_DAYS,
   TETHYS_RADIUS_KM,
   TITAN_DAY_DAYS,
@@ -109,6 +112,7 @@ import { NEPTUNE_CLOUDS } from "./neptuneair.js";
 import { moonOffset, MOONS_OF } from "./satellites.js";
 import { SATURN_CLOUDS } from "./saturnair.js";
 import { earthAxes } from "./space.js";
+import { PARKER_KM, SUN_STOPS } from "./sun.js";
 import { TITAN_HAZE } from "./titanair.js";
 import { URANUS_CLOUDS } from "./uranusair.js";
 
@@ -166,6 +170,8 @@ export const uranusAxes = (ms) => bodyAxes(A.Body.Uranus, ms);
 // (Neptune's as the IAU has it: once in 15 hours 58 minutes, its pole wobbling by under a
 // degree over a few thousand years.)
 export const neptuneAxes = (ms) => bodyAxes(A.Body.Neptune, ms);
+// (The Sun's: the IAU's, turning once in 25.4 days, as it does at the sunspots' latitudes.)
+export const sunAxes = (ms) => bodyAxes(A.Body.Sun, ms);
 
 /**
  * A moon that keeps one face to its planet, as Phobos and Deimos do to Mars: its x
@@ -573,6 +579,36 @@ export const WORLDS = {
     day: { days: PLUTO_DAY_DAYS, stepHours: 0.3, markDays: 1 },
     planet: "Pluto",
   },
+  // The Sun: no ground at all, and too bright to stand on anyway. Its "ground" here is its
+  // visible surface, the photosphere, and you're always up above it (`star`): a flight
+  // there comes in high over its north pole, where Parker Solar Probe went closest, and
+  // stays up. From there the − button goes down to just above its surface, a stop at a
+  // time, and + out over the planets' orbits, to where Voyager 1 left the Sun's wind.
+  sun: {
+    id: "sun",
+    name: "Sun",
+    radiusKm: SUN_RADIUS_KM,
+    companion: null,
+    star: true,
+    centre: (ms) => {
+      const e = A.HelioVector(A.Body.Earth, A.MakeTime(new Date(ms)));
+      return { x: -e.x, y: -e.y, z: -e.z };
+    },
+    axes: sunAxes,
+    airless: true,
+    // (No `albedo`: it shines with its own light. See the glowing globe in scene/earth.js.)
+    // (Where the planets go round: its pull outdoes everything else's out to a light-year or more.)
+    heights: {
+      rise: PARKER_KM,
+      highest: SUN_STOPS.at(-1),
+      lowest: SUN_STOPS[0],
+      glideEnd: 3 * PARKER_KM,
+      leave: PARKER_KM,
+      arrive: PARKER_KM,
+      stops: SUN_STOPS,
+      over: { lat: 90, lon: 0 }, // (where a flight there comes in: see arrivalSpot in main.js)
+    },
+  },
   // Io: the innermost of Jupiter's big moons, a little bigger than the Moon, 422,000 km
   // from Jupiter's middle, going round every 42 hours. It keeps one face to Jupiter,
   // which hangs nearly 20° across over that side, never moving. Its volcanoes breathe out a
@@ -927,10 +963,11 @@ export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, i
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
- * Not the Earth or the Moon: a planet, or a planet's moon, out among the planets,
+ * Not the Earth or the Moon: a planet, a planet's moon, or the Sun, out among the planets,
  * where the sky's worked out from the Sun (see computeSky).
  */
-export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
+export const isPlanetWorld = (world) =>
+  isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits || WORLDS[world].star);
 
 /** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton, Charon): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
@@ -963,9 +1000,11 @@ export function enlargedBesideSun(world) {
 /**
  * Whether Enlarge changes anything there: not on Pluto or Charon, with nothing beside the
  * Sun to enlarge and the Sun itself about a minute of arc across at most (49″ to 66″ over
- * Pluto's year), a point in its own glare however big it's drawn.
+ * Pluto's year), a point in its own glare however big it's drawn; and not over the Sun,
+ * which is the world below you.
  */
-export const enlargesAnything = (world) => !!enlargedBesideSun(world) || (planetAbove(world) ?? world) !== "pluto";
+export const enlargesAnything = (world) =>
+  world !== "sun" && (!!enlargedBesideSun(world) || (planetAbove(world) ?? world) !== "pluto");
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */
 export const GIANTS = Object.keys(WORLDS).filter((w) => WORLDS[w].equatorKm);

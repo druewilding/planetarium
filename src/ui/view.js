@@ -169,10 +169,13 @@ export function createView(camera, canvas, { onClick, unproject, sensor, grab } 
     camera.fov = Math.min(state.fov, 150); // three's own projection is only used when zoomed in
     if (free) {
       camera.quaternion.copy(orient);
-      forward.set(0, 0, -1).applyQuaternion(orient);
-      state.alt = Math.asin(MathUtils.clamp(forward.y, -1, 1)) * MathUtils.RAD2DEG;
-      state.az = (((Math.atan2(forward.x, -forward.z) * MathUtils.RAD2DEG) % 360) + 360) % 360;
-      state.roll = euler.setFromQuaternion(orient, "YXZ").z * MathUtils.RAD2DEG;
+      // (All three from the same turn, as aimFor puts them back together: looking straight
+      // down, where the way you face and the roll are one and the same, worked out from where
+      // you face alone, the two came apart, and a link opened turned.)
+      euler.setFromQuaternion(orient, "YXZ");
+      state.alt = euler.x * MathUtils.RAD2DEG;
+      state.az = (((-euler.y * MathUtils.RAD2DEG) % 360) + 360) % 360;
+      state.roll = euler.z * MathUtils.RAD2DEG;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       return;
