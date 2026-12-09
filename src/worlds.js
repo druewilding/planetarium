@@ -2,7 +2,8 @@
 // little moons, Phobos and Deimos, Jupiter (or rather, in it), and its four big moons,
 // Io, Europa, Ganymede and Callisto, and Saturn (in it, too) and its seven big moons,
 // Mimas, Enceladus, Tethys, Dione, Rhea, Titan and Iapetus, and Uranus (in it) and its five
-// big moons, Miranda, Ariel, Umbriel, Titania and Oberon, and Neptune (in it) and Triton. Each has a centre (in
+// big moons, Miranda, Ariel, Umbriel, Titania and Oberon, Neptune (in it) and Triton, and Pluto and
+// Charon. Each has a centre (in
 // space.js's J2000 frame, measured from the Earth's centre, in AU), a size, and
 // its own axes, turning as it spins, so a place on it (latitude and longitude)
 // can be found in space, and the sky seen from there worked out.
@@ -27,16 +28,21 @@
 // On Neptune, east longitudes as the IAU has them. On Triton, as on Uranus's moons: it goes
 // round backwards, so its north pole (the IAU's, on Neptune's north side) is down its
 // orbit's pole, and 0° N 0° E faces Neptune, with east longitudes, as the gazetteer has them.
+// Pluto and Charon each keep one face to the other: 0° N 0° E on each faces the other, with
+// east longitudes, and north poles up Charon's orbit's pole, as the IAU has them (Pluto's
+// turn is backwards, so that's on the south side of the Solar System's plane).
 
 import { Matrix4 } from "three";
 
-import { A, AU_KM, D2R, MOON_RADIUS_KM } from "./astro.js";
+import { A, AU_KM, D2R, helioVector, MOON_RADIUS_KM } from "./astro.js";
 import { VENUS_CLOUDS } from "./clouds.js";
 import {
   ARIEL_DAY_DAYS,
   ARIEL_RADIUS_KM,
   CALLISTO_DAY_DAYS,
   CALLISTO_RADIUS_KM,
+  CHARON_DAY_DAYS,
+  CHARON_RADIUS_KM,
   DEIMOS_DAY_DAYS,
   DEIMOS_RADIUS_KM,
   DIONE_DAY_DAYS,
@@ -73,6 +79,8 @@ import {
   OBERON_RADIUS_KM,
   PHOBOS_DAY_DAYS,
   PHOBOS_RADIUS_KM,
+  PLUTO_DAY_DAYS,
+  PLUTO_RADIUS_KM,
   RHEA_DAY_DAYS,
   RHEA_RADIUS_KM,
   SATURN_CORE_KM,
@@ -172,6 +180,16 @@ function lockedAxes(id, ms, backwards = false) {
   const { pos, vel } = moonOffset(id, ms);
   const x = unit(scale(pos, -1));
   const z = unit(scale(cross(pos, vel), backwards ? -1 : 1));
+  return { x, y: cross(z, x), z };
+}
+/**
+ * Pluto, kept face to face with Charon: x towards Charon (so 0° N 0° E is where Charon's
+ * overhead), z up Charon's orbit's pole (the IAU's north pole), y the way Charon's going.
+ */
+function plutoAxes(ms) {
+  const { pos, vel } = moonOffset("Charon", ms);
+  const x = unit(pos);
+  const z = unit(cross(pos, vel));
   return { x, y: cross(z, x), z };
 }
 /** Where a moon is (J2000, AU, from the Earth's centre): its planet's centre, and out from there. */
@@ -528,6 +546,33 @@ export const WORLDS = {
     day: { days: NEPTUNE_DAY_DAYS, stepHours: 0.1, markDays: 1 },
     planet: "Neptune",
   },
+  // Pluto: a dwarf planet out in the Kuiper belt, with ground to stand on, of nitrogen,
+  // methane and water ice. Its middle is 2,100 km from the point it and Charon go round,
+  // where astronomy-engine has it: the other way from Charon. Its air is a hundred-
+  // thousandth as thick as at home, far too thin to light the sky (its blue haze is left
+  // out).
+  pluto: {
+    id: "pluto",
+    name: "Pluto",
+    radiusKm: PLUTO_RADIUS_KM,
+    companion: null,
+    // (Charon: in its sky, still, 3.8° across, over the side facing it.)
+    moons: ["Charon"],
+    centre: (ms) => {
+      const t = A.MakeTime(new Date(ms));
+      const p = helioVector(A.Body.Pluto, t); // (its middle: see setCentreShift in astro.js)
+      const e = A.HelioVector(A.Body.Earth, t);
+      return { x: p.x - e.x, y: p.y - e.y, z: p.z - e.z };
+    },
+    axes: plutoAxes,
+    airless: true,
+    albedo: 0.52,
+    rock: [0.62, 0.52, 0.44], // (pale ice, tinted by the reddish stuff sunlight makes of its methane)
+    // (Charon goes round 18,400 km up: Lift off takes you part way, and you can go on past it.)
+    heights: { rise: 5000, highest: 60000, glideEnd: 3000, leave: 100 },
+    day: { days: PLUTO_DAY_DAYS, stepHours: 0.3, markDays: 1 },
+    planet: "Pluto",
+  },
   // Io: the innermost of Jupiter's big moons, a little bigger than the Moon, 422,000 km
   // from Jupiter's middle, going round every 42 hours. It keeps one face to Jupiter,
   // which hangs nearly 20° across over that side, never moving. Its volcanoes breathe out a
@@ -850,12 +895,35 @@ export const WORLDS = {
     heights: { rise: 4000, highest: 25000, glideEnd: 2000, leave: 100 },
     day: { days: TRITON_DAY_DAYS, stepHours: 0.3, markDays: 1 },
   },
+  // Charon: Pluto's big moon, half its size, 19,600 km from its middle, going round in six
+  // days nine hours, as Pluto turns: so Pluto hangs still over the side facing it, 7° across,
+  // and Charon still in Pluto's sky.
+  charon: {
+    id: "charon",
+    name: "Charon",
+    radiusKm: CHARON_RADIUS_KM,
+    companion: null,
+    orbits: "Pluto",
+    satellite: "Charon",
+    // (From Pluto it's nearly 4° across, still over the side facing it: drawn as its globe, with
+    // its map, as Pluto is from Charon, not as a plain disc, as the other planets' moons are.)
+    globeInSky: true,
+    centre: (ms) => moonCentre("Charon", "pluto", ms),
+    axes: (ms) => lockedAxes("Charon", ms),
+    airless: true,
+    albedo: 0.41,
+    rock: [0.4, 0.39, 0.38], // (grey water ice)
+    // (Pluto's pull outdoes its own about 4,500 km up: as over the others, you can go
+    // higher, to see it whole)
+    heights: { rise: 2000, highest: 15000, glideEnd: 1000, leave: 50 },
+    day: { days: CHARON_DAY_DAYS, stepHours: 0.3, markDays: 1 },
+  },
 };
 
 /** Whether `id` is one of the worlds (and not, say, "constructor", from a link). */
 export const isWorld = (id) => typeof id === "string" && Object.hasOwn(WORLDS, id);
 
-/** Whether a world has air (the Earth, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and Titan do; the Moon, Mercury and the other moons don't). */
+/** Whether a world has air (the Earth, Venus, Mars, Jupiter, Saturn, Uranus, Neptune and Titan do; the Moon, Mercury, Pluto and the other moons don't, to speak of). */
 export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
 
 /**
@@ -864,10 +932,10 @@ export const hasAir = (world) => isWorld(world) && !WORLDS[world].airless;
  */
 export const isPlanetWorld = (world) => isWorld(world) && !!(WORLDS[world].planet || WORLDS[world].orbits);
 
-/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton): the planet it goes round's world ("mars"), or null. */
+/** A moon of a planet you can stand on (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton, Charon): the planet it goes round's world ("mars"), or null. */
 export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.toLowerCase()) || null;
 
-/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton). */
+/** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton, Charon). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */

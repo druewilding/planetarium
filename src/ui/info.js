@@ -3,6 +3,7 @@
 
 import { A, AU_KM, Body, compassPoint, MOON_RADIUS_KM, planetPole, PLANETS, R2D, SUN_RADIUS_KM } from "../astro.js";
 import { CALLISTO_FACTS } from "../callisto.js";
+import { CHARON_FACTS } from "../charon.js";
 import {
   EARTH_RADIUS_KM,
   JUPITER_EQUATOR_KM,
@@ -11,6 +12,7 @@ import {
   MERCURY_RADIUS_KM,
   NEPTUNE_EQUATOR_KM,
   NEPTUNE_POLAR_KM,
+  PLUTO_RADIUS_KM,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
   URANUS_EQUATOR_KM,
@@ -83,6 +85,14 @@ import {
   neptuneDepthText,
 } from "../neptune.js";
 import { PLACES } from "../places.js";
+import {
+  PLUTO_APHELION_MKM,
+  PLUTO_DAY_DAYS,
+  PLUTO_FACTS,
+  PLUTO_PERIHELION_MKM,
+  PLUTO_SPIN_DAYS,
+  PLUTO_YEAR_DAYS,
+} from "../pluto.js";
 import { headingWord, loadedRegions, loadRegions, regionAt, regionText } from "../regions.js";
 import { RHEA_FACTS } from "../rhea.js";
 import { RING_SYSTEMS } from "../rings.js";
@@ -506,13 +516,17 @@ export function createInfo({
     oberon: { days: 14, stepHours: 0.75 },
     // (Triton's: five days 21 hours. In 2026 the Sun doesn't rise or set over the far north or south.)
     triton: { days: 6.5, stepHours: 0.3 },
+    // (Pluto's and Charon's: six days nine hours. Until 2109 the Sun doesn't rise or set over
+    // the far north or south.)
+    pluto: { days: 7, stepHours: 0.3 },
+    charon: { days: 7, stepHours: 0.3 },
   };
   // Mars's moons, from Mars: Phobos is up for about four hours at a time, twice a day;
   // Deimos for two and a half days, then down for as long.
   // From Jupiter, its moons rise every 10 to 13 hours, as it turns under them (Amalthea, the
   // nearest, going round nearly as fast as it turns, every two and a half days); from
   // Saturn, every 11 to 16 hours; from Uranus, every 18 to 35 hours; from Neptune, Triton
-  // every 14 and a half.
+  // every 14 and a half. (From Pluto, Charon never rises or sets: see STILL_MOONS.)
   const MOON_SEARCH = { Phobos: { days: 1, stepHours: 0.25 }, Deimos: { days: 6, stepHours: 1 } };
   const GIANT_MOON_SEARCH = { days: 3.5, stepHours: 0.1 };
   // And each from the other: one rises about every 10 hours. From Io, the others rise
@@ -978,6 +992,7 @@ export function createInfo({
   function sunOnPlanet(s, full) {
     if (s.standingOn === "venus") return sunOnVenus(s, full);
     if (s.standingOn === "mars") return sunOnMars(s, full);
+    if (s.standingOn === "pluto") return sunOnPluto(s, full);
     if (GIANT[s.standingOn]) return sunOnGiant(s, full);
     if (planetAbove(s.standingOn)) return sunOnMoonWorld(s, full);
     let html = `<dl>${position(s.sky.sun, null)}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
@@ -1109,7 +1124,7 @@ export function createInfo({
     const k = sunCloser(s);
     const pc = (x) => (x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100));
     html += `<div class="section"><h4>Facts</h4><dl>
-      <dt>Distance</dt><dd>${((f.dist * AU_KM) / 1e6).toFixed(planet.id === "Mars" ? 1 : 0)} million km</dd>
+      <dt>Distance</dt><dd>${((f.dist * AU_KM) / 1e6).toLocaleString("en-GB", { minimumFractionDigits: planet.id === "Mars" ? 1 : 0, maximumFractionDigits: planet.id === "Mars" ? 1 : 0 })} million km</dd>
       <dt>Light travel time</dt><dd>${formatDuration((f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
       <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 60).toFixed(1)}′ · ${Math.round(k * 100)}% as wide as from the Earth</dd>
       <dt>Sunshine</dt><dd>${pc(k * k)}% as bright as on the Earth${WORLDS[s.standingOn].clouds ? `, above the ${cloudWord(s)}` : ""}</dd>
@@ -1120,6 +1135,41 @@ export function createInfo({
     ${ringEvent ? `<p class="note">${ringEvent}</p>` : ""}</div>`;
     return html;
   }
+
+  /** The Sun from Pluto: a dazzling point, under a minute of arc across, giving the light of dusk at home. */
+  function sunOnPluto(s, full) {
+    const sun = s.sky.sun;
+    const covered = 1 - sun.visibleFraction;
+    const eclipseRow =
+      covered > ECLIPSE_SEEN && sun.alt > -1
+        ? `<dt>Eclipse</dt><dd>${covered > 0.995 ? "Total" : `${pct(covered)} covered`}, by ${moonOverSun(s)}</dd>`
+        : "";
+    let html = `<dl>${position(sun, null)}${eclipseRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}</dl>`;
+    if (!full) return html;
+    const f = fromYou(s).sun;
+    const k = sunCloser(s);
+    html += `<div class="section"><h4>Facts</h4><dl>
+      <dt>Distance</dt><dd>${((f.dist * AU_KM) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 0 })} million km</dd>
+      <dt>Light travel time</dt><dd>${formatDuration((f.dist * AU_KM) / LIGHT_SPEED_KM_S / 60)}</dd>
+      <dt>Size</dt><dd>${sig(SUN_RADIUS_KM * 2, 4)} km across</dd>
+      <dt>Apparent size</dt><dd>${(f.angularRadius * 2 * R2D * 3600).toFixed(0)}″ · a ${ordinal(Math.round(1 / k))} as wide as from the Earth</dd>
+      <dt>Sunshine</dt><dd>${Math.round(1 / (k * k)).toLocaleString("en-GB")} times fainter than on the Earth</dd>
+      <dt>A day here</dt><dd>${periodText(PLUTO_DAY_DAYS)}, sunrise to sunrise near the equator</dd>
+    </dl>
+    <p class="note">${PLUTO_DAY_NOTE}</p>
+    <p class="note">From here the Sun is a dazzling point of light, under a minute of arc across, too small to see as a disc. Its light is over a thousand times fainter than at home, but that’s still a few hundred times brighter than the full Moon: noon on Pluto is about as bright as at home just after sunset. With hardly any air, the sky stays black all day, full of stars.</p>
+    <p class="note">Charon covers the Sun, seen from Pluto, only in the years when the Sun crosses Charon’s orbit: the last were from 1986 to 1989, and the next run from 2104 to 2113. Then its shadow crosses the side of Pluto facing it once each time round.</p></div>`;
+    return html;
+  }
+
+  /** "1st", "2nd", "36th". */
+  const ordinal = (n) =>
+    `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th")}`;
+
+  // How a day works on Pluto and on Charon, which turn together.
+  const PLUTO_SEASONS =
+    "But Pluto is tipped right over, by 120°, so its seasons are extreme, and slow: its year lasts 248 of ours. Since 1988 the Sun has been north of the equator, and in 2026 it stands 60° north at noon, about as far as it ever gets. So north of about 30° N it never sets, and south of about 30° S it never rises. In 2109 it crosses the equator, and the south has its turn.";
+  const PLUTO_DAY_NOTE = `How a day works here: Pluto turns once in ${periodText(PLUTO_SPIN_DAYS)}, and Charon goes round it in just that time, so each keeps one face to the other. ${PLUTO_SEASONS}`;
 
   /** Which of the moons is in front of the Sun: "Phobos", "Deimos", or both (or Jupiter's). */
   function moonOverSun(s) {
@@ -1299,12 +1349,14 @@ export function createInfo({
     <p class="note">${
       GIANT[s.standingOn]
         ? GIANT[s.standingOn].earthNote
-        : planetOf(s) === "Jupiter"
-          ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it in the black sky just after sunset or before sunrise. Through a telescope it goes through phases, like a tiny Moon.`
-          : planetOf(s) === "Mars"
-            ? `From ${worldName(s)}, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084.`
-            : `From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home.`
-    } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter of a degree" : (GIANT[planetOf(s)?.toLowerCase()]?.moonGap ?? "half of a degree")} away, going round it once a month.</p>
+        : planetOf(s) === "Pluto"
+          ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 2° from the Sun, lost in its glare all the time: you couldn’t hope to see it by eye.`
+          : planetOf(s) === "Jupiter"
+            ? `From ${worldName(s)}, the Earth is a faint star that never strays more than 12° from the Sun, lost in its glare most of the time: you could only see it in the black sky just after sunset or before sunrise. Through a telescope it goes through phases, like a tiny Moon.`
+            : planetOf(s) === "Mars"
+              ? `From ${worldName(s)}, the Earth is a planet nearer the Sun, as Venus is from the Earth: a bright evening or morning star, never more than about 47° from the Sun, going through phases like a little Moon. Through a telescope, you could see its blue seas and white clouds. Now and then it crosses in front of the Sun, a tiny black dot: the next time is on 10 November 2084.`
+              : `From ${worldName(s)}, the Earth is a planet further out from the Sun, as Mars is from the Earth: it can never pass in front of the Sun, and it’s brightest when it’s opposite it, full and up all night, outshining any planet as we see them from home.`
+    } Beside it is the Moon, a fainter star never more than about ${s.standingOn === "mercury" ? "a quarter of a degree" : planetOf(s) === "Pluto" ? "15 seconds of arc (a two-hundred-and-fortieth of a degree)" : (GIANT[planetOf(s)?.toLowerCase()]?.moonGap ?? "half of a degree")} away, going round it once a month.</p>
     <p class="note">Everything you see of home is ${lightMin.toFixed(0)} minutes old: that’s how long its light takes to get here.</p></div>`;
     return html;
   }
@@ -1401,6 +1453,57 @@ export function createInfo({
       </dl>
       <p class="note">Half the size of the Earth, red with rusty dust. Long ago it was warmer and wetter, with rivers, lakes and perhaps a sea: their dry beds and deltas are still there. Now its air is too thin for water to stay liquid, and most of its water is ice, in its polar caps and under the ground.</p>
       <p class="note">There’s no magnetic field to speak of, so a compass would be no use here, and nothing shields the ground from the Sun’s radiation. Now and then, dust storms grow until they wrap the whole planet for weeks.</p></div>`;
+  }
+
+  /** Pluto itself, while you're standing on it. */
+  function plutoUnderfoot(s) {
+    const { spot, sky, ms } = s;
+    const fromSun = A.HelioVector(Body.Pluto, new Date(ms)).Length() * AU_KM;
+    return `<dl>
+        <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
+        <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
+        <dt>Here it’s</dt><dd>${sunUp(sky) ? "Day" : "Night"} · ${partlyUp(moonsOf(sky, "Pluto")[0]) ? "facing Charon" : "on the far side, away from Charon"}</dd>
+        <dt>From the middle</dt><dd>${sig(distanceOn(PLUTO_RADIUS_KM, spot, { lat: 0, lon: 0 }), 3)} km from 0° N 0° E, under Charon</dd>
+      </dl>
+      ${siteNote(s)}
+      ${marsMoonsSection(s, "Pluto")}
+      <div class="section"><h4>Facts</h4><dl>
+        <dt>Size</dt><dd>${PLUTO_FACTS.size[0].toLocaleString("en-GB")} km across, about two thirds as wide as the Moon</dd>
+        <dt>Gravity</dt><dd>About a 16th of the Earth’s</dd>
+        <dt>Escape speed</dt><dd>${(PLUTO_FACTS.escapeMs / 1000).toFixed(2)} km/s, or ${(Math.round(PLUTO_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h</dd>
+        <dt>Air</dt><dd>Nitrogen, with a little methane, a hundred-thousandth as thick as at home</dd>
+        <dt>At the ground</dt><dd>About −230 °C</dd>
+        <dt>From the Sun</dt><dd>${(fromSun / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 0 })} million km now (${PLUTO_PERIHELION_MKM.toLocaleString("en-GB")}–${PLUTO_APHELION_MKM.toLocaleString("en-GB")} over its year)</dd>
+        <dt>A year</dt><dd>${Math.round(PLUTO_YEAR_DAYS / 365.25)} Earth years round the Sun</dd>
+        <dt>Turns once in</dt><dd>${periodText(PLUTO_SPIN_DAYS)}</dd>
+        <dt>A day</dt><dd>${periodText(PLUTO_DAY_DAYS)}, sunrise to sunrise near the equator</dd>
+      </dl>
+      <p class="note">The biggest of the dwarf planets, two thirds as wide as the Moon: rock under a thick shell of water ice, as hard as rock out here, frosted over with nitrogen, methane and carbon monoxide ices, which come and go with its seasons as some of its air freezes onto the ground and turns back to gas. Over much of it, sunlight has turned the methane into a dark, reddish tar. Its thin air, of nitrogen, has layers of blue haze high up in it.</p>
+      <p class="note">It was counted the ninth planet from when Clyde Tombaugh found it in 1930 until 2006, when bodies nearly as big were found beyond it, in the Kuiper belt. New Horizons flew past in July 2015 and found it far from dead: glaciers of nitrogen ice flow, a great plain of it slowly churns, and there may be an ocean deep under its ice.</p></div>`;
+  }
+
+  /** The overview, standing on Pluto. */
+  function plutoOverview(s) {
+    const { sky, spot } = s;
+    const visible = sky.planets
+      .filter((p) => p.alt > 0 && p.mag < 6)
+      .sort((a, b) => a.mag - b.mag)
+      .map(
+        (p) =>
+          `<dt><button class="jump" data-select="planet" data-id="${p.id}" title="Look at ${p.name}">${p.name}</button></dt><dd>${compassPoint(p.az)}, ${p.alt.toFixed(0)}° up</dd>`
+      )
+      .join("");
+    return {
+      head: `<div class="info-heading"><h3>${esc(spot.name)}</h3><p class="kind">On Pluto · ${sunUp(sky) ? "day" : "night"}</p></div>`,
+      body: `${siteNote(s)}
+      <div class="section"><h4><button class="jump" data-select="sun" title="Look at the Sun">Sun</button></h4>${sunOnPluto(s, false)}
+        <p class="note">A ${ordinal(Math.round(1 / sunCloser(s)))} as wide as it looks from the Earth right now, and ${Math.round(1 / sunCloser(s) ** 2).toLocaleString("en-GB")} times fainter.</p></div>
+      ${marsMoonsSection(s, "Pluto")}
+      <div class="section"><h4><button class="jump" data-select="earth" title="Look at the Earth">Earth</button></h4>${earthFromPlanet(s, false)}</div>
+      <div class="section"><h4>Planets up now</h4>${visible ? `<dl>${visible}</dl>` : NO_PLANETS}</div>
+      <p class="note">Times are as back home in ${esc(s.loc.name)}, like the clock. Tap the place name at the top to choose somewhere else on Pluto, or go back from the Earth’s card.</p>`,
+      foot: "",
+    };
   }
 
   /** A planet's moons from where you are on it (Phobos and Deimos, from Mars), each a link. */
@@ -1852,14 +1955,43 @@ export function createInfo({
       eclipses:
         "Neptune covers the Sun only in the years when the Sun crosses Triton’s orbit, every 80 years or so: the last were in the early 1950s, and the next run from 2044 to 2049. Then Triton passes through Neptune’s shadow every time round, and Neptune covers the Sun for up to three hours, in the middle of the day on the side facing it. The rest of the time, its shadow falls far to one side of Triton, and the Sun never goes behind it.",
     },
+    // Charon and Pluto keep one face to each other, tipped right over with Pluto: in 2026 the
+    // Sun stands 60° north of Charon's orbit, so Pluto is never more than three quarters lit
+    // or less than a quarter, and it covers the Sun only in the years round Pluto's equinoxes.
+    charon: {
+      size: CHARON_FACTS.size,
+      orbitKm: CHARON_FACTS.orbitKm,
+      gravity: "About a 34th of the Earth’s",
+      escape: `${CHARON_FACTS.escapeMs} m/s, or ${(Math.round(CHARON_FACTS.escapeMs * 0.36) * 10).toLocaleString("en-GB")} km/h`,
+      lumpy: false,
+      about: [
+        "Pluto’s big moon, 1,212 km across, half as wide as Pluto: so big beside it that the two go round a point in the space between them, and are sometimes called a double planet. It’s grey water ice, with no air, and a dark red cap over its north pole, of frost from Pluto’s air, reddened by sunlight. A belt of canyons runs right round it, deeper than any on the Earth, where its crust split as an ocean under it froze and swelled.",
+        "James Christy found it in 1978, as a bump on the side of Pluto in photographs. It probably came out of a great collision, as the Moon may have from the Earth. New Horizons flew past in July 2015, the only spacecraft ever to visit.",
+      ],
+      hangs: "7° wide, 14 times the full Moon",
+      planetText:
+        "Charon keeps one face to Pluto, and Pluto keeps one face to Charon, so from this side Pluto never moves in the sky: it hangs 7° wide, 14 times the full Moon, while the stars wheel past behind it. But the Sun shines on them from far north of Charon’s orbit (60° in 2026), so Pluto never goes new or full: each time round, every six days nine hours, it swells to three quarters lit at midnight, lighting the ground about half as brightly as the full Moon at home, and thins to a quarter lit at noon.",
+      turning:
+        "Pluto turns exactly as fast as Charon goes round it, so it always shows Charon the same face, and its markings never move: its bright heart, Tombaugh Regio, is on its far side, never seen from here. Facing you is the side New Horizons saw only from far off.",
+      dayNote: `How a day works here: Charon keeps one face to Pluto, so it turns once each time it goes round, every ${periodText(PLUTO_DAY_DAYS)}. ${PLUTO_SEASONS} With no air, the sky stays black all day, full of stars.`,
+      eclipses:
+        "Pluto covers the Sun only in the years when the Sun crosses Charon’s orbit, twice in each of Pluto’s years of 248 of ours: the last were from 1986 to 1989, and the next run from 2104 to 2113. Then Charon passes through Pluto’s shadow every time round, and Pluto covers the Sun for up to three hours, in the middle of the day on the side facing it. The rest of the time, the Sun never goes behind it.",
+    },
   };
 
   /** A planet's size, and how long it takes to turn, for its moons' cards. */
   const planetSizeText = (id) =>
     GIANT[id.toLowerCase()]
       ? `${sig(GIANT[id.toLowerCase()].equatorKm * 2, 4)} km across the equator`
-      : `${sig(MARS_RADIUS_KM * 2, 4)} km across`;
-  const planetSpinText = (id) => (GIANT[id.toLowerCase()] ? hoursText(GIANT[id.toLowerCase()].spinDays) : spinText());
+      : `${sig(ROCKY_PLANET_KM[id] * 2, 4)} km across`;
+  const planetSpinText = (id) =>
+    GIANT[id.toLowerCase()]
+      ? hoursText(GIANT[id.toLowerCase()].spinDays)
+      : id === "Pluto"
+        ? periodText(PLUTO_SPIN_DAYS)
+        : spinText();
+  /** The size of a planet with ground whose moon you can stand on (Mars, Pluto). */
+  const ROCKY_PLANET_KM = { Mars: MARS_RADIUS_KM, Pluto: PLUTO_RADIUS_KM };
 
   /** The moon you're standing on itself (Phobos, Deimos, or one of Jupiter's big four). */
   function moonWorldUnderfoot(s) {
@@ -1871,7 +2003,7 @@ export function createInfo({
     const size = facts.size.map((x) => x.toLocaleString("en-GB")).join(" × ");
     const planet = w.orbits;
     const side = partlyUp(planetAboveOf(s)) ? `facing ${planet}` : `on the far side, away from ${planet}`;
-    const planetKm = GIANT[planet.toLowerCase()]?.equatorKm ?? MARS_RADIUS_KM;
+    const planetKm = GIANT[planet.toLowerCase()]?.equatorKm ?? ROCKY_PLANET_KM[planet];
     return `<dl>
         <dt>You’re at</dt><dd>${esc(spot.name)}</dd>
         <dt>Latitude, longitude</dt><dd>${formatLatLon(spot.lat, spot.lon)}</dd>
@@ -2642,6 +2774,13 @@ export function createInfo({
 
   // Triton from Neptune's clouds: Neptune's turn carries it across the sky from east to
   // west, and as it goes round backwards, its own way round adds to that.
+  // Charon from Pluto: it goes round as Pluto turns, so it never moves in the sky.
+  const STILL_MOONS = new Set(["Charon"]);
+  const FROM_PLUTO = {
+    Charon:
+      "From Pluto, Charon hangs still in the sky over the side facing it, nearly 4° across, seven times as wide as the full Moon from home: a grey ball with a dark red cap. It goes round exactly as fast as Pluto turns, so it never rises or sets, and from the far side of Pluto it’s never seen. The Sun shines from far north of its orbit, so it’s never new or full, only between a quarter and three quarters lit, and lights the ground at most a tenth as brightly as the full Moon at home. James Christy found it in 1978.",
+  };
+
   const FROM_NEPTUNE = {
     Triton:
       "From the clouds Triton looks nearly as wide as the full Moon from home, a pale, pinkish ball: Neptune’s one big moon, 2,700 km across, with geysers of nitrogen and a thin, cold air. It goes round backwards, against the way Neptune turns, once in under six days, so it crosses the sky faster than the stars do, rising about every 14 and a half hours.",
@@ -2659,9 +2798,12 @@ export function createInfo({
     const [a, b, c] = def.shapeKm ?? [def.radiusKm, def.radiusKm, def.radiusKm];
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60; // (its middle-sized axis, across the sky)
     const search = MOON_SEARCH[m.id] ?? GIANT_MOON_SEARCH;
+    const rows = STILL_MOONS.has(m.id)
+      ? `<dt>In the sky</dt><dd>${partlyUp(m) ? "Never moves: always here" : `Never seen from here, on the side of ${parent} away from it`}</dd>`
+      : moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, search);
     return `<dl>${position(m, null)}
         <dt>Phase</dt><dd>${(lit * 100).toFixed(0)}% lit${shadowText(m, parent)}</dd>
-        ${moonRows(s, m.id, moonTowards(m.id), { type: "satellite", id: m.id, name: m.name }, search)}</dl>
+        ${rows}</dl>
       <div class="section"><h4>Coming up</h4><dl>
         ${moonEventRow("eclipse", `In ${parent}’s shadow`, events.eclipse, s)}
         ${RING_SYSTEMS[parent]?.shadowOnMoons ? moonEventRow("rings", `In the shadow of ${parent}’s rings`, events.rings, s) : ""}
@@ -2676,7 +2818,7 @@ export function createInfo({
         <dt>Goes round in</dt><dd>${periodText(def.periodDays)}</dd>
         <dt>Size</dt><dd>${def.shapeKm ? `${Math.round(2 * a)} × ${Math.round(2 * b)} × ${Math.round(2 * c)} km` : `${sig(def.radiusKm * 2, 4)} km across`}</dd>
       </dl>
-      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN, Uranus: FROM_URANUS, Neptune: FROM_NEPTUNE }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
+      <p class="note">${({ Jupiter: FROM_JUPITER, Saturn: FROM_SATURN, Uranus: FROM_URANUS, Neptune: FROM_NEPTUNE, Pluto: FROM_PLUTO }[parent] ?? FROM_MARS)[m.id] ?? ""}</p></div>`;
   }
 
   /** One of the planets' moons. */
@@ -3258,21 +3400,26 @@ export function createInfo({
                 ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${ON_MOON_WORLD[e.world].size.map((x) => x.toLocaleString("en-GB")).join(" × ")} km</dd>
         <dt>Goes round ${WORLDS[e.world].orbits} in</dt><dd>${periodText(SATELLITES.find((m) => m.id === WORLDS[e.world].satellite).periodDays)}</dd>`
-                : e.world === "mars"
+                : e.world === "pluto"
                   ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+        <dt>Size</dt><dd>${km(PLUTO_RADIUS_KM * 2)} across</dd>
+        <dt>Turns once in</dt><dd>${periodText(PLUTO_SPIN_DAYS)}</dd>
+        <dt>A year</dt><dd>${Math.round(PLUTO_YEAR_DAYS / 365.25)} years round the Sun</dd>`
+                  : e.world === "mars"
+                    ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(MARS_RADIUS_KM * 2)} across</dd>
         <dt>Turns once in</dt><dd>${spinText()}</dd>
         <dt>A year</dt><dd>${Math.round(MARS_YEAR_DAYS)} days round the Sun</dd>`
-                  : e.world === "mercury"
-                    ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+                    : e.world === "mercury"
+                      ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(MERCURY_RADIUS_KM * 2)} across</dd>
         <dt>Turns once in</dt><dd>${MERCURY_SPIN_DAYS.toFixed(1)} days</dd>
         <dt>A year</dt><dd>${MERCURY_YEAR_DAYS.toFixed(0)} days round the Sun</dd>`
-                    : e.world === "moon"
-                      ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
+                      : e.world === "moon"
+                        ? `<dt>To the Earth</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(3475)} across</dd>
         <dt>Turns once in</dt><dd>27.3 days</dd>`
-                      : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
+                        : `<dt>To the Moon</dt><dd>${km(e.otherKm)}</dd>
         <dt>Size</dt><dd>${km(12742)} across</dd>
         <dt>A day</dt><dd>23 h 56 min to turn once</dd>
         <dt>A year</dt><dd>365.26 days round the Sun</dd>`
@@ -3404,6 +3551,7 @@ export function createInfo({
     if (onMoon(s)) return moonOverview(s);
     if (s.standingOn === "venus") return venusOverview(s);
     if (s.standingOn === "mars") return marsOverview(s);
+    if (s.standingOn === "pluto") return plutoOverview(s);
     if (GIANT[s.standingOn]) return giantOverview(s);
     if (planetAbove(s.standingOn)) return moonWorldOverview(s);
     if (onPlanet(s)) return mercuryOverview(s);
@@ -3515,6 +3663,7 @@ export function createInfo({
           : ({
               venus: venusUnderfoot,
               mars: marsUnderfoot,
+              pluto: plutoUnderfoot,
               jupiter: giantUnderfoot,
               saturn: giantUnderfoot,
               uranus: giantUnderfoot,

@@ -13,9 +13,21 @@
 
 import { Vector3 } from "three";
 
-import { A, altAz, AU_KM, D2R, planetPole, PLANETS, SUN_RADIUS_KM, sunVisibleFraction } from "./astro.js";
+import {
+  A,
+  altAz,
+  AU_KM,
+  D2R,
+  planetPole,
+  PLANETS,
+  setCentreShift,
+  SUN_RADIUS_KM,
+  sunVisibleFraction,
+} from "./astro.js";
 import {
   CALLISTO_RADIUS_KM,
+  CHARON_RADIUS_KM,
+  CHARON_SHARE,
   DEIMOS_RADIUS_KM,
   DIONE_RADIUS_KM,
   ENCELADUS_RADIUS_KM,
@@ -534,7 +546,7 @@ const ORBIT_MOONS_DEFS = [
     id: "Charon",
     name: "Charon",
     parent: "Pluto",
-    radiusKm: 606.0,
+    radiusKm: CHARON_RADIUS_KM,
     H: 1.3,
     albedo: 0.41,
     color: [0.8, 0.78, 0.76],
@@ -692,6 +704,11 @@ function offsetOf(m, time, jupiter = null) {
   const ahead = orbitPosition(m.orbit, time.tt + NUDGE_DAYS).multiplyScalar(KM_TO_AU);
   return { pos, vel: ahead.sub(pos).divideScalar(NUDGE_DAYS) };
 }
+
+// (Pluto's middle, from the point it and Charon go round, which is where astronomy-engine
+// has Pluto: the other way from Charon, a ninth of the way to it.)
+const CHARON = ORBIT_MOONS_DEFS.find((m) => m.id === "Charon");
+setCentreShift(A.Body.Pluto, (time) => offsetOf(CHARON, time).pos.multiplyScalar(-CHARON_SHARE));
 
 const offsetMemo = new Map(); // id → { ms, offset }: asked for several times a frame
 /**

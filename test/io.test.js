@@ -58,6 +58,7 @@ describe("standing on Io", () => {
       "titania",
       "oberon",
       "triton",
+      "charon",
     ]);
   });
 
