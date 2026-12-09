@@ -111,6 +111,7 @@ import {
   orbitFov,
   outOfSightView,
   overviewZoom,
+  sunZoom,
 } from "./ui/view.js";
 import { overUranus, uranusDepthText, uranusHeightNote } from "./uranus.js";
 import { heightNote } from "./venus.js";
@@ -118,6 +119,8 @@ import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, glideEndKm, l
 import {
   alongGreatCircle,
   carriedRound,
+  enlargedBesideSun,
+  enlargesAnything,
   equatorKm,
   GIANTS,
   globeRadiusKm,
@@ -138,6 +141,7 @@ import {
   surfaceFrame,
   surfaceLift,
   theWorld,
+  trueSizeFrom,
   WORLDS,
   worldTurn,
 } from "./worlds.js";
@@ -424,12 +428,14 @@ async function main() {
   // The Moon seen from above it (once you've gone there and lifted off).
   const moonGlobe = createEarth(shared, glsl, { world: "moon", map: moonTex.texture, mapMean: moonTex.mean });
   scene.add(moonGlobe.mesh);
-  // Mercury and Mars seen from above them. Each one's map loads the first time you go
+  // Mercury, Mars and Pluto seen from above them. Each one's map loads the first time you go
   // there (and is tried again next time, if it didn't come).
   const mercuryGlobe = createEarth(shared, glsl, { world: "mercury" });
   scene.add(mercuryGlobe.mesh);
   const marsGlobe = createEarth(shared, glsl, { world: "mars" });
   scene.add(marsGlobe.mesh);
+  const plutoGlobe = createEarth(shared, glsl, { world: "pluto" });
+  scene.add(plutoGlobe.mesh);
   // The planets' moons you can stand on (Phobos and Deimos, taken as round, and Jupiter's big four)
   // seen from above them. (Standing on one, its planet is the globe in the sky, so its
   // map's wanted too.)
@@ -469,10 +475,17 @@ async function main() {
   const worldMaps = {}; // world → the promise of its map
   /** Load the map of a world whose map isn't in yet (Mercury's, Mars's…): any other, nothing. */
   function loadWorldMap(to) {
-    if (planetAbove(to)) loadWorldMap(planetAbove(to));
+    if (planetAbove(to)) loadMapOf(planetAbove(to));
+    // (And a moon drawn as its globe in its sky: Charon's, from Pluto.)
+    for (const m of WORLDS[to]?.moons ?? []) if (WORLDS[m.toLowerCase()]?.globeInSky) loadMapOf(m.toLowerCase());
+    loadMapOf(to);
+  }
+  /** Load just this world's map, if it isn't in yet. */
+  function loadMapOf(to) {
     const g = {
       mercury: mercuryGlobe,
       mars: marsGlobe,
+      pluto: plutoGlobe,
       ...giantGlobes,
       ...moonGlobes,
     }[to];
@@ -719,6 +732,8 @@ async function main() {
   const nearPlanet = () => (WORLDS[world].moons ? WORLDS[world].planet : (WORLDS[world].orbits ?? null));
   /** Standing on a planet's moon, the planet (as in a sky's planets), huge in its sky: drawn as its globe. */
   const isPlanetAbove = (p) => !!p?.id && p.id.toLowerCase() === planetAbove(world);
+  /** A moon drawn as its own globe in the sky of the planet you're on: Charon, from Pluto, nearly 4° across. */
+  const globeInSky = (id) => isWorld(id) && !!WORLDS[id].globeInSky && planetAbove(id) === world;
   /** Behind the planet your moon goes round (from Phobos, Mars hides a quarter of the sky)? Not its own middle. */
   function behindPlanetAbove(dir) {
     const p = planetAbove(world) && sky?.planets.find(isPlanetAbove);
@@ -1196,8 +1211,9 @@ async function main() {
     layersPanel.setPlace(
       up ? "space" : offEarth() ? "moon" : "ground",
       // (On Mars, its two little moons; on Jupiter, its many; on one of their moons, the
-      // others, enlarged as the Sun is, so passing close by it they can seem to cover it.)
-      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : WORLDS[world].orbits ? "other moons" : null),
+      // others, enlarged as the Sun is, so passing close by it they can seem to cover it.
+      // From Pluto and Charon, nothing: the switch is hidden.)
+      enlargesAnything(world) ? enlargedBesideSun(world) : false,
       hasAir(world),
       clouds() ? `${WORLDS[world].name}’s ${clouds().word ?? "clouds"}` : false,
       WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)
@@ -1930,9 +1946,12 @@ async function main() {
     mercury: mercuryGlobe,
     venus: venusGlobe,
     mars: marsGlobe,
+    pluto: plutoGlobe,
     ...giantGlobes,
     ...moonGlobes,
   };
+  // (A moon's globe's shell (910), moved out behind its planet's (915), short of the Earth's (920).)
+  const BEHIND_PLANET_SHELL = 917 / 910;
   const globe = () => globes[world];
   /**
    * The world you're flying to, all the way there (see glide), so it grows smoothly
@@ -1957,7 +1976,10 @@ async function main() {
     const { end, change } = v.arrive;
     // (Setting off nearer it than where you change over, there's no way to fade over: a little, then.)
     const start = Math.max(v.arrive.start, 1.01 * change);
-    const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, bodyScale(), end, start));
+    // (Charon from Pluto, or Pluto from Charon: true size where you set off, so all the way.)
+    // (Not bodyScale: that's 1 on Pluto, and the change-over to it mustn't make it jump.)
+    const scale = trueSizeFrom(v.to, v.glide.from.world) || !layers.bigBodies ? 1 : eyeScale(view.state.fov);
+    const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, scale, end, start));
     const { smoothstep } = THREE.MathUtils;
     return {
       id: v.to,
@@ -2085,19 +2107,36 @@ async function main() {
       const c = WORLDS.mars.centre(clock.ms);
       aim(marsGlobe, "mars", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
     }
+    // Pluto below you, up above it: as Mars. (Or, from Charon, overhead, true to size, 7° across.)
+    const plutoAbove = planetAbove(world) === "pluto" ? sky.planets.find(isPlanetAbove) : null;
+    plutoGlobe.mesh.visible = (world === "pluto" && isAloft() && aloft.km > 0.005) || !!plutoAbove || fadingIn("pluto");
+    if (plutoGlobe.mesh.visible) {
+      const bright = WORLDS.pluto.albedo / WORLDS.moon.albedo;
+      const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
+      const c = WORLDS.pluto.centre(clock.ms);
+      aim(plutoGlobe, "pluto", c, { x: 0, y: 0, z: 0 }, { sunE: sky.sun.illuminance, airGlow: 0, local });
+    }
     // A planet's moon below you, up above it (Phobos, Deimos, Jupiter's big four): in its planet's shadow
     // now and then, and on its side facing the planet, lit by it.
     for (const id of MOON_WORLDS) {
       const g = globes[id];
       // (Titan's, from above its haze.)
       const top = WORLDS[id].clouds?.top ?? 0.005;
-      g.mesh.visible = (world === id && isAloft() && aloft.km > top) || fadingIn(id);
+      g.mesh.visible = (world === id && isAloft() && aloft.km > top) || globeInSky(id) || fadingIn(id);
       if (!g.mesh.visible) continue;
       const bright = WORLDS[id].albedo / WORLDS.moon.albedo;
       const local = Math.min(1, 0.9 / ((2500 * bright * sky.sun.illuminance * exposure) / SUN_ILLUMINANCE));
       const c = WORLDS[id].centre(clock.ms);
       const planet = planetAbove(id);
       const p = planetFrom(planet, c, clock.ms);
+      // (Its shell's in front of its planet's, but up above Pluto's far side, Charon's further
+      // off than Pluto is: then it goes on a shell behind Pluto's, so Pluto hides it.)
+      const you = youFromEarth();
+      const pc = WORLDS[planet].centre(clock.ms);
+      const further =
+        globeInSky(id) &&
+        Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) > Math.hypot(pc.x - you.x, pc.y - you.y, pc.z - you.z);
+      g.mesh.scale.setScalar(further ? BEHIND_PLANET_SHELL : 1);
       // (Saturn's: for its rings' shadow, which falls on some of its moons near its equinoxes.)
       let ringAxes = null;
       if (WORLDS[planet].rings) {
@@ -2697,7 +2736,9 @@ async function main() {
     let d = selectionDir();
     if (!d) return;
     let fov = here;
-    if (selection.type === "moon" || selection.type === "sun") fov = Math.min(fov, 20);
+    if (selection.type === "moon") fov = Math.min(fov, 20);
+    // (The Sun, as big in the view as from home: much further in from Neptune or Pluto.)
+    if (selection.type === "sun") fov = sunZoom(2 * sky.sun.angularRadius * R2D, fov);
     // From Mercury, the Earth and the Moon are points, as the planets are: look as through a
     // telescope, between the two, with both of them in view.
     if (onPlanet() && (selection.type === "earth" || selection.type === "moon")) {
@@ -2725,6 +2766,8 @@ async function main() {
       if (planet?.underfoot || isPlanetAbove(planet)) {
         const m = moonsOf(sky, selection.parent).find((x) => x.id === selection.id);
         fov = nearMoonZoom(2 * m.angularRadius * R2D, here, fov); // (no closer than for a point, or a faint one)
+        // (Charon from Pluto, nearly 4° across: all of it, with sky round it, as Pluto from Charon.)
+        if (globeInSky(m.id.toLowerCase())) fov = Math.min(MAX_FOV, 2.4 * 2 * m.angularRadius * R2D);
       }
       // (The planet your moon goes round, a quarter of the sky from Phobos: all of it, with sky round it.)
       const above = selection.type === "planet" && sky.planets.find((p) => p.id === selection.id);
@@ -3156,14 +3199,16 @@ async function main() {
 
   /** How much bigger to draw the Sun and Moon, so they look the size they do to your eye (see eyeScale). */
   function bodyScale() {
-    return layers.bigBodies ? eyeScale(view.state.fov) : 1;
+    // (Where the switch is hidden, as it's of no use there, nothing's enlarged: see enlargesAnything.)
+    return layers.bigBodies && enlargesAnything(world) ? eyeScale(view.state.fov) : 1;
   }
   /** How big a body's drawn (its angular radius): the world you're flying to as its globe is (see arriving). */
   const shownRadius = (body) =>
     arrivingNow && (body === sky.earth ? "earth" : body.id?.toLowerCase()) === arrivingNow.id
       ? arrivingNow.shown
-      : // (Mars from Phobos: a quarter of the sky already, never enlarged.)
-        body.angularRadius * (isPlanetAbove(body) ? 1 : bodyScale());
+      : // (Mars from Phobos: a quarter of the sky already, never enlarged. Nor Charon from Pluto,
+        // drawn as its globe.)
+        body.angularRadius * (isPlanetAbove(body) || globeInSky(body.id?.toLowerCase()) ? 1 : bodyScale());
   /** How far out a body reaches on the sky, as drawn: Saturn's rings reach well beyond its globe. */
   const planetDef = Object.fromEntries(PLANETS.map((p) => [p.id, p]));
   const shownExtent = (body) => shownRadius(body) * (body.id in planetDef ? discExtent(planetDef[body.id]) : 1);
@@ -3210,7 +3255,7 @@ async function main() {
       // (Dark in its planet's shadow: Phobos is, for up to an hour, on most nights. Not the one
       // you're standing on, nor the one you're flying to: its globe takes over, as a planet's.)
       light: (m) => ({
-        shown: !m.behind && arrivingNow?.id !== m.id.toLowerCase(),
+        shown: !m.behind && arrivingNow?.id !== m.id.toLowerCase() && !globeInSky(m.id.toLowerCase()),
         transmit: throughAir(atm, m.trueDir),
         dim: m.light,
         // (From Deimos, Phobos crossing Mars: in front of its globe.)
@@ -3416,7 +3461,8 @@ async function main() {
           dir: sky.sun.dir,
           cls: "body sun",
           priority: 100,
-          always: true,
+          always: true, // (never left out: moved round its point if it can be, or else drawn anyway)
+          crowd: true,
           offset: edgeOffset(sky.sun),
           pick: selectSun,
         });
@@ -3428,7 +3474,7 @@ async function main() {
           dir: sky.earth.dir,
           cls: "body earth",
           priority: 99,
-          always: true,
+          crowd: true, // (moved round its point to make room, or left out till you zoom in)
           opacity: named("earth"),
           offset: edgeOffset(sky.earth),
           pick: selectEarth,
@@ -3444,7 +3490,7 @@ async function main() {
           dir: sky.moon.dir,
           cls: "body moon",
           priority: 99,
-          always: true,
+          crowd: true, // (moved round its point to make room, or left out till you zoom in)
           opacity: named("moon"),
           offset: nearSun ? [dx, -dy] : [dx, dy],
           pick: selectMoon,
@@ -3458,7 +3504,7 @@ async function main() {
           dir: p.dir,
           cls: `body${p.mag > zoomedLimit() ? " dim" : ""}`,
           priority: 90 - p.mag,
-          always: true,
+          crowd: true, // (moved round its point to make room, or left out till you zoom in)
           opacity: named(p.id.toLowerCase()),
           // (Mars from Phobos, a quarter of the sky: named in its middle, not off by its edge.)
           offset: isPlanetAbove(p) ? [8, -8] : edgeOffset(p, 8),
@@ -3641,7 +3687,10 @@ async function main() {
               ? shownRadius(sky.sun)
               : selection.type === "planet"
                 ? shownExtent(sky.planets.find((p) => p.id === selection.id))
-                : 0;
+                : // (Charon from Pluto: a globe nearly 4° across, like a planet.)
+                  selection.type === "satellite" && globeInSky(selection.id.toLowerCase())
+                  ? shownRadius(moonsOf(sky, selection.parent).find((m) => m.id === selection.id))
+                  : 0;
       const px = angR * pxPerRad();
       if (px < 14)
         items.push({

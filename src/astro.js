@@ -338,15 +338,31 @@ export function computeSky(ms, loc, above = null) {
   return { ms, time, obs, eqjToWorld, eqdToWorld, sun, moon, earth, planets, world: above?.world ?? "earth" };
 }
 
+// astronomy-engine's Pluto is the point it and Charon go round, 2,100 km from Pluto's
+// middle: from the Earth, near enough, but from Charon, 19,600 km away, that would put
+// Pluto 6° out. satellites.js, which knows where Charon is, says how far to shift it
+// (see setCentreShift).
+const shifts = new Map(); // body → (time → J2000 AU, from where astronomy-engine has it to its middle)
+/** Where a body's middle really is, for one astronomy-engine has as the middle of a pair (Pluto). */
+export function setCentreShift(body, shift) {
+  shifts.set(body, shift);
+}
+/** A body's middle, from the Sun's (J2000, AU): as astronomy-engine has it, shifted (see setCentreShift). */
+export function helioVector(body, time) {
+  const v = A.HelioVector(body, time);
+  const s = shifts.get(body)?.(time);
+  return s ? { x: v.x + s.x, y: v.y + s.y, z: v.z + s.z } : v;
+}
+
 /**
  * Where a body is seen from a point in space (`from`: J2000, AU, from the Sun's
  * centre), as the light now arriving left it: J2000, AU, from you.
  */
 export function seenFrom(body, time, from) {
-  let v = A.HelioVector(body, time);
+  let v = helioVector(body, time);
   for (let i = 0; i < 2; i++) {
     const d = Math.hypot(v.x - from.x, v.y - from.y, v.z - from.z);
-    v = A.HelioVector(body, time.AddDays(-d / A.C_AUDAY));
+    v = helioVector(body, time.AddDays(-d / A.C_AUDAY));
   }
   return { x: v.x - from.x, y: v.y - from.y, z: v.z - from.z };
 }

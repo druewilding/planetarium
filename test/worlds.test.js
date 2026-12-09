@@ -5,6 +5,8 @@ import { A, altAz, horizonFrame } from "../src/astro.js";
 import { sunOverhead } from "../src/places.js";
 import {
   alongGreatCircle,
+  enlargedBesideSun,
+  enlargesAnything,
   globeRadiusKm,
   hasAir,
   isPlanetWorld,
@@ -21,6 +23,7 @@ import {
   slerp,
   surfaceDirection,
   surfaceFrame,
+  trueSizeFrom,
   WORLDS,
 } from "../src/worlds.js";
 
@@ -194,9 +197,9 @@ describe("going round to the exact opposite place", () => {
 
 describe("isWorld", () => {
   it("knows the worlds, and only them: not anything else a link might say", () => {
-    for (const id of ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"])
+    for (const id of ["earth", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"])
       expect(isWorld(id)).toBe(true);
-    for (const id of ["pluto", "nereid", "constructor", "__proto__", "toString", "", undefined, null]) {
+    for (const id of ["eris", "nereid", "constructor", "__proto__", "toString", "", undefined, null]) {
       expect(isWorld(id)).toBe(false);
       expect(isPlanetWorld(id)).toBe(false);
     }
@@ -407,5 +410,37 @@ describe("the land below, rising", () => {
     expect(landFall("venus", top + 1)).toBeCloseTo(0.5, 5);
     expect(landFall("venus", top + 2)).toBe(1);
     expect(landFall("venus", WORLDS.venus.heights.arrive)).toBe(1);
+  });
+});
+
+describe("what Enlarge makes bigger", () => {
+  it("names what hangs in your sky besides the Sun, never one drawn at true size", () => {
+    expect(enlargedBesideSun("earth")).toBe("Moon");
+    expect(enlargedBesideSun("moon")).toBe("Earth");
+    expect(enlargedBesideSun("mercury")).toBeNull();
+    expect(enlargedBesideSun("mars")).toBe("moons");
+    expect(enlargedBesideSun("phobos")).toBe("other moons");
+    expect(enlargedBesideSun("io")).toBe("other moons");
+    // (Charon hangs still, 4° across, drawn as its own globe; Pluto has no other moon to stand on.)
+    expect(enlargedBesideSun("pluto")).toBeNull();
+    expect(enlargedBesideSun("charon")).toBeNull();
+  });
+
+  it("does nothing from Pluto or Charon, where the Sun's a point about a minute of arc across at most", () => {
+    for (const w of ["earth", "mercury", "venus", "mars", "phobos", "io", "titan", "uranus", "neptune"]) {
+      expect(enlargesAnything(w)).toBe(true);
+    }
+    // (Whenever: near Pluto's perihelion, in 1989, the Sun's a touch over a minute across.)
+    expect(enlargesAnything("pluto")).toBe(false);
+    expect(enlargesAnything("charon")).toBe(false);
+  });
+
+  it("leaves a moon's planet and a moon drawn as a globe at true size, so flying to them they never jump", () => {
+    expect(trueSizeFrom("mars", "phobos")).toBe(true);
+    expect(trueSizeFrom("pluto", "charon")).toBe(true);
+    expect(trueSizeFrom("charon", "pluto")).toBe(true);
+    expect(trueSizeFrom("phobos", "mars")).toBe(false);
+    expect(trueSizeFrom("charon", "earth")).toBe(false);
+    expect(trueSizeFrom("io", "europa")).toBe(false);
   });
 });

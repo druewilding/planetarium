@@ -158,3 +158,18 @@ export const NEPTUNE_DAY_DAYS = 0.66527; // (15 hours 58 minutes)
 // equinoxes.
 export const TRITON_RADIUS_KM = 1353.4;
 export const TRITON_DAY_DAYS = 5.876854; // (5 days 21 hours)
+
+// Pluto: a dwarf planet out in the Kuiper belt, a little smaller than the Moon, rock under
+// ice. It and Charon, half its size, go round a point between them, 2,100 km out from
+// Pluto's middle, each keeping one face to the other: so each turns once each time
+// round, backwards. Its year is so long that sunrise to sunrise is well under a minute
+// shorter than a turn.
+export const PLUTO_RADIUS_KM = 1188.3;
+export const PLUTO_DAY_DAYS = 6.38678; // (6 days 9 hours)
+
+// Charon: Pluto's big moon, kept face to face with it.
+export const CHARON_RADIUS_KM = 606.0;
+export const CHARON_DAY_DAYS = PLUTO_DAY_DAYS;
+// (How much of the pair's weight is Charon's: so how far out from Pluto's middle, as a share
+// of the way to Charon's, the point they go round is. Pluto: 870.3 km³/s²; Charon: 106.1.)
+export const CHARON_SHARE = 106.1 / (870.3 + 106.1);
