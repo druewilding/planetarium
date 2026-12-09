@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.10.0](https://github.com/druewilding/planetarium/compare/v2.9.0...v2.10.0) (2026-12-09)
+
+
+### Features
+
+* Go to Pluto and Charon, each hanging still in the other's sky ([#130](https://github.com/druewilding/planetarium/issues/130)) ([43ed14b](https://github.com/druewilding/planetarium/commit/43ed14b1ff391607db2675cbbb2335e7f4e88796))
+* Go to the Sun, from just above its surface out to 120 AU, looking down on the planets ([#131](https://github.com/druewilding/planetarium/issues/131)) ([10b7377](https://github.com/druewilding/planetarium/commit/10b7377e4899b136f28296d94935ff6e72b8570f))
+
 ## [2.9.0](https://github.com/druewilding/planetarium/compare/v2.8.0...v2.9.0) (2026-12-08)
 
 
