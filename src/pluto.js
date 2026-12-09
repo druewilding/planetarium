@@ -53,7 +53,7 @@ export const PLUTO_SITES = [
     kind: "point",
     lat: 90,
     lon: 0,
-    note: "Pluto’s north pole, in Lowell Regio. Since 1988 the Sun has circled the sky here without setting, and it won’t set again until 2109. Charon sits on the horizon, half of it hidden, and never moves.",
+    note: "Pluto’s north pole, in Lowell Regio. Since 1988 the Sun has circled the sky here without setting, and it won’t set again until 2109. Charon is never seen from here: it stays just below the horizon.",
   },
   {
     id: "south",
@@ -61,7 +61,7 @@ export const PLUTO_SITES = [
     kind: "point",
     lat: -90,
     lon: 0,
-    note: "Pluto’s south pole, never seen: when New Horizons flew past in 2015 it was in a night that began in 1988 and lasts until 2109. Charon sits on the horizon, half of it hidden, and never moves.",
+    note: "Pluto’s south pole, never seen: when New Horizons flew past in 2015 it was in a night that began in 1988 and lasts until 2109. Charon is never seen from here: it stays just below the horizon.",
   },
   {
     id: "tombaugh",

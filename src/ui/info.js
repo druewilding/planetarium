@@ -99,6 +99,7 @@ import { RING_SYSTEMS } from "../rings.js";
 import {
   ECLIPSE_SEEN,
   fromTheMoon,
+  fromThePlanet,
   glare,
   moonEventsBetween,
   MOONS_OF,
@@ -1113,7 +1114,7 @@ export function createInfo({
         ? `<dt>Behind the rings</dt><dd>${ring.through < 0.005 ? `Hidden by ${ring.part}` : `${ring.part[0].toUpperCase()}${ring.part.slice(1)}: ${pct(ring.through)} of its light gets through`}</dd>`
         : "";
     const id = WORLDS[s.standingOn].satellite;
-    const events = moonEvents(id, s.ms, true);
+    const events = moonEvents(id, s.ms, "itself");
     // (Behind the rings: only from the moons whose orbits are tipped enough for their shadow to reach them.)
     const ringEvent = WORLDS[planet.id.toLowerCase()].rings && ON_MOON_WORLD[s.standingOn].ringShadow;
     let html = `<dl>${position(sun, null)}${eclipseRow}${ringRow}${moonRows(s, "sun", towardsOf(s, Body.Sun), SUN)}
@@ -1136,7 +1137,7 @@ export function createInfo({
     return html;
   }
 
-  /** The Sun from Pluto: a dazzling point, under a minute of arc across, giving the light of dusk at home. */
+  /** The Sun from Pluto: a dazzling point, about a minute of arc across at most, giving the light of dusk at home. */
   function sunOnPluto(s, full) {
     const sun = s.sky.sun;
     const covered = 1 - sun.visibleFraction;
@@ -1157,7 +1158,7 @@ export function createInfo({
       <dt>A day here</dt><dd>${periodText(PLUTO_DAY_DAYS)}, sunrise to sunrise near the equator</dd>
     </dl>
     <p class="note">${PLUTO_DAY_NOTE}</p>
-    <p class="note">From here the Sun is a dazzling point of light, under a minute of arc across, too small to see as a disc. Its light is over a thousand times fainter than at home, but that’s still a few hundred times brighter than the full Moon: noon on Pluto is about as bright as at home just after sunset. With hardly any air, the sky stays black all day, full of stars.</p>
+    <p class="note">From here the Sun is a dazzling point of light, about a minute of arc across at most, too small to see as a disc. Its light is about 900 times fainter than at home when Pluto’s nearest it, and 2,400 times when it’s furthest, but that’s still hundreds of times brighter than the full Moon: noon on Pluto is about as bright as at home just after sunset. With hardly any air, the sky stays black all day, full of stars.</p>
     <p class="note">Charon covers the Sun, seen from Pluto, only in the years when the Sun crosses Charon’s orbit: the last were from 1986 to 1989, and the next run from 2104 to 2113. Then its shadow crosses the side of Pluto facing it once each time round.</p></div>`;
     return html;
   }
@@ -2565,16 +2566,21 @@ export function createInfo({
   const DAY = 86400000;
   const MOON_DAYS = 20;
   const moonMemo = new Map();
-  /** With `itself`, as they happen on the moon (standing on it), not as seen from afar, minutes later. */
-  function moonEvents(id, ms, itself = false) {
+  /**
+   * `from`: "itself", as they happen on the moon (standing on it), or "planet", as they
+   * happen on its planet (standing there), not as seen from the Earth, minutes or hours later.
+   */
+  function moonEvents(id, ms, from = "earth") {
+    const { parent } = SATELLITES.find((x) => x.id === id);
     // (Worked out again once Saturn's rings are in, for their shadow: see setRingsOf.)
-    const key = `${id}|${itself ? "itself" : ""}|${ringsIn(SATELLITES.find((x) => x.id === id).parent)}`;
+    const key = `${id}|${from}|${ringsIn(parent)}`;
     let m = moonMemo.get(key);
     // (A day back from the window's start finds when one going on began.)
     if (!m || ms < m.from + DAY || ms > m.until - MOON_DAYS * DAY) {
-      const from = ms - 3 * DAY;
+      const start = ms - 3 * DAY;
       const until = ms + (MOON_DAYS + 3) * DAY;
-      m = { from, until, all: moonEventsBetween(id, from, until, itself ? { seenFrom: fromTheMoon(id) } : {}) };
+      const seenFrom = { itself: fromTheMoon(id), planet: fromThePlanet(parent) }[from];
+      m = { from: start, until, all: moonEventsBetween(id, start, until, seenFrom ? { seenFrom } : {}) };
       moonMemo.set(key, m);
     }
     return nextMoonEvents(m.all, ms, MOON_DAYS);
@@ -2794,7 +2800,7 @@ export function createInfo({
     const toSun = sky.sun.vecAU.clone().sub(m.vecAU);
     const lit = (1 + Math.cos(toSun.angleTo(m.vecAU.clone().negate()))) / 2;
     const f = moonsOf(fromYou(s), parent).find((x) => x.id === m.id) ?? m; // (from where you really are)
-    const events = moonEvents(m.id, s.ms);
+    const events = moonEvents(m.id, s.ms, "planet"); // (as they happen here, not as seen from the Earth)
     const [a, b, c] = def.shapeKm ?? [def.radiusKm, def.radiusKm, def.radiusKm];
     const seen = ((2 * b) / (f.dist * AU_KM)) * R2D * 60; // (its middle-sized axis, across the sky)
     const search = MOON_SEARCH[m.id] ?? GIANT_MOON_SEARCH;

@@ -414,8 +414,6 @@ describe("the land below, rising", () => {
 });
 
 describe("what Enlarge makes bigger", () => {
-  const ms = Date.parse("2026-12-08T12:00:00Z");
-
   it("names what hangs in your sky besides the Sun, never one drawn at true size", () => {
     expect(enlargedBesideSun("earth")).toBe("Moon");
     expect(enlargedBesideSun("moon")).toBe("Earth");
@@ -428,12 +426,13 @@ describe("what Enlarge makes bigger", () => {
     expect(enlargedBesideSun("charon")).toBeNull();
   });
 
-  it("does nothing from Pluto or Charon, where the Sun's a point under a minute of arc across", () => {
+  it("does nothing from Pluto or Charon, where the Sun's a point about a minute of arc across at most", () => {
     for (const w of ["earth", "mercury", "venus", "mars", "phobos", "io", "titan", "uranus", "neptune"]) {
-      expect(enlargesAnything(w, ms)).toBe(true);
+      expect(enlargesAnything(w)).toBe(true);
     }
-    expect(enlargesAnything("pluto", ms)).toBe(false);
-    expect(enlargesAnything("charon", ms)).toBe(false);
+    // (Whenever: near Pluto's perihelion, in 1989, the Sun's a touch over a minute across.)
+    expect(enlargesAnything("pluto")).toBe(false);
+    expect(enlargesAnything("charon")).toBe(false);
   });
 
   it("leaves a moon's planet and a moon drawn as a globe at true size, so flying to them they never jump", () => {

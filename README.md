@@ -452,10 +452,10 @@ sky with no connection (the hills and place names need one the first time you vi
   face to the other, so Charon hangs still over the side of Pluto facing it, nearly 4° across, seven times as wide
   as the full Moon from home, drawn as its own globe, with its map. Pluto is tipped right over, by 120°, and its
   year lasts 248 of ours: since 1988 the Sun has been north of the equator, and in 2026 it stands 60° north at
-  noon, so it never sets north of about 30° N and never rises south of about 30° S, until it crosses the equator in 2109. From here the Sun is a point under a minute of arc across, over a thousand times fainter than at home. Its
+  noon, so it never sets north of about 30° N and never rises south of about 30° S, until it crosses the equator in 2109. From here the Sun is a point about a minute of arc across at most, 900 to 2,400 times fainter than at home over Pluto's year. Its
   map is NASA's colour map from New Horizons' pictures of 2015, with its pale heart and dark red Belton Regio (in
   blue, red and near-infrared light, so its colours are stronger than the eye would see); New Horizons saw none of
-  the far south, so that's made up, filled in from the ground north of it (`tools/fetch-pluto-maps.sh`). From Pluto and Charon the Sun is a point under a minute of arc across, with no other moon to enlarge, so the **Enlarge** switch isn't shown. Its places, from the IAU's names, each have
+  the far south, so that's made up, filled in from the ground north of it (`tools/fetch-pluto-maps.sh`). From Pluto and Charon the Sun is that point, with no other moon to enlarge, so the **Enlarge** switch isn't shown, and nothing's enlarged. Its places, from the IAU's names, each have
   a note: Tombaugh Regio, the heart, and Sputnik Planitia, its plain of churning nitrogen ice; Belton Regio, the
   dark band once nicknamed Cthulhu; Wright Mons and Piccard Mons, perhaps ice volcanoes; Tenzing Montes and Al-Idrisi
   Montes, mountains of water ice; the bladed ground of Tartarus Dorsa; Sleipnir and Virgil Fossae; Burney and

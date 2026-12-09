@@ -1170,6 +1170,18 @@ const fromEarth = (parent) => (time) => ({
 });
 const vec = (v) => new Vector3(v.x, v.y, v.z);
 
+/**
+ * For moonEventsBetween, standing on the planet itself (Charon from Pluto): as the
+ * events happen there, not as seen from the Earth hours later. Its moon's shadow on
+ * it, and its own shadow on its moon, are the same from anywhere; only when they're
+ * seen changes. So: from the Earth's direction, with `lightTime` off.
+ */
+export const fromThePlanet = (parent) => (time) => {
+  const p = A.HelioVector(A.Body[parent], time);
+  const e = A.HelioVector(A.Body.Earth, time);
+  return { planet: new Vector3(p.x - e.x, p.y - e.y, p.z - e.z), sun: new Vector3(-e.x, -e.y, -e.z), lightTime: false };
+};
+
 const STEP_MS = 10 * 60000;
 const DAY_MS = 86400000;
 export const MOON_EVENT_KINDS = ["transit", "shadow", "eclipse", "hidden", "rings"];
@@ -1181,7 +1193,8 @@ export const MOON_EVENT_KINDS = ["transit", "shadow", "eclipse", "hidden", "ring
  * (`rings`, likewise: Saturn's, once setRingsOf has them) or hides behind it (`hidden`), as you'd
  * see them: { transit: [{ start, end }, …], … } in ms. (One already going on at
  * `fromMs` is left out: when it began isn't known.)
- * `seenFrom(time)` gives { planet, sun } from you (J2000 equator, AU); the
+ * `seenFrom(time)` gives { planet, sun } from you (J2000 equator, AU), and `lightTime:
+ * false` for as they happen, not as their light reaches you (see fromThePlanet); the
  * Earth's centre is near enough for anywhere on or above the Earth. (Seen from the
  * moon itself, `fromTheMoon`, only `eclipse` means anything.)
  */
@@ -1193,8 +1206,8 @@ export function moonEventsBetween(id, fromMs, untilMs, { seenFrom } = {}) {
   seenFrom ??= fromEarth(parent);
   const state = (ms) => {
     const time = A.MakeTime(new Date(ms));
-    const { planet, sun } = seenFrom(time);
-    const offset = offsetOf(def, time.AddDays(-planet.length() * LIGHT_DAYS_PER_AU)).pos;
+    const { planet, sun, lightTime = true } = seenFrom(time);
+    const offset = offsetOf(def, lightTime ? time.AddDays(-planet.length() * LIGHT_DAYS_PER_AU) : time).pos;
     const n = A.RotationAxis(A.Body[parent], time).north;
     const g = satelliteGeometry(offset, radiusKm, planet, sun, vec(n), PLANET_DEF[parent]);
     const past = g.light / g.ringLight; // (past the planet)

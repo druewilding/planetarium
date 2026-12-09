@@ -87,7 +87,6 @@ import {
   SATURN_DAY_DAYS,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
-  SUN_RADIUS_KM,
   TETHYS_DAY_DAYS,
   TETHYS_RADIUS_KM,
   TITAN_DAY_DAYS,
@@ -962,17 +961,11 @@ export function enlargedBesideSun(world) {
 }
 
 /**
- * Whether Enlarge changes anything there at `ms`: not with nothing beside the Sun to
- * enlarge and the Sun itself under a minute of arc across (from Pluto and Charon), a point
- * in its own glare however big it's drawn.
+ * Whether Enlarge changes anything there: not on Pluto or Charon, with nothing beside the
+ * Sun to enlarge and the Sun itself about a minute of arc across at most (49″ to 66″ over
+ * Pluto's year), a point in its own glare however big it's drawn.
  */
-export function enlargesAnything(world, ms) {
-  if (enlargedBesideSun(world)) return true;
-  const planet = WORLDS[planetAbove(world) ?? world].planet;
-  if (!planet) return true;
-  const km = A.HelioDistance(A.Body[planet], new Date(ms)) * AU_KM;
-  return (2 * SUN_RADIUS_KM) / km > Math.PI / 180 / 60;
-}
+export const enlargesAnything = (world) => !!enlargedBesideSun(world) || (planetAbove(world) ?? world) !== "pluto";
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */
 export const GIANTS = Object.keys(WORLDS).filter((w) => WORLDS[w].equatorKm);

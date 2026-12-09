@@ -432,8 +432,9 @@ PLACES.triton = {
   overhead: [{ name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("triton", ms) }],
 };
 
-// Pluto and Charon: their maps are the USGS's mosaics of New Horizons' pictures, in black and
-// white, tinted. New Horizons saw only the north of each, and the south as far as about 30° S
+// Pluto and Charon: Pluto's map is NASA's colour map from New Horizons' pictures (in blue,
+// red and near-infrared, so stronger than the eye's colours); Charon's the USGS's mosaic, in
+// black and white, tinted. New Horizons saw only the north of each, and the south as far as about 30° S
 // in places: the rest is made up, filled in from the ground north of it (see
 // tools/fetch-pluto-maps.sh).
 PLACES.pluto = {
@@ -443,7 +444,7 @@ PLACES.pluto = {
   map: "textures/pluto.jpg",
   search: "Search Pluto: Sputnik Planitia, Wright Mons…",
   mapName: "Map of Pluto",
-  hint: "Click a dot to stand at that place (the heart, its plain of nitrogen ice, mountains of water ice, perhaps ice volcanoes, under Charon, the poles), or anywhere else for that exact spot. The side always facing Charon is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from New Horizons’ pictures of 2015, in black and white, tinted: it saw the far side closely, this side dimly, and none of the far south, so that’s made up, filled in from the ground north of it. The shading shows where it is night right now: Pluto turns once in six days nine hours, but the Sun never sets over the far north, and never rises over the far south.",
+  hint: "Click a dot to stand at that place (the heart, its plain of nitrogen ice, mountains of water ice, perhaps ice volcanoes, under Charon, the poles), or anywhere else for that exact spot. The side always facing Charon is in the middle. Scroll or pinch to zoom, and drag to move around. It’s from New Horizons’ pictures of 2015, in colours a little stronger than the eye would see, as it took them partly in infrared light: it saw the far side closely, this side dimly, and none of the far south, so that’s made up, filled in from the ground north of it. The shading shows where it is night right now: Pluto turns once in six days nine hours, but the Sun never sets over the far north, and never rises over the far south.",
   describe: (s) => KINDS[s.kind],
   overhead: [
     { name: "Sun overhead", note: "Where it’s noon", at: (ms) => sunOverhead("pluto", ms) },

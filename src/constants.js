@@ -162,7 +162,7 @@ export const TRITON_DAY_DAYS = 5.876854; // (5 days 21 hours)
 // Pluto: a dwarf planet out in the Kuiper belt, a little smaller than the Moon, rock under
 // ice. It and Charon, half its size, go round a point between them, 2,100 km out from
 // Pluto's middle, each keeping one face to the other: so each turns once each time
-// round, backwards. Its year is so long that sunrise to sunrise is only a few minutes
+// round, backwards. Its year is so long that sunrise to sunrise is well under a minute
 // shorter than a turn.
 export const PLUTO_RADIUS_KM = 1188.3;
 export const PLUTO_DAY_DAYS = 6.38678; // (6 days 9 hours)

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { computeSky } from "../src/astro.js";
+import { A, computeSky } from "../src/astro.js";
 import { CHARON_FACTS, CHARON_SITES, charonPlaceName } from "../src/charon.js";
 import { PLACES } from "../src/places.js";
 import { planetFrom, planetshineLux } from "../src/planetshine.js";
-import { fromTheMoon, moonEventsBetween, moonOffset } from "../src/satellites.js";
+import { fromTheMoon, fromThePlanet, moonEventsBetween, moonOffset } from "../src/satellites.js";
 import {
   hasAir,
   MOON_WORLDS,
@@ -94,6 +94,21 @@ describe("standing on Charon", () => {
     expect(hours).toBeLessThan(3.1);
     expect(seen(Date.parse("2103-01-01T00:00:00Z"), Date.parse("2103-03-01T00:00:00Z"))).toEqual([]);
     expect(seen(Date.parse("2114-01-01T00:00:00Z"), Date.parse("2114-03-01T00:00:00Z"))).toEqual([]);
+  });
+});
+
+describe("Charon from Pluto", () => {
+  it("goes into Pluto's shadow when it does there, not hours later, when its light reaches the Earth", () => {
+    const at = Date.parse("2108-06-01T00:00:00Z");
+    const there = moonEventsBetween("Charon", at, at + 14 * DAY, { seenFrom: fromThePlanet("Pluto") }).eclipse;
+    const fromEarth = moonEventsBetween("Charon", at, at + 14 * DAY).eclipse;
+    expect(there.length).toBeGreaterThan(0);
+    const lag = (fromEarth[0].start - there[0].start) / 3600000;
+    // (Pluto's near its furthest then, about 49 times as far out as the Earth: light takes
+    // nearly seven hours to reach home.)
+    const au = A.GeoVector(A.Body.Pluto, A.MakeTime(new Date(there[0].start)), false).Length();
+    expect(lag).toBeCloseTo((au * AU_KM) / 299792.458 / 3600, 1);
+    expect(lag).toBeGreaterThan(6.5);
   });
 });
 

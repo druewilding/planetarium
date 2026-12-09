@@ -27,7 +27,7 @@ export function createLabels(container) {
   }
 
   /**
-   * items: [{ key, text, dir (world Vector3 unit), cls, priority, offset: [dx, dy], always, pick, opacity (0…1, 1 if left out) }]
+   * items: [{ key, text, dir (world Vector3 unit), cls, priority, offset: [dx, dy], always, crowd, pick, opacity (0…1, 1 if left out) }]
    */
   /** project(dir) → normalised device coords {x, y}, or null when not drawn. */
   let shown = new Set();
@@ -98,13 +98,14 @@ export function createLabels(container) {
 
 /**
  * Where each label goes, highest priority first, as [{ it, x, y (its left and middle, in
- * px), at (which of its places) }]. One that would overlap a name already placed tries
- * the other corners round its point, then a row or two further out above and below; an
- * `always` one (the Sun, the Moon, the planets) takes the first that's free, or, with
+ * px), at (which of its places) }]. One that would overlap a name already placed is left
+ * out, except: a `crowd` one (the Sun, the Moon, the planets) tries the other corners round
+ * its point, then a row or two further out above and below, and is left out only with
  * none free (from Pluto, every planet from Mercury to Jupiter is within 9° of the Sun),
- * is left out till you zoom in (the first, the Sun, always has room). Others take only
- * their own place. `shown` (keys shown last frame) gives a small head start, and `last` (key →
- * place taken last frame) is tried first, so names don't hop about as you turn.
+ * till you zoom in; and an `always` one (the Sun, the compass, you, home, the place
+ * you've chosen) is drawn at its own place anyway if there's nowhere free. `shown` (keys
+ * shown last frame) gives a small head start, and `last` (key → place taken last frame) is
+ * tried first, so names don't hop about as you turn.
  */
 export function placeLabels(items, project, width, height, shown = new Set(), last = new Map()) {
   const rank = (it) => it.priority + (shown.has(it.key) ? STICKY : 0);
@@ -133,7 +134,7 @@ export function placeLabels(items, project, width, height, shown = new Set(), la
     // (Its own place; the other corners, mirrored; then further out, a row at a time.)
     const left = -dx - w;
     const places = [[dx, dy]];
-    if (it.always) {
+    if (it.crowd) {
       places.push([dx, -dy], [left, dy], [left, -dy]);
       for (let k = 1; k <= 2; k++) {
         const out = Math.abs(dy) + k * LABEL_H;
@@ -153,6 +154,13 @@ export function placeLabels(items, project, width, height, shown = new Set(), la
         chosen = { x, y, at: i, box, cells };
         break;
       }
+    }
+    // (An `always` one with nowhere free goes at its own place anyway, over whatever's there.)
+    if (!chosen && it.always) {
+      const [x, y] = [px + dx, py + dy];
+      if (x < -50 || x > width + 10 || y < -10 || y > height + 10) continue;
+      const box = [x, y - LABEL_H / 2, x + w, y + LABEL_H / 2];
+      chosen = { x, y, at: 0, box, cells: cellsOf(box) };
     }
     if (!chosen) continue;
     if (!it.noCollide) {

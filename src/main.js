@@ -1213,7 +1213,7 @@ async function main() {
       // (On Mars, its two little moons; on Jupiter, its many; on one of their moons, the
       // others, enlarged as the Sun is, so passing close by it they can seem to cover it.
       // From Pluto and Charon, nothing: the switch is hidden.)
-      enlargesAnything(world, clock.ms) ? enlargedBesideSun(world) : false,
+      enlargesAnything(world) ? enlargedBesideSun(world) : false,
       hasAir(world),
       clouds() ? `${WORLDS[world].name}’s ${clouds().word ?? "clouds"}` : false,
       WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)
@@ -1977,7 +1977,8 @@ async function main() {
     // (Setting off nearer it than where you change over, there's no way to fade over: a little, then.)
     const start = Math.max(v.arrive.start, 1.01 * change);
     // (Charon from Pluto, or Pluto from Charon: true size where you set off, so all the way.)
-    const scale = trueSizeFrom(v.to, v.glide.from.world) ? 1 : bodyScale();
+    // (Not bodyScale: that's 1 on Pluto, and the change-over to it mustn't make it jump.)
+    const scale = trueSizeFrom(v.to, v.glide.from.world) || !layers.bigBodies ? 1 : eyeScale(view.state.fov);
     const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, scale, end, start));
     const { smoothstep } = THREE.MathUtils;
     return {
@@ -3198,7 +3199,8 @@ async function main() {
 
   /** How much bigger to draw the Sun and Moon, so they look the size they do to your eye (see eyeScale). */
   function bodyScale() {
-    return layers.bigBodies ? eyeScale(view.state.fov) : 1;
+    // (Where the switch is hidden, as it's of no use there, nothing's enlarged: see enlargesAnything.)
+    return layers.bigBodies && enlargesAnything(world) ? eyeScale(view.state.fov) : 1;
   }
   /** How big a body's drawn (its angular radius): the world you're flying to as its globe is (see arriving). */
   const shownRadius = (body) =>
@@ -3459,7 +3461,8 @@ async function main() {
           dir: sky.sun.dir,
           cls: "body sun",
           priority: 100,
-          always: true,
+          always: true, // (never left out: moved round its point if it can be, or else drawn anyway)
+          crowd: true,
           offset: edgeOffset(sky.sun),
           pick: selectSun,
         });
@@ -3471,7 +3474,7 @@ async function main() {
           dir: sky.earth.dir,
           cls: "body earth",
           priority: 99,
-          always: true,
+          crowd: true, // (moved round its point to make room, or left out till you zoom in)
           opacity: named("earth"),
           offset: edgeOffset(sky.earth),
           pick: selectEarth,
@@ -3487,7 +3490,7 @@ async function main() {
           dir: sky.moon.dir,
           cls: "body moon",
           priority: 99,
-          always: true,
+          crowd: true, // (moved round its point to make room, or left out till you zoom in)
           opacity: named("moon"),
           offset: nearSun ? [dx, -dy] : [dx, dy],
           pick: selectMoon,
@@ -3501,7 +3504,7 @@ async function main() {
           dir: p.dir,
           cls: `body${p.mag > zoomedLimit() ? " dim" : ""}`,
           priority: 90 - p.mag,
-          always: true,
+          crowd: true, // (moved round its point to make room, or left out till you zoom in)
           opacity: named(p.id.toLowerCase()),
           // (Mars from Phobos, a quarter of the sky: named in its middle, not off by its edge.)
           offset: isPlanetAbove(p) ? [8, -8] : edgeOffset(p, 8),

@@ -42,7 +42,7 @@ export const CHARON_SITES = [
     kind: "point",
     lat: 90,
     lon: 0,
-    note: "Charon’s north pole, in the middle of Neverland Regio, its dark red cap. Since 1988 the Sun has circled the sky here without setting, and it won’t set again until 2109. Pluto sits on the horizon, half of it hidden, and never moves.",
+    note: "Charon’s north pole, in the middle of Neverland Regio, its dark red cap. Since 1988 the Sun has circled the sky here without setting, and it won’t set again until 2109. Only the top fifth of Pluto shows over the horizon, and it never moves.",
   },
   {
     id: "south",
@@ -50,7 +50,7 @@ export const CHARON_SITES = [
     kind: "point",
     lat: -90,
     lon: 0,
-    note: "Charon’s south pole, in a night that began in 1988 and lasts until 2109. New Horizons couldn’t see it, but caught it faintly by the light of Pluto, and it looks dark and red too, as the north pole is. Pluto sits on the horizon, half of it hidden, and never moves.",
+    note: "Charon’s south pole, in a night that began in 1988 and lasts until 2109. New Horizons couldn’t see it, but caught it faintly by the light of Pluto, and it looks dark and red too, as the north pole is. Only the top fifth of Pluto shows over the horizon, and it never moves.",
   },
   {
     id: "neverland",

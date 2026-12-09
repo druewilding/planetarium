@@ -5,12 +5,13 @@ import { placeLabels } from "../src/ui/labels.js";
 // (A 1000 × 1000 px screen, with each label's `dir` its point there in px, for short.)
 const W = 1000;
 const project = ({ x, y }) => ({ x: (x / W) * 2 - 1, y: 1 - (y / W) * 2 });
-const label = (key, x, y, priority, always = true) => ({
+const label = (key, x, y, priority, crowd = true) => ({
   key,
   text: key,
   dir: { x, y },
   priority,
-  always,
+  crowd,
+  always: crowd && key === "Sun", // (as main.js has them: the Sun's never left out)
   offset: [8, -8],
 });
 const overlaps = (a, b) => {
@@ -76,5 +77,29 @@ describe("placing labels", () => {
       new Map([["Earth", earth.at]])
     );
     expect(again.find((p) => p.it.key === "Earth").at).toBe(earth.at);
+  });
+
+  it("draws an `always` name (the compass, you, home) at its own place, over whatever's there", () => {
+    const compass = { key: "N", text: "N", dir: { x: 500, y: 500 }, priority: 200, always: true, offset: [-5, -14] };
+    const you = { key: "you", text: "You", dir: { x: 501, y: 500 }, priority: 300, always: true, offset: [-5, -14] };
+    const placed = placeLabels([compass, you], project, W, W);
+    expect(placed.map((p) => [p.it.key, Math.round(p.x), Math.round(p.y), p.at])).toEqual([
+      ["you", 496, 486, 0],
+      ["N", 495, 486, 0],
+    ]);
+  });
+
+  it("never leaves the Sun's name out, even under ones that outrank it", () => {
+    const you = {
+      key: "you",
+      text: "You are here",
+      dir: { x: 500, y: 500 },
+      priority: 300,
+      always: true,
+      crowd: false,
+    };
+    const items = [you, label("Sun", 500, 500, 100)];
+    for (let k = 0; k < 12; k++) items.push({ ...you, key: `x${k}`, dir: { x: 440 + (k % 4) * 40, y: 470 + k * 5 } });
+    expect(placeLabels(items, project, W, W).map((p) => p.it.key)).toContain("Sun");
   });
 });
