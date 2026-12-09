@@ -111,6 +111,7 @@ import {
   orbitFov,
   outOfSightView,
   overviewZoom,
+  sunZoom,
 } from "./ui/view.js";
 import { overUranus, uranusDepthText, uranusHeightNote } from "./uranus.js";
 import { heightNote } from "./venus.js";
@@ -2734,7 +2735,9 @@ async function main() {
     let d = selectionDir();
     if (!d) return;
     let fov = here;
-    if (selection.type === "moon" || selection.type === "sun") fov = Math.min(fov, 20);
+    if (selection.type === "moon") fov = Math.min(fov, 20);
+    // (The Sun, as big in the view as from home: much further in from Neptune or Pluto.)
+    if (selection.type === "sun") fov = sunZoom(2 * sky.sun.angularRadius * R2D, fov);
     // From Mercury, the Earth and the Moon are points, as the planets are: look as through a
     // telescope, between the two, with both of them in view.
     if (onPlanet() && (selection.type === "earth" || selection.type === "moon")) {

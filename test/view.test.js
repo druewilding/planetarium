@@ -12,6 +12,7 @@ import {
   orbitFov,
   outOfSightView,
   overviewZoom,
+  sunZoom,
   uprightCarry,
 } from "../src/ui/view.js";
 
@@ -149,5 +150,22 @@ describe("Look at it, on a moon close by", () => {
   test("never zooms in closer than for a point, for a moon too small to see as a disc", () => {
     expect(nearMoonZoom(0.2 / 3600, 80, 0.1)).toBe(0.1);
     expect(nearMoonZoom(0.2 / 3600, 80, 0.04)).toBe(0.04);
+  });
+});
+
+describe("Look at it on the Sun", () => {
+  test("zooms to 20° from home, and as much further in as the Sun is smaller from further out", () => {
+    expect(sunZoom(0.533, 80)).toBeCloseTo(20, 5);
+    // (From Jupiter, a fifth as wide; from Neptune and Pluto, about a minute of arc: under a degree.)
+    expect(sunZoom(0.102, 80)).toBeCloseTo(3.8, 1);
+    expect(sunZoom(1 / 60, 80)).toBeCloseTo(0.63, 2);
+    expect(sunZoom(0.92 / 60, 80)).toBeLessThan(0.6);
+  });
+
+  test("never wider than 20°, nor than you're zoomed in already, nor past the closest zoom", () => {
+    expect(sunZoom(1.4, 80)).toBe(20); // (from Mercury, nearly three times as wide as from home)
+    expect(sunZoom(0.533, 5)).toBe(5);
+    expect(sunZoom(1 / 60, 0.2)).toBe(0.2);
+    expect(sunZoom(0.0001, 80)).toBe(MIN_FOV);
   });
 });

@@ -41,6 +41,16 @@ export function nearMoonZoom(acrossDeg, fov, closest) {
 }
 
 /**
+ * How far Look at it zooms in on the Sun, `acrossDeg` wide from where you are: as from
+ * home, 20° for its half a degree, so it fills the same share of the view from further
+ * out (under a degree from Neptune or Pluto, where it's a minute of arc across); never
+ * wider than 20°, nor than you're zoomed in already (`fov`).
+ */
+export function sunZoom(acrossDeg, fov) {
+  return Math.max(MIN_FOV, Math.min(fov, 20, (20 / 0.533) * acrossDeg));
+}
+
+/**
  * Where the view goes when what the motor drive's following goes out of sight (sets,
  * say), so you're not left zoomed right in on nothing: on the ground, back out to the
  * usual view, the horizon near the bottom (`horizonAlt`), still facing `az`, the way
