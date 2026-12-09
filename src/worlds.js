@@ -1000,9 +1000,11 @@ export function enlargedBesideSun(world) {
 /**
  * Whether Enlarge changes anything there: not on Pluto or Charon, with nothing beside the
  * Sun to enlarge and the Sun itself about a minute of arc across at most (49″ to 66″ over
- * Pluto's year), a point in its own glare however big it's drawn.
+ * Pluto's year), a point in its own glare however big it's drawn; and not over the Sun,
+ * which is the world below you.
  */
-export const enlargesAnything = (world) => !!enlargedBesideSun(world) || (planetAbove(world) ?? world) !== "pluto";
+export const enlargesAnything = (world) =>
+  world !== "sun" && (!!enlargedBesideSun(world) || (planetAbove(world) ?? world) !== "pluto");
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */
 export const GIANTS = Object.keys(WORLDS).filter((w) => WORLDS[w].equatorKm);

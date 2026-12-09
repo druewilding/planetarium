@@ -36,8 +36,8 @@ describe("the Sun as a world", () => {
     expect(theWorld("sun")).toBe("the Sun");
     expect(WORLDS.sun.radiusKm).toBe(SUN_RADIUS_KM);
     expect(WORLDS.sun.airless).toBe(true);
-    // (Enlarge still makes it, and the planets, bigger as points, far out over it.)
-    expect(enlargesAnything("sun")).toBe(true);
+    // (Enlarge has nothing to do over it: the switch is hidden, and nothing's enlarged.)
+    expect(enlargesAnything("sun")).toBe(false);
   });
 
   it("has its middle where the Earth's going round it is from", () => {

@@ -478,7 +478,7 @@ sky with no connection (the hills and place names need one the first time you vi
   down on all the planets going round (turn on their orbits in Layers). Close by, it's drawn as its own globe
   (`glowing` in `scene/earth.js`), as bright as it is, darker and redder towards its edge, its granules fading in
   as they grow to a few pixels, with its faint corona round it (Baumbach's sums), and the eye adapts to it;
-  further out, it's a point in its glare again. Its sunspots and prominences come and go in days, so none are drawn.
+  further out, it's a point in its glare again. The **Enlarge** switch isn't shown over it, and nothing's enlarged. Its sunspots and prominences come and go in days, so none are drawn.
   Its places are only its poles and its belts by latitude (`sun.js`), on a plain map with no night side.
 - **Overlays:** the Sun's path today with hour marks (on the Moon, Mercury, Venus, Mars and its moons, Jupiter and its moons, Saturn and its moons, Uranus and its moons, Neptune and Triton, Pluto and Charon, through a whole day there,
   with dates: on Mercury it doubles back where the Sun stops and goes back), the solstice and equinox paths, the Moon's path, the ecliptic,
