@@ -118,6 +118,8 @@ import { changeOverRadii, enlargedOnArrival, glide, GLIDE_SECONDS, glideEndKm, l
 import {
   alongGreatCircle,
   carriedRound,
+  enlargedBesideSun,
+  enlargesAnything,
   equatorKm,
   GIANTS,
   globeRadiusKm,
@@ -138,6 +140,7 @@ import {
   surfaceFrame,
   surfaceLift,
   theWorld,
+  trueSizeFrom,
   WORLDS,
   worldTurn,
 } from "./worlds.js";
@@ -1207,8 +1210,9 @@ async function main() {
     layersPanel.setPlace(
       up ? "space" : offEarth() ? "moon" : "ground",
       // (On Mars, its two little moons; on Jupiter, its many; on one of their moons, the
-      // others, enlarged as the Sun is, so passing close by it they can seem to cover it.)
-      WORLDS[world].companion ?? (WORLDS[world].moons ? "moons" : WORLDS[world].orbits ? "other moons" : null),
+      // others, enlarged as the Sun is, so passing close by it they can seem to cover it.
+      // From Pluto and Charon, nothing: the switch is hidden.)
+      enlargesAnything(world, clock.ms) ? enlargedBesideSun(world) : false,
       hasAir(world),
       clouds() ? `${WORLDS[world].name}’s ${clouds().word ?? "clouds"}` : false,
       WORLDS[world].orbits ?? null // (Mars, from Phobos: never enlarged)
@@ -1945,6 +1949,8 @@ async function main() {
     ...giantGlobes,
     ...moonGlobes,
   };
+  // (A moon's globe's shell (910), moved out behind its planet's (915), short of the Earth's (920).)
+  const BEHIND_PLANET_SHELL = 917 / 910;
   const globe = () => globes[world];
   /**
    * The world you're flying to, all the way there (see glide), so it grows smoothly
@@ -1969,7 +1975,9 @@ async function main() {
     const { end, change } = v.arrive;
     // (Setting off nearer it than where you change over, there's no way to fade over: a little, then.)
     const start = Math.max(v.arrive.start, 1.01 * change);
-    const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, bodyScale(), end, start));
+    // (Charon from Pluto, or Pluto from Charon: true size where you set off, so all the way.)
+    const scale = trueSizeFrom(v.to, v.glide.from.world) ? 1 : bodyScale();
+    const shown = Math.min(1.4, Math.asin(Math.min(1, 1 / radii)) * enlargedOnArrival(radii, scale, end, start));
     const { smoothstep } = THREE.MathUtils;
     return {
       id: v.to,
@@ -2119,6 +2127,14 @@ async function main() {
       const c = WORLDS[id].centre(clock.ms);
       const planet = planetAbove(id);
       const p = planetFrom(planet, c, clock.ms);
+      // (Its shell's in front of its planet's, but up above Pluto's far side, Charon's further
+      // off than Pluto is: then it goes on a shell behind Pluto's, so Pluto hides it.)
+      const you = youFromEarth();
+      const pc = WORLDS[planet].centre(clock.ms);
+      const further =
+        globeInSky(id) &&
+        Math.hypot(c.x - you.x, c.y - you.y, c.z - you.z) > Math.hypot(pc.x - you.x, pc.y - you.y, pc.z - you.z);
+      g.mesh.scale.setScalar(further ? BEHIND_PLANET_SHELL : 1);
       // (Saturn's: for its rings' shadow, which falls on some of its moons near its equinoxes.)
       let ringAxes = null;
       if (WORLDS[planet].rings) {

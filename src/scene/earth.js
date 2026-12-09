@@ -19,8 +19,9 @@ import { RING_LOOKUP, RING_UNIFORMS } from "./rings.js";
 // In front of the Sun (990), the Moon (980) and the stars, behind the ground (900).
 // The Moon's is nearer: up above it, it's in front of the Earth. So is any moon you
 // can stand on: up above Phobos or Io, it's in front of Mars or Jupiter, which are
-// further back (915). (Any other world's is the Moon's: no other is ever drawn with
-// another beyond it.)
+// further back (915), except Charon up above Pluto's far side, moved out to 917 in
+// main.js (BEHIND_PLANET_SHELL). (Any other world's is the Moon's: no other is ever
+// drawn with another beyond it.)
 const shellOrder = (world) => (world === "earth" ? 920 : WORLDS[world].moons ? 915 : 910);
 // The Moon's lit surface, as in bodies.js: the full Moon's average luminance, in full sunlight.
 const FULL_MOON_LUMINANCE = 2500;

@@ -250,7 +250,8 @@ export function createLayersPanel({ onChange }) {
   /**
    * Which layers apply where you are: "ground" (on the Earth), "moon" (standing on the
    * Moon, or another world with no air) or "space". `other` is what hangs big in your sky
-   * besides the Sun (the Moon, or the Earth; none on Mercury).
+   * besides the Sun (the Moon, or the Earth; none on Mercury), or false with nothing worth
+   * enlarging, not even the Sun (Pluto, Charon): the switch is hidden.
    */
   /**
    * `air`: on a world with air ("air" rows show there, on the ground too); `clouded`:
@@ -260,9 +261,12 @@ export function createLayersPanel({ onChange }) {
   function setPlace(place, other = "Moon", air = place === "ground", clouded = false, huge = null) {
     const here = air ? [place, "air"] : [place];
     for (const r of rows) {
-      r.el.hidden = !!r.where && ![r.where].flat().some((w) => here.includes(w));
-      if (typeof r.item.label === "function") r.el.querySelector("span").textContent = r.item.label(other, place);
-      if (typeof r.item.hint === "function") r.el.title = r.item.hint(other, clouded, huge);
+      r.el.hidden =
+        (!!r.where && ![r.where].flat().some((w) => here.includes(w))) ||
+        (r.item.key === "bigBodies" && other === false);
+      if (typeof r.item.label === "function")
+        r.el.querySelector("span").textContent = r.item.label(other || null, place);
+      if (typeof r.item.hint === "function") r.el.title = r.item.hint(other || null, clouded, huge);
     }
     panel.querySelector("h2").textContent = place === "space" ? "Layers in space" : "Layers";
   }

@@ -87,6 +87,7 @@ import {
   SATURN_DAY_DAYS,
   SATURN_EQUATOR_KM,
   SATURN_POLAR_KM,
+  SUN_RADIUS_KM,
   TETHYS_DAY_DAYS,
   TETHYS_RADIUS_KM,
   TITAN_DAY_DAYS,
@@ -937,6 +938,41 @@ export const planetAbove = (world) => (isWorld(world) && WORLDS[world].orbits?.t
 
 /** The worlds that are a planet's moons (Phobos, Deimos, Jupiter's big four, Saturn's seven, Uranus's five, Triton, Charon). */
 export const MOON_WORLDS = Object.keys(WORLDS).filter((w) => WORLDS[w].orbits);
+
+/**
+ * Whether world `id` is drawn at its true size in the sky of world `from`, never enlarged:
+ * a moon's planet (Mars from Phobos), or a moon drawn as its own globe (Charon from Pluto).
+ */
+export const trueSizeFrom = (id, from) =>
+  planetAbove(from) === id || (isWorld(id) && !!WORLDS[id].globeInSky && planetAbove(id) === from);
+
+/**
+ * What Enlarge makes bigger besides the Sun, named for the switch ("Moon", "moons",
+ * "other moons"), or null: on Mars, its two little moons; on a moon, its planet's others.
+ * Never one drawn at true size as a globe (Charon, from Pluto) or the one you're on.
+ */
+export function enlargedBesideSun(world) {
+  const w = WORLDS[world];
+  if (w.companion) return w.companion;
+  const others = (ids) =>
+    (ids ?? []).filter((id) => id.toLowerCase() !== world && !WORLDS[id.toLowerCase()]?.globeInSky).length > 0;
+  if (w.moons) return others(w.moons) ? "moons" : null;
+  if (w.orbits) return others(WORLDS[w.orbits.toLowerCase()].moons) ? "other moons" : null;
+  return null;
+}
+
+/**
+ * Whether Enlarge changes anything there at `ms`: not with nothing beside the Sun to
+ * enlarge and the Sun itself under a minute of arc across (from Pluto and Charon), a point
+ * in its own glare however big it's drawn.
+ */
+export function enlargesAnything(world, ms) {
+  if (enlargedBesideSun(world)) return true;
+  const planet = WORLDS[planetAbove(world) ?? world].planet;
+  if (!planet) return true;
+  const km = A.HelioDistance(A.Body[planet], new Date(ms)) * AU_KM;
+  return (2 * SUN_RADIUS_KM) / km > Math.PI / 180 / 60;
+}
 
 /** The giant planets you can go into (Jupiter, Saturn, Uranus, Neptune): no ground, only air, squashed by their turning. */
 export const GIANTS = Object.keys(WORLDS).filter((w) => WORLDS[w].equatorKm);

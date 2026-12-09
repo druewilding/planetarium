@@ -146,9 +146,9 @@ first.
   Pluto would be 6° out from Charon. Pluto's axes are Charon's orbit (`plutoAxes`: x towards Charon, z up its pole,
   the IAU's north), Charon's the usual `lockedAxes`. Charon is 3.8° across from Pluto, so it's drawn as its own
   globe there (`globeInSky` in its `WORLDS` entry, `globeInSky()` in `main.js`: never enlarged, its disc hidden, its
-  map loaded with Pluto's, ringed and zoomed to as a planet is), and its card from Pluto says it never moves
-  (`STILL_MOONS`). Both maps are New Horizons' black and white mosaics, tinted, their unseen south filled in from the
-  north (`tools/fetch-pluto-maps.sh`). Long, narrow places (Belton Regio, 3,300 km by a few hundred) get a smaller
+  map loaded with Pluto's, ringed and zoomed to as a planet is; up above Pluto, moved behind Pluto's shell whenever it's further off than Pluto, `BEHIND_PLANET_SHELL`), and its card from Pluto says it never moves
+  (`STILL_MOONS`). Pluto's map is NASA's colour map from New Horizons (enhanced colour), Charon's the black and white mosaic,
+  tinted; both have their unseen south filled in from the north (`tools/fetch-pluto-maps.sh`). Long, narrow places (Belton Regio, 3,300 km by a few hundred) get a smaller
   `km` than the gazetteer's, since `siteAt` takes them as round.
 - **Uranus's moons** turn backwards with it: `lockedAxes(id, ms, true)` puts their north poles down their orbits'
   poles, as the IAU has them (Uranus's side), so their leading sides are at 90° E, not 90° W. The Sun circles over

@@ -453,9 +453,9 @@ sky with no connection (the hills and place names need one the first time you vi
   as the full Moon from home, drawn as its own globe, with its map. Pluto is tipped right over, by 120°, and its
   year lasts 248 of ours: since 1988 the Sun has been north of the equator, and in 2026 it stands 60° north at
   noon, so it never sets north of about 30° N and never rises south of about 30° S, until it crosses the equator in 2109. From here the Sun is a point under a minute of arc across, over a thousand times fainter than at home. Its
-  map is the USGS's mosaic of New Horizons' pictures of 2015, in black and white, tinted from the cream of its
-  nitrogen ice to the reddish brown of Belton Regio; New Horizons saw none of the far south, so that's made up,
-  filled in from the ground north of it (`tools/fetch-pluto-maps.sh`). Its places, from the IAU's names, each have
+  map is NASA's colour map from New Horizons' pictures of 2015, with its pale heart and dark red Belton Regio (in
+  blue, red and near-infrared light, so its colours are stronger than the eye would see); New Horizons saw none of
+  the far south, so that's made up, filled in from the ground north of it (`tools/fetch-pluto-maps.sh`). From Pluto and Charon the Sun is a point under a minute of arc across, with no other moon to enlarge, so the **Enlarge** switch isn't shown. Its places, from the IAU's names, each have
   a note: Tombaugh Regio, the heart, and Sputnik Planitia, its plain of churning nitrogen ice; Belton Regio, the
   dark band once nicknamed Cthulhu; Wright Mons and Piccard Mons, perhaps ice volcanoes; Tenzing Montes and Al-Idrisi
   Montes, mountains of water ice; the bladed ground of Tartarus Dorsa; Sleipnir and Virgil Fossae; Burney and
@@ -783,9 +783,10 @@ planetarium/
   [USGS planetary map server](https://planetarymaps.usgs.gov/), its colours softened and its unseen north made up
   (`tools/fetch-triton-map.sh`). Places on it: the IAU's [Gazetteer of Planetary
   Nomenclature](https://planetarynames.wr.usgs.gov/); its geysers from Soderblom and others (1990)
-- Maps of Pluto and Charon: the USGS's mosaics of New Horizons' pictures (July 2017, 300 m a pixel; NASA/JHUAPL/SwRI,
-  USGS), from the [USGS planetary map server](https://planetarymaps.usgs.gov/), tinted and their unseen south made up
-  (`tools/fetch-pluto-maps.sh`). Places on them: the IAU's [Gazetteer of Planetary
+- Maps of Pluto and Charon: Pluto's is NASA's [colour map](https://science.nasa.gov/resource/pluto-global-color-map/)
+  from New Horizons' pictures (NASA/JHUAPL/SwRI); Charon's the USGS's mosaic (July 2017, 300 m a pixel;
+  NASA/JHUAPL/SwRI, USGS), from the [USGS planetary map server](https://planetarymaps.usgs.gov/), tinted. Their
+  unseen south is made up (`tools/fetch-pluto-maps.sh`). Places on them: the IAU's [Gazetteer of Planetary
   Nomenclature](https://planetarynames.wr.usgs.gov/), and the New Horizons team's names for Vulcan Planitia and the
   nicknames Cthulhu and Mordor. Their poles and Pluto's spin are the IAU's, via astronomy-engine; Charon's orbit is
   fitted to JPL Horizons (PLU060), as the other moons' are
