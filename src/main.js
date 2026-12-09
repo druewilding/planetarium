@@ -4334,7 +4334,7 @@ async function main() {
       const to = aloft.tween?.to ?? aloft.km;
       const stuck = !!aloft.voyage || !!aloft.ride || !!aloft.tween?.landing;
       off("alt-up", stuck || to >= heights().highest * 0.999);
-      off("alt-down", stuck || to <= MIN_KM * 1.001);
+      off("alt-down", stuck || to <= (heights().lowest ?? MIN_KM) * 1.001); // (over the Sun, 400 km)
     }
     if (up !== (lookUpBtn.getAttribute("aria-pressed") === "true")) {
       lookUpBtn.setAttribute("aria-pressed", String(up));
