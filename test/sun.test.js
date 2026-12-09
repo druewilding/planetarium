@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { A, AU_KM, computeSky } from "../src/astro.js";
@@ -117,6 +119,14 @@ describe("the Sun as a world", () => {
   });
 });
 
+describe("sun.js", () => {
+  it("loads on its own: it needs nothing that needs worlds.js, which needs it", () => {
+    const src = readFileSync(new URL("../src/sun.js", import.meta.url), "utf8");
+    const from = [...src.matchAll(/^import .* from "(.+)";$/gm)].map((m) => m[1]);
+    expect(from).toEqual(["./constants.js"]);
+  });
+});
+
 describe("places on the Sun", () => {
   it("names its poles, within a degree, and its belts", () => {
     expect(sunPlaceName(89.99, 0)).toBe("North pole");
@@ -128,6 +138,7 @@ describe("places on the Sun", () => {
     expect(sunPlaceName(-16, 0)).toBe("Southern sunspot belt");
     expect(sunBand(-75).name).toBe("South polar region");
     expect(sunSiteAt(89.5, 0).site.note).toMatch(/anticlockwise/);
+    expect(sunSiteAt(88)).toBe(null);
     expect(overSun("North pole")).toBe("the North pole");
     expect(overSun("Equator")).toBe("the Equator");
   });

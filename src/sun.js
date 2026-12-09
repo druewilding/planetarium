@@ -11,8 +11,7 @@
 // days or weeks, so none are drawn: only its granules (see the glowing globe in
 // scene/earth.js), which are everywhere, all the time.
 
-import { AU_KM } from "./astro.js";
-import { siteAt } from "./sites.js";
+import { AU_KM } from "./constants.js";
 
 /** How long it takes to turn once (the IAU's, at the sunspots' latitudes), in Earth days. */
 export const SUN_SPIN_DAYS = 360 / 14.1844;
@@ -52,15 +51,15 @@ export const SUN_SITES = [
 ];
 
 /**
- * Where a point is on the Sun among its sites (see siteAt in sites.js): at a pole within a
- * degree of it (12,000 km: on a world this big, as near as you'd call it).
+ * Where a point is on the Sun among its sites, as siteAt in sites.js has it (its only sites
+ * are its poles): at one within a degree of it (12,000 km: on a world this big, as near as
+ * you'd call it), or null. (Not siteAt itself: sites.js needs worlds.js, which needs this.)
  */
-export const sunSiteAt = (lat, lon) =>
-  Math.abs(lat) >= 89 ? { site: SUN_SITES[lat > 0 ? 0 : 1], near: false } : siteAt(SUN_SITES, 695700, lat, lon);
+export const sunSiteAt = (lat) => (Math.abs(lat) >= 89 ? { site: SUN_SITES[lat > 0 ? 0 : 1], near: false } : null);
 
 /** What to call a point on the Sun: "North pole", "Northern sunspot belt". */
-export function sunPlaceName(lat, lon) {
-  const at = sunSiteAt(lat, lon);
+export function sunPlaceName(lat) {
+  const at = sunSiteAt(lat);
   if (at) return at.near ? `Near the ${at.site.name}` : at.site.name;
   return sunBand(lat).name;
 }

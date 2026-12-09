@@ -156,7 +156,7 @@ first.
   it: `settleOver` swaps to your spot's own frame and turns the view to match, so nothing moves on screen, and
   the height buttons step through `SUN_STOPS`, never below `heights.lowest`
   (400 km, where − is greyed out), with a note at each (`sunHeightNote`). `isPlanetWorld` counts it (the sky's from the Sun, as from a
-  planet), and `skyFromPlanet` marks `sky.sun.underfoot`. Close up it's its own globe (`createEarth` with
+  planet), and `skyFromPlanet` marks `sky.sun.underfoot`: not picked or named, as a planet you're on isn't (a click on it picks it through `selectWorld`, and `isWorldBelow` counts it). A link there with no `up` (one written on the way in) goes aloft anyway (`applyLink`), and `comeDown` does nothing there. `sun.js` imports only `constants.js`: `worlds.js` needs it. Close up it's its own globe (`createEarth` with
   `glowing`: no map, its face as bright as it is, darker and redder towards its edge, its granules cellular noise
   fading in by pixel size, and the corona as an added shell, Baumbach's sums by how close the line of sight passes);
   `sun.mesh` (the flat disc) is hidden while the globe is more than a few pixels across. Its face sets the eye

@@ -1506,13 +1506,16 @@ export function createInfo({
       <p class="note">Its face is speckled with granules, each about the size of a country, where hot gas wells up and sinks again in minutes. Sunspots, darker and cooler patches where its magnetism holds the heat in, come and go in days or weeks, more and fewer over an 11-year cycle: it was at its busiest late in 2024.</p></div>`;
   }
 
-  /** How many times as bright, in words: "485 times as bright", "about as bright", "a 900th as bright". */
-  const brighterText = (k) =>
-    k >= 1.5
-      ? `${Math.round(k).toLocaleString("en-GB")} times as bright`
-      : k > 0.67
-        ? "about as bright"
-        : `${/^(8|1[18]$|1[18]\d{3}$)/.test(String(Math.round(1 / k))) ? "an" : "a"} ${ordinal(Math.round(1 / k)).replace(/^(\d+)(\d{3})/, "$1,$2")} as bright`;
+  /** How many times as bright, in words: "485 times as bright", "about as bright", "half as bright", "a 900th as bright". */
+  const brighterText = (k) => {
+    if (k >= 1.5) return `${Math.round(k).toLocaleString("en-GB")} times as bright`;
+    if (k > 0.67) return "about as bright";
+    const n = Math.round(1 / k);
+    const small = { 2: "half", 3: "a third", 4: "a quarter" }[n];
+    if (small) return `${small} as bright`;
+    const an = /^(8|1[18]$|1[18]\d{3}$)/.test(String(n)) ? "an" : "a";
+    return `${an} ${ordinal(n).replace(/^(\d+)(\d{3})/, "$1,$2")} as bright`;
+  };
 
   /** How long light takes, in words: "23 seconds", "8 minutes", "4.2 hours". */
   const lightTimeText = (sec) =>

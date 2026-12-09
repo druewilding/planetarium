@@ -721,16 +721,20 @@ async function main() {
         ? world === "moon"
         : sel?.type === "satellite"
           ? WORLDS[world].satellite === sel.id
-          : sel?.type === "planet" && worldOf(sel.id) === world;
+          : sel?.type === "sun"
+            ? world === "sun"
+            : sel?.type === "planet" && worldOf(sel.id) === world;
   /** The world you're on, as a selection. */
   const selectWorld = () =>
     world === "earth"
       ? selectEarth()
       : world === "moon"
         ? selectMoon()
-        : WORLDS[world].satellite
-          ? selectSatellite(SATELLITES.find((m) => m.id === WORLDS[world].satellite))
-          : selectPlanet(PLANETS.find((p) => p.id === WORLDS[world].planet));
+        : world === "sun"
+          ? selectSun()
+          : WORLDS[world].satellite
+            ? selectSatellite(SATELLITES.find((m) => m.id === WORLDS[world].satellite))
+            : selectPlanet(PLANETS.find((p) => p.id === WORLDS[world].planet));
   /** The world you'd stand on, for one of the planets' moons ("Phobos" → "phobos"), if you can. */
   const worldOfMoon = (id) => Object.keys(WORLDS).find((w) => WORLDS[w].satellite === id) ?? null;
   /** The planet whose moons are close by in your sky: the one you're on (Mars), or the one yours goes round. */
@@ -1266,6 +1270,7 @@ async function main() {
   function comeDown({ hover = 0 } = {}) {
     if (!isAloft() || aloft.tween?.landing) return;
     if (aloft.voyage && aloft.voyage.stage !== "land") return; // (on the way to another world)
+    if (WORLDS[world].star) return; // (nowhere to land on the Sun)
     stepOff();
     aloft.move = aloft.spin = null; // (landing goes wherever your spot is)
     const landing = { frame: aloft.frame.clone(), dir: aloft.dir.clone() };
@@ -2535,6 +2540,14 @@ async function main() {
     if (!l) return;
     // (No body: stay on the world you're on. One that isn't here yet: the Earth.)
     const to = !l.body ? world : isWorld(l.body) ? l.body : "earth";
+    // (Over the Sun there's no ground: a link there with no height, written on the way in,
+    // say, puts you where a flight there ends, or as high as you are, if you're over it already,
+    // looking straight down at it.)
+    if (WORLDS[to].star && l.place && !l.up && !l.ride) {
+      const km = world === to && isAloft() ? (aloft.tween?.to ?? aloft.km) : WORLDS[to].heights.arrive;
+      // (A view written on the way in was in the frame you flew in with: no use here.)
+      l = { ...l, up: { km, from: clock.ms }, view: { alt: -90, az: 0, ...(l.view?.fov && { fov: l.view.fov }) } };
+    }
     if (l.body && !isWorld(l.body)) {
       showToast(`Standing on ${capitalise(l.body)} isn’t possible yet, so here’s the sky from Earth.`, 8000);
     }
@@ -3140,7 +3153,8 @@ async function main() {
       if (score < bestScore) [bestScore, best] = [score, make];
     };
     const perRad = pxPerRad();
-    consider(sky.sun.dir, Math.max(20, shownRadius(sky.sun) * perRad + 6), 10, selectSun);
+    // (Over the Sun, it's the world below you: a click on it picks it as the ground does.)
+    if (!sky.sun.underfoot) consider(sky.sun.dir, Math.max(20, shownRadius(sky.sun) * perRad + 6), 10, selectSun);
     if (onPlanet()) {
       // (Points, like the planets, the Earth a little ahead of the Moon right beside it.)
       consider(sky.earth.dir, Math.max(18, shownRadius(sky.earth) * perRad + 6), 7, selectEarth);
@@ -3512,7 +3526,8 @@ async function main() {
     // (From Phobos, Mars hides a quarter of the sky: see behindPlanetAbove.)
     const hidden = (d) => behindLand(d) || behindPlanetAbove(d);
     if (layers.planetLabels) {
-      if (!hidden(sky.sun.dir))
+      // (Over the Sun, it's the world below you, and isn't named, as a planet you're on isn't.)
+      if (!sky.sun.underfoot && !hidden(sky.sun.dir))
         items.push({
           key: "sun",
           text: "Sun",
