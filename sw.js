@@ -169,10 +169,10 @@ const APP_SHELL = [
 // importmap` keeps the versions in step with index.html.
 const CDN = "https://cdn.jsdelivr.net";
 const LIBRARIES = [
-  "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-  "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.js",
+  "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js",
   "https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/esm/astronomy.js",
-  "https://cdn.jsdelivr.net/npm/satellite.js@7.1.0/+esm",
+  "https://cdn.jsdelivr.net/npm/satellite.js@7.2.0/+esm",
 ];
 
 self.addEventListener("install", (event) => {
