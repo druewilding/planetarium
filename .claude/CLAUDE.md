@@ -1,9 +1,10 @@
 # planetarium
 
 An accurate, explorable sky in the browser: stand anywhere on Earth (or the Moon, Mercury, Venus, Mars, Phobos, Deimos, Jupiter's four big moons, Saturn's seven, Uranus's five, Triton, Pluto, Charon, or in Jupiter, Saturn, Uranus or Neptune) at any moment, or lift off above it, or float over the Sun. Plain HTML,
-CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README
-describes every feature in detail; read the relevant part before changing one, and keep it in step (features, link
-format, project structure, credits, roadmap ticks).
+CSS and JS modules with **no build step**, served as-is on GitHub Pages and installable as an offline app. The README is
+kept short: a two-paragraph overview, controls, the link format, running it, and the data and credits. Keep those in
+step (a new world or a big feature may need a few words in the overview; new data always needs a credit), but don't
+add feature-by-feature detail or a project structure back.
 
 The goal behind it all: point a phone at the real sky and learn what's there. Accuracy to the eye on a phone comes
 first.
