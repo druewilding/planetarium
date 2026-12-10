@@ -10,71 +10,67 @@ Recorded this afternoon (9 December 2026). Each scene is a separate clip with a 
 
 **Screen:** Tromsø, now, at about 14:00. A deep blue sky, the mountains dark. A slow pan to the south.
 
-> This is Tromsø, in the north of Norway, at two o’clock in the afternoon. The Sun is just below those mountains, and it won’t rise again until the fifteenth of January.
+> This is Tromsø, in the north of Norway, at two o’clock in the afternoon in December. The Sun is just below those mountains, and it won’t rise again until the fifteenth of January. I visited Tromsø in November and was fascinated by the short days. I built this planetarium partly to help me understand how it works.
 
 ## 2. Orion (0:15–0:40)
 
 **Screen:** The time slider runs on to about 23:00, and the stars come out. Constellation lines on, then tap Orion to open its info box. Tap Betelgeuse to open its card, showing about 500 light-years. Lines off.
 
-> Move the time on, and the stars come out, each one where it really is. There’s Orion the hunter, and on his shoulder, the red giant Betelgeuse. Its light left it about five hundred years ago. One day Betelgeuse will explode. If it already had, we wouldn’t know yet: the news would still be on its way.
+> You can adjust the time, so move it on to later tonight, and you see the stars and planets start to come out, each one where it really will be. Depending on light pollution, you might also see the Milky Way. You can turn on constellations, and look, there’s Orion, and there's a bit of information about each constellation and the stars in them, such as the red giant Betelgeuse. And again there are some fun facts about each star, like how bright they are and how far away they are.
 
 ## 3. Lift off (0:40–1:05)
 
 **Screen:** Lift off. Tromsø falls away, then Norway, then the whole Earth, with the top of the world in shadow. Pan to show the Sun to one side and the thin dark Moon close to it.
 
-> Lift off, and you can see why the Sun stays away all winter: up here in the north, the world is tipped away from it. And there’s the Moon. Tonight it’s new, between us and the Sun, its lit side facing away from us.
+> Press lift off, and you will soar up above the planet in one smooth movement. Here you can see where the Sun actually is, and why it can't be seen from Tromsø in the winter: up here in the north, the world is tipped away from the Sun. If you drag the date back to June you'll see how the north swings into sunshine. The Earth is actually on the opposite side of the sun in summer compared to winter.
 
 ## 4. Summer (1:05–1:45)
 
 **Screen:** Still up in space, the date slider dragged to June. The lit half swings until the Arctic is in sunshine all the way round. Land back in Tromsø, on a June day, with the peaks all round. Find Fløya among them, and Go there. We fly up to the top, and the town and the fjord are spread out below. The time slider runs through a June night, with the Sun circling low and never setting.
 
-> Drag the date to June, and the top of the world swings into the sunshine. Back down in Tromsø, you can take a cable car up Fløya for a stunning view, or here, just go there. And in June, the Sun never sets. It just circles the sky, all night long.
+> Going back down in Tromsø during the summer, we can have more of a look around. All of the mountains are accurate, and in the planetarium you can fly between mountains just by pressing "Go to the summit". Fløya is a wonderful mountain, i took the cable car up it to get a stunning view of the city. The Planetarium helps give a sense of location in space, it accurately models the whole solar system and tells you where everything will be, so now you can see why the Sun never sets in June. With the north of the planet angled towards it, the Sun just circles the sky, day and night, never quite setting. The sun's path tells you where it will be, at what time. You can drag time backwards and forwards as you like, to see what happens.
 
 ## 5. Eclipse (1:45–2:15)
 
 **Screen:** Lift off again. The date jumps to 2 August 2027, and the Moon's shadow sweeps across the Strait of Gibraltar. Go there to Gibraltar and put on the eclipse glasses. The Sun shrinks to a crescent, then totality, with the corona.
 
-> Most months, the Moon slips just above or below the Sun. But on the second of August 2027, it will line up perfectly, and its shadow will race across Spain and North Africa. In Gibraltar, day will turn to night for four and a half minutes.
+> You can change location to anywhere on Earth, and i want to show you Gibraltar on 2nd August next year. I'm actually hoping to go there to witness the total solar eclipse. In the Planetarium you can see the effect from space as the moon casts a shadow on the Earth. Now we can go down to land in Gibraltar and see how that will look from the ground. The planetarium offers eclipse glasses so that you can look directly at the sun and wait for the moment of total eclipse. In Gibraltar, day will turn to night for four and a half minutes, and when it does you'll be able to take off eclipse glasses and see the stars and planets.
 
 ## 6. Look at it (2:15–2:30)
 
 **Screen:** Back to tonight, Tromsø at 23:00. Look at Jupiter, low in the east, and it zooms in. Speed time up, and the four big moons whirl round.
 
-> Back to tonight, and that bright star rising in the east is Jupiter. Look at it, speed up time, and its moons come alive. The nearest, Io, goes round in under two days.
+> Now back to to Tromsø, and i want to show you a few more things you'll be able to see tonight. Over there in the east is Jupiter. You can look at it as if looking through a motorized telescope so it will follow the planet You can speed up time, and watch its moons go circling around. The moon Io goes round in less than two of our days.
 
 ## 7. Go there (2:30–3:30), about 12 seconds per stop
 
 **Io, under Jupiter:**
 
-> Go there, and you can stand on Io, with Jupiter hanging overhead, forty times as wide as the full Moon. It never moves.
+> One of the really important things to me with the planetarium is that you should be able to go anywhere in the solar system and see what it would be like to be there. This is what it would be like to stand on Io with Jupiter hanging overhead. Like most moons, Io is tidally locked to its planet, so you'd always see Jupiter in the same place in the sky.
 
 **Titan, 1 km up:**
 
-> On Saturn’s moon Titan, the air is so thick and the pull so weak that you could strap on wings and fly.
-
-**Enceladus, among the tiger stripes:**
-
-> On Enceladus, jets of water spray from an ocean under the ice, hundreds of kilometres into space, while Saturn sits on the horizon, never setting.
+> Next up i want to show you Titan, one of Saturn's moons. Of course, you can fly directly from Io to Titan. This moon has a thick atmosphere, and the gravitational pull is so weak that you could strap on wings and fly.
 
 **Miranda, Verona Rupes:**
 
-> Uranus’s moon Miranda has the tallest cliff known in the Solar System. Step off the top, and you’d fall for eight minutes.
+> Another moon that i love is Miranda, which has the tallest cliffs known in the Solar System. By now you might have realised i like adding fun facts, so all of planets and moons in the planetarium come with a map so you can find interesting places on them. Verona Rupes is a cliff about 10 km high. If you dropped a stone off the top of this cliff it would take 8 minutes to fall.
 
 **Pluto, at the middle of the side facing Charon:**
 
-> And of course, i had to include Pluto. Its moon Charon hangs in the same spot in the sky forever, while the stars wheel past behind it.
+> Of course i had to include Pluto in my planetarium, since i am old enough to remember when it was a planet! Pluto and Charon are currently over 5 million km away from us, quietly orbiting around each other on their long journey around the Sun.
 
 ## 8. The whole picture (3:30–3:55)
 
 **Screen:** Go there to the Sun. We glide in over its north pole, past the granules. Then we climb, and keep climbing, until the planets' paths are rings and the Sun is just a bright star.
 
-> And then, the Sun itself. Climb, and keep climbing: past Mercury, past the Earth, past Neptune, all the way to where Voyager 1 left the Sun’s wind behind. From here, everything we’ve seen is just a few rings of light.
+> Speaking of the Sun, of course you can go there too. I decided early on when building the planetarium, that i would enable faster-than-light travel, otherwise the journey from Pluto would take 5 hours! From the Sun's north pole you can keep climbing, zooming out all the way to where Voyager 1 left the solar wind behind, to get the biggest possible picture.
 
 ## 9. Home (3:55–4:10)
 
 **Screen:** Go home, and land back in Tromsø where we started, in the blue polar-night sky with the mountains all round. Fade out.
 
-> Then home again. Back to Tromsø, the place that made me want to understand the polar night and the midnight sun, waiting for the Sun.
+> And then you can find your way back home to Earth again. You'll fly straight back to where you came from, in this case, back to Tromsø, the place of polar night and midnight sun. Set the time back to now, and we're once again waiting for the Sun. I hope you enjoyed this small tour of the solar system. If you want to try it yourself, go to druewilding.com/planetarium. On a mobile you'll be able to point at the sky and identify the stars and planets that you're seeing. 
 
 ---
 
@@ -94,7 +90,6 @@ Facts checked with astronomy-engine and the app's own info boxes on 9 December 2
 - **Facts quoted from the app's site notes:**
   - **Io:** Jupiter is nearly 20° across, nearly 40× the full Moon.
   - **Titan:** from its 1 km height note, the air is 4× as dense and you could fly with strapped-on wings. Its gravity is 0.138 g.
-  - **Enceladus:** from its tiger-stripe notes.
   - **Miranda:** from Verona Rupes, "perhaps 10 km", 8 minutes to fall.
   - **Pluto:** from the Charon-facing point.
 - **The Sun:** the climb runs past Parker Solar Probe's closest approach, then Mercury, then 1 AU, then Jupiter, then Neptune, out to 120 AU, where Voyager 1 left the heliosphere in 2012.
