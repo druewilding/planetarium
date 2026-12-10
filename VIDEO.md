@@ -70,7 +70,7 @@ Recorded this afternoon (9 December 2026). Each scene is a separate clip with a 
 
 **Screen:** Go home, and land back in Tromsø where we started, in the blue polar-night sky with the mountains all round. Fade out.
 
-> And then you can find your way back home to Earth again. You'll fly straight back to where you came from, in this case, back to Tromsø, the place of polar night and midnight sun. Set the time back to now, and we're once again waiting for the Sun. I hope you enjoyed this small tour of the solar system. If you want to try it yourself, go to druewilding.com/planetarium. On a mobile you'll be able to point at the sky and identify the stars and planets that you're seeing. 
+> And then you can find your way back home to Earth again. You'll fly straight back to where you came from, in this case, back to Tromsø, the place of polar night and midnight sun. Set the time back to now, and we're once again waiting for the Sun. I hope you enjoyed this small tour of the solar system. If you want to try it yourself, go to druewilding.com/planetarium. On a mobile you'll be able to point at the sky and identify the stars and planets that you're seeing.
 
 ---
 
