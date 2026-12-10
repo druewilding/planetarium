@@ -1,5 +1,7 @@
 # A tour of the solar system: video script
 
+Watch it on YouTube: https://youtu.be/ZSOOjA8sWEE
+
 Draft 4, 9 December 2026. For YouTube (and maybe the blog and Mastodon): a wonder-filled documentary, about 4 minutes, 16:9 (1920×1080). Drue narrates over the footage, with music. Narration is word for word, about 530 words, to be tweaked so it sounds natural.
 
 Recorded this afternoon (9 December 2026). Each scene is a separate clip with a few spare seconds at both ends, so it can be cut to the narration. Layers are switched on and off whenever they help or get in the way.

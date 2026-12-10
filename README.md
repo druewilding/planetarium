@@ -8,6 +8,11 @@ Pure HTML/CSS/JS with no build step, so it can be hosted directly on GitHub Page
 You can also install it as an app from the browser. It keeps a copy of everything it needs, so it opens and shows the
 sky with no connection (the hills and place names need one the first time you visit a place).
 
+[![A tour of the solar system in the planetarium, on YouTube](https://img.youtube.com/vi/ZSOOjA8sWEE/maxresdefault.jpg)](https://youtu.be/ZSOOjA8sWEE)
+
+Watch [a tour of the solar system](https://youtu.be/ZSOOjA8sWEE) (5 minutes, on YouTube): from the polar night in
+Tromsø to the 2027 eclipse, Jupiter over Io, Pluto, and home again.
+
 ## What it does
 
 It opens on the sky now, from where you are, with the Sun, Moon and planets placed by
