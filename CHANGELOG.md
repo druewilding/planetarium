@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.10.2](https://github.com/druewilding/planetarium/compare/v2.10.1...v2.10.2) (2026-12-11)
+
+
+### Chores
+
+* Update eslint-config-plus-prettier to 6.0.1 ([#139](https://github.com/druewilding/planetarium/issues/139)) ([4aa2a7e](https://github.com/druewilding/planetarium/commit/4aa2a7e499260b607cd7fc2ccaba28922f032398))
+
+
+### Continuous Integration
+
+* Use the shared workflows from druewilding/workflows ([#138](https://github.com/druewilding/planetarium/issues/138)) ([2b4d256](https://github.com/druewilding/planetarium/commit/2b4d25641bbb43961ac42966e8bedc1b75b5825f))
+
 ## [2.10.1](https://github.com/druewilding/planetarium/compare/v2.10.0...v2.10.1) (2026-12-10)
 
 
