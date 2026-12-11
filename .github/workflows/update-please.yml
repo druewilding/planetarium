@@ -1,5 +1,10 @@
 name: Update please
 
+# Like the shared one (https://github.com/druewilding/workflows), with one more
+# step: the page loads three and astronomy-engine from a CDN, so the import map
+# in index.html has to move to the versions just installed. The shared workflow
+# has no place for that step yet, so this one stays here.
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,16 +16,23 @@ on:
           - latest
           - minor
           - patch
-      package_filter:
+      package-filter:
         type: string
         description: Which packages to upgrade
         default: "*"
   schedule:
     - cron: "0 0 10 * *"
 
+permissions:
+  contents: read
+
 jobs:
   update-please:
     runs-on: ubuntu-latest
+    env:
+      # A scheduled run has no inputs, so fall back here
+      TARGET: ${{ inputs.target || 'minor' }}
+      PACKAGE_FILTER: ${{ inputs.package-filter || '*' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -28,20 +40,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
 
       - name: Install npm-check-updates
         run: npm install -g npm-check-updates
 
-      - name: Update ${{ github.event.inputs.target || 'minor' }} dependencies
-        run: ncu -t ${{ github.event.inputs.target || 'minor' }} -u --install always --filter "${{ github.event.inputs.package_filter }}" --jsonUpgraded > npm-updates.json
+      - name: Update ${{ env.TARGET }} dependencies
+        run: ncu -t "$TARGET" -u --install always --filter "$PACKAGE_FILTER" --jsonUpgraded > npm-updates.json
 
-      # The page loads three and astronomy-engine from a CDN, so point the
-      # import map in index.html at the versions just installed.
       - name: Update the import map
         run: npm run importmap
 
       - id: format-summary
-        name: Format Update Summary
+        name: Format update summary
         run: |
           updates=$(cat npm-updates.json)
           PR_BODY=$(echo "$updates" | jq -r 'to_entries | map("\(.key) → \(.value)") | join("\n")')
@@ -57,22 +68,25 @@ jobs:
           # Delete the npm-updates.json file so it doesn't get committed
           rm npm-updates.json
 
-          # Write to $GITHUB_OUTPUT using file-based syntax
-          echo "pr_body<<EOF" >> $GITHUB_OUTPUT
-          echo "$PR_BODY" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-          echo "pr_title<<EOF" >> $GITHUB_OUTPUT
-          echo "$PR_TITLE" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            echo "pr_body<<EOF"
+            echo "$PR_BODY"
+            echo "EOF"
+            echo "pr_title<<EOF"
+            echo "$PR_TITLE"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       # Everything here is a development tool (the site itself is served as it
       # is), and some have advisories with no fixed version yet, which makes
       # `npm audit fix` exit with an error. Fix what can be fixed and carry on.
       - name: Audit dependencies
-        run: npm audit fix || echo "::warning::Some development dependencies have vulnerabilities with no fix yet"
+        run: |
+          force=""
+          if [ "$TARGET" = latest ]; then force="--force"; fi
+          npm audit fix $force || echo "::warning::Some development dependencies have vulnerabilities with no fix yet"
 
-      - name: Create Pull Request
+      - name: Create pull request
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.UPDATE_PLEASE_TOKEN }}
