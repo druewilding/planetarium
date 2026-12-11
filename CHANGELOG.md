@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.10.1](https://github.com/druewilding/planetarium/compare/v2.10.0...v2.10.1) (2026-12-10)
+
+
+### Documentation
+
+* Add the script for a solar system tour video ([#134](https://github.com/druewilding/planetarium/issues/134)) ([6c27a0b](https://github.com/druewilding/planetarium/commit/6c27a0b71260a9a96f47e824cf587d1ac2d31d2a))
+* Link the solar system tour video from the README ([#136](https://github.com/druewilding/planetarium/issues/136)) ([51b43f7](https://github.com/druewilding/planetarium/commit/51b43f7aacf7b5b300ccbb0297e2a03931c20fa5))
+* Shorten the README to an overview, controls and credits ([#135](https://github.com/druewilding/planetarium/issues/135)) ([2752e98](https://github.com/druewilding/planetarium/commit/2752e98db558f24dffa06a50a2cfe52db2e71f6a))
+
+
+### Chores
+
+* Update dependencies ([#133](https://github.com/druewilding/planetarium/issues/133)) ([65e3b8d](https://github.com/druewilding/planetarium/commit/65e3b8de3e22c5f7946b2985da69072c58b55906))
+
 ## [2.10.0](https://github.com/druewilding/planetarium/compare/v2.9.0...v2.10.0) (2026-12-09)
 
 
