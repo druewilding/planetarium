@@ -46,7 +46,7 @@ jobs:
       # One comment per pull request, updated on every push.
       - name: Post the test report
         if: always() && hashFiles('test-report.md') != ''
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: test-report
           path: test-report.md
