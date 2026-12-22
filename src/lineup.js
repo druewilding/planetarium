@@ -1,0 +1,271 @@
+// The nine planets side by side, at their true sizes (planets.html): which way each is
+// turned, how much room it takes, and where it goes in the row. The drawing is in
+// scene/lineup.js; this is the arithmetic, so it can be tested without a screen.
+//
+// Their sizes are to scale, the gaps between them aren't: at the scale of the row, the
+// Sun would be a ball as tall as a room, and Neptune a couple of kilometres away.
+
+import { Matrix4, Vector3 } from "three";
+
+import {
+  AU_KM,
+  EARTH_RADIUS_KM,
+  JUPITER_EQUATOR_KM,
+  JUPITER_POLAR_KM,
+  MARS_RADIUS_KM,
+  MERCURY_RADIUS_KM,
+  NEPTUNE_EQUATOR_KM,
+  NEPTUNE_POLAR_KM,
+  PLUTO_RADIUS_KM,
+  SATURN_EQUATOR_KM,
+  SATURN_POLAR_KM,
+  SUN_RADIUS_KM,
+  URANUS_EQUATOR_KM,
+  URANUS_POLAR_KM,
+  VENUS_RADIUS_KM,
+} from "./constants.js";
+import { RINGS_OUTER_KM } from "./rings.js";
+
+/** How far each one's pole is tipped towards you, so Saturn's rings open out (radians). */
+export const TIP = (22 * Math.PI) / 180;
+
+/**
+ * From the Sun outwards: each one's size (km, across its equator and pole to pole), how
+ * far its axis is tipped from upright (degrees: over 90 turns backwards), how far it is
+ * from the Sun on average (AU), how long its year and its turn are (Earth days), and
+ * how it's lit: `rocky` (flat when full, like the Moon) or a ball of cloud, darker
+ * towards its edge. `map`: its texture (Venus's clouds are drawn from clouds.js).
+ */
+export const LINEUP = [
+  {
+    id: "mercury",
+    name: "Mercury",
+    equatorKm: MERCURY_RADIUS_KM,
+    poleKm: MERCURY_RADIUS_KM,
+    tilt: 0.03,
+    au: 0.387,
+    yearDays: 87.969,
+    spinDays: 58.646,
+    rocky: true,
+    map: "textures/mercury.jpg",
+  },
+  {
+    id: "venus",
+    name: "Venus",
+    equatorKm: VENUS_RADIUS_KM,
+    poleKm: VENUS_RADIUS_KM,
+    tilt: 177.4,
+    au: 0.723,
+    yearDays: 224.701,
+    spinDays: 243.02,
+    note: "Turns backwards",
+  },
+  {
+    id: "earth",
+    name: "Earth",
+    equatorKm: EARTH_RADIUS_KM,
+    poleKm: EARTH_RADIUS_KM,
+    tilt: 23.44,
+    au: 1,
+    yearDays: 365.256,
+    spinDays: 0.99727,
+    rocky: true,
+    map: "textures/earth-day.jpg",
+    night: "textures/earth-night.jpg",
+  },
+  {
+    id: "mars",
+    name: "Mars",
+    equatorKm: MARS_RADIUS_KM,
+    poleKm: MARS_RADIUS_KM,
+    tilt: 25.19,
+    au: 1.524,
+    yearDays: 686.98,
+    spinDays: 1.025957,
+    rocky: true,
+    map: "textures/mars.jpg",
+  },
+  {
+    id: "jupiter",
+    name: "Jupiter",
+    equatorKm: JUPITER_EQUATOR_KM,
+    poleKm: JUPITER_POLAR_KM,
+    tilt: 3.13,
+    au: 5.203,
+    yearDays: 4332.59,
+    spinDays: 0.413538,
+    map: "textures/jupiter.jpg",
+  },
+  {
+    id: "saturn",
+    name: "Saturn",
+    equatorKm: SATURN_EQUATOR_KM,
+    poleKm: SATURN_POLAR_KM,
+    tilt: 26.73,
+    au: 9.537,
+    yearDays: 10759.22,
+    spinDays: 0.4440092,
+    map: "textures/saturn.jpg",
+    ringsKm: RINGS_OUTER_KM,
+  },
+  {
+    id: "uranus",
+    name: "Uranus",
+    equatorKm: URANUS_EQUATOR_KM,
+    poleKm: URANUS_POLAR_KM,
+    tilt: 97.77,
+    au: 19.19,
+    yearDays: 30688.5,
+    spinDays: 0.71833,
+    map: "textures/uranus.jpg",
+    note: "Lies on its side",
+  },
+  {
+    id: "neptune",
+    name: "Neptune",
+    equatorKm: NEPTUNE_EQUATOR_KM,
+    poleKm: NEPTUNE_POLAR_KM,
+    tilt: 28.32,
+    au: 30.07,
+    yearDays: 60189,
+    spinDays: 0.66526,
+    map: "textures/neptune.jpg",
+  },
+  {
+    id: "pluto",
+    name: "Pluto",
+    equatorKm: PLUTO_RADIUS_KM,
+    poleKm: PLUTO_RADIUS_KM,
+    tilt: 122.53,
+    au: 39.48,
+    yearDays: 90560,
+    spinDays: 6.3872304,
+    rocky: true,
+    map: "textures/pluto.jpg",
+    note: "A dwarf planet since 2006",
+  },
+];
+
+/**
+ * Which way a planet is turned, as seen in the row: its axis leant over sideways by its
+ * tilt (from upright, as if its orbit ran across the page), then tipped towards you by
+ * TIP. Its own y is its axis.
+ */
+export function orientation(planet, out = new Matrix4()) {
+  const lean = new Matrix4().makeRotationZ((-planet.tilt * Math.PI) / 180);
+  return out.makeRotationX(TIP).multiply(lean);
+}
+
+/**
+ * How far it reaches from its middle (km), across the page and up it: its globe, or
+ * Saturn's rings, a circle round its equator seen slantwise.
+ */
+export function reach(planet) {
+  const axis = new Vector3(0, 1, 0).applyMatrix4(orientation(planet));
+  // (A circle of radius r, square to `axis`, reaches r·√(1 − axis.x²) across and r·√(1 − axis.y²) up.)
+  const ring = planet.ringsKm ?? 0;
+  // (A squashed globe, turned: near enough, its equator across and its pole up, mixed by how it's turned.)
+  const globe = (along) => Math.hypot(planet.equatorKm * Math.sqrt(1 - along * along), planet.poleKm * along);
+  return {
+    x: Math.max(globe(axis.x), ring * Math.sqrt(1 - axis.x * axis.x)),
+    y: Math.max(globe(axis.y), ring * Math.sqrt(1 - axis.y * axis.y)),
+  };
+}
+
+/**
+ * Where everything goes, for a page `width` × `height` (CSS pixels): `scale` (pixels a
+ * km), each planet's middle (`x`, and `y`, the same for all, so they line up along the
+ * middle), how wide its column is (`column`: never narrower than `minColumn`, for the
+ * words under it), where the words start (`textTop`), and how wide the row is in all
+ * (`width`: wider than the page, to scroll across, if it can't fit).
+ */
+export function layout(
+  planets,
+  width,
+  height,
+  { minColumn = 112, gap = 18, margin = 32, top = 96, textHeight = 150, maxScale = Infinity } = {}
+) {
+  const reaches = planets.map(reach);
+  const n = planets.length;
+  const fixed = 2 * margin + gap * (n - 1);
+  const rowWidth = (s) => fixed + reaches.reduce((sum, r) => sum + Math.max(minColumn, 2 * r.x * s), 0);
+  // The widest row the page has room for (or, if even the narrowest is too wide, that one).
+  const room = Math.max(width, rowWidth(0));
+  let lo = 0;
+  let hi = 1;
+  while (rowWidth(hi) < room) hi *= 2;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (rowWidth(mid) <= room) lo = mid;
+    else hi = mid;
+  }
+  const tallest = Math.max(...reaches.map((r) => r.y));
+  const roomUp = Math.max(40, height - top - textHeight - 32);
+  const scale = Math.min(lo, roomUp / (2 * tallest), maxScale);
+
+  const columns = reaches.map((r) => Math.max(minColumn, 2 * r.x * scale));
+  const used = fixed + columns.reduce((a, b) => a + b, 0);
+  const rowLeft = Math.max(0, (room - used) / 2);
+  let x = rowLeft + margin;
+  const centres = columns.map((c) => {
+    const centre = x + c / 2;
+    x += c + gap;
+    return centre;
+  });
+  // The row and the words under it, together in the middle of the room below the title.
+  const block = 2 * tallest * scale + 28 + textHeight;
+  const y = top + Math.max(0, (height - top - block) / 2) + tallest * scale;
+  return {
+    scale,
+    width: room,
+    y,
+    textTop: y + tallest * scale + 28,
+    planets: planets.map((p, i) => ({ ...p, x: centres[i], column: columns[i], reach: reaches[i] })),
+  };
+}
+
+const grouped = (n, digits = 0) => n.toLocaleString("en-GB", { maximumFractionDigits: digits });
+
+/** A length of time in Earth days, as words: hours under a couple of days, years over one. */
+export function duration(days) {
+  if (days < 2) {
+    const minutes = Math.round(days * 24 * 60);
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m ? `${h} h ${m} min` : `${h} hours`;
+  }
+  if (days < 365.25 * 2) return `${grouped(days, days < 100 ? 1 : 0)} days`;
+  const years = days / 365.256;
+  return `${grouped(years, years < 100 ? 1 : 0)} years`;
+}
+
+/** A distance in km, as words: millions, or billions further out. */
+export function distance(km) {
+  if (km >= 1e9) return `${grouped(km / 1e9, 1)} billion km`;
+  return `${grouped(km / 1e6)} million km`;
+}
+
+/** The few facts shown under a planet: [label, value] pairs. */
+export function facts(planet) {
+  const diameter = (2 * (2 * planet.equatorKm + planet.poleKm)) / 3;
+  const earths = diameter / (2 * EARTH_RADIUS_KM);
+  return [
+    ["Across", `${grouped(Math.round(diameter / 10) * 10)} km`],
+    ["Size", planet.id === "earth" ? "1 Earth" : `${grouped(earths, earths < 10 ? 2 : 1)} Earths`],
+    ["From the Sun", distance(planet.au * AU_KM)],
+    ["Year", duration(planet.yearDays)],
+    ["Turns in", duration(planet.spinDays)],
+  ];
+}
+
+/**
+ * At the row's scale (pixels a km): how many pixels across the Sun would be, and how far
+ * away, in metres, Neptune would be (taking a CSS pixel as 1/96 of an inch).
+ */
+export function atThisScale(scale) {
+  const metresPerPx = 0.0254 / 96;
+  return {
+    sunPx: 2 * SUN_RADIUS_KM * scale,
+    neptuneM: 30.07 * AU_KM * scale * metresPerPx,
+  };
+}

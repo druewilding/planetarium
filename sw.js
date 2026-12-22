@@ -22,6 +22,7 @@ const checked = new Set();
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./planets.html",
   "./manifest.webmanifest",
   "./favicon.svg",
   "./icons/apple-touch-icon.png",
@@ -58,6 +59,7 @@ const APP_SHELL = [
   "./src/landnames.js",
   "./src/lightpollution.js",
   "./src/link.js",
+  "./src/lineup.js",
   "./src/giantair.js",
   "./src/jupiter.js",
   "./src/jupiterair.js",
@@ -105,6 +107,7 @@ const APP_SHELL = [
   "./src/scene/earthpatch.js",
   "./src/scene/glsl.js",
   "./src/scene/jets.js",
+  "./src/scene/lineup.js",
   "./src/scene/lines.js",
   "./src/scene/milkyway.js",
   "./src/scene/moonorbits.js",

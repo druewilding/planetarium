@@ -33,6 +33,15 @@ describe("the page", () => {
     for (const path of local) expect(existsSync(join(root, path)), path).toBe(true);
   });
 
+  test("the planets to scale page loads files that exist, from the same libraries", () => {
+    const planets = read("planets.html");
+    const local = [...planets.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(([, path]) => path);
+    expect(local).toContain("src/scene/lineup.js");
+    for (const path of local) expect(existsSync(join(root, path)), path).toBe(true);
+    const index = importMap(html);
+    for (const [name, url] of Object.entries(importMap(planets))) expect(url, name).toBe(index[name]);
+  });
+
   test("can be installed as an app", () => {
     expect(html).toMatch(/<link rel="manifest" href="manifest\.webmanifest"/);
     expect(html).toMatch(/serviceWorker\.register\("\.\/sw\.js"\)/);
@@ -84,7 +93,7 @@ describe("the page", () => {
 
   test("keeps a copy of every file the site serves, for offline", () => {
     const shell = listed("APP_SHELL").map((path) => path.replace(/^\.\//, ""));
-    const served = ["", "index.html", "manifest.webmanifest", "favicon.svg", "css/styles.css"];
+    const served = ["", "index.html", "planets.html", "manifest.webmanifest", "favicon.svg", "css/styles.css"];
     for (const dir of ["icons", "src", "data", "textures"]) {
       for (const file of readdirSync(join(root, dir), { recursive: true, withFileTypes: true })) {
         if (file.isFile()) served.push(relative(root, join(file.parentPath, file.name)));
