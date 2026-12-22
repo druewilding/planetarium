@@ -36,5 +36,5 @@ jobs:
         npm run lint:check
         npm test
         mkdir _site
-        cp -R index.html favicon.svg manifest.webmanifest sw.js css icons src data textures _site/
+        cp -R index.html planets.html favicon.svg manifest.webmanifest sw.js css icons src data textures _site/
       path: _site

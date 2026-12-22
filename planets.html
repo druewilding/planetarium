@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="The nine planets side by side, at their true sizes." />
+    <title>The planets to scale · Planetarium</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "astronomy-engine": "https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/esm/astronomy.js"
+        }
+      }
+    </script>
+    <script type="module" src="src/scene/lineup.js"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #000;
+        color: #fff;
+        font: 14px/1.4 var(--font);
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+      header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1;
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        padding: 24px 32px 0;
+        pointer-events: none;
+      }
+      header > * {
+        pointer-events: auto;
+      }
+      h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .toggle {
+        display: inline-flex;
+        align-self: center;
+        padding: 2px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 999px;
+      }
+      .toggle-name {
+        align-self: center;
+        padding: 0 6px 0 10px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: rgba(255, 255, 255, 0.6);
+      }
+      .toggle button {
+        padding: 4px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: rgba(255, 255, 255, 0.7);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .toggle button:hover {
+        color: #fff;
+      }
+      .toggle button[aria-pressed="true"] {
+        background: #fff;
+        color: #000;
+      }
+      .toggle button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+      header a {
+        color: rgba(255, 255, 255, 0.7);
+        text-decoration: none;
+        font-size: 13px;
+      }
+      header a:hover {
+        color: #fff;
+      }
+      #row {
+        position: relative;
+        height: 100vh;
+        height: 100dvh;
+        min-width: 100%;
+      }
+      #planets {
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      #distances {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: visible;
+        font: 11px var(--font);
+      }
+      #distances .axis {
+        stroke: rgba(255, 255, 255, 0.45);
+        stroke-width: 1;
+      }
+      #distances .gap {
+        stroke-dasharray: 3 4;
+      }
+      #distances .tick {
+        stroke: rgba(255, 255, 255, 0.45);
+      }
+      #distances .tick-label {
+        fill: rgba(255, 255, 255, 0.6);
+        text-anchor: middle;
+      }
+      #distances .caption {
+        fill: rgba(255, 255, 255, 0.6);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      #distances .sun {
+        fill: #ffd36b;
+        filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.8));
+      }
+      #distances .sun-label {
+        fill: #fff;
+        text-anchor: middle;
+      }
+      #distances .dot {
+        fill: #fff;
+      }
+      #distances .marker {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.5);
+        stroke-width: 1;
+      }
+      #distances .leader {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.28);
+        stroke-width: 1;
+      }
+      #labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .planet {
+        position: absolute;
+        transform: translateX(-50%);
+        text-align: center;
+        opacity: 0;
+        transition: opacity 0.6s;
+      }
+      .ready .planet {
+        opacity: 1;
+      }
+      .planet h2 {
+        margin: 0 0 2px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .planet .note {
+        margin: 0 0 4px;
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.65);
+      }
+      .planet dl {
+        margin: 6px 0 0;
+        font-size: 12px;
+      }
+      .planet dt {
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-top: 5px;
+      }
+      .planet dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      #scale-note {
+        position: fixed;
+        left: 32px;
+        right: 32px;
+        bottom: 18px;
+        margin: 0;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.6);
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1>The planets to scale</h1>
+      <div class="toggle" data-kind="sizes" role="group" aria-label="Sizes">
+        <span class="toggle-name" aria-hidden="true">Sizes</span>
+        <button type="button" data-value="0" aria-pressed="true">True</button>
+        <button type="button" data-value="1" aria-pressed="false">Logarithmic</button>
+      </div>
+      <div class="toggle" data-kind="distances" role="group" aria-label="Distances">
+        <span class="toggle-name" aria-hidden="true">Distances</span>
+        <button type="button" data-value="0" aria-pressed="true">True</button>
+        <button type="button" data-value="1" aria-pressed="false">Logarithmic</button>
+      </div>
+      <div class="toggle" data-kind="sun" role="group" aria-label="The Sun">
+        <span class="toggle-name" aria-hidden="true">Sun</span>
+        <button type="button" data-value="0" aria-pressed="true">Off</button>
+        <button type="button" data-value="1" aria-pressed="false">On</button>
+      </div>
+      <a href="./">Back to the sky</a>
+    </header>
+    <main id="row">
+      <canvas
+        id="planets"
+        aria-label="Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune and Pluto in a row, from the Sun outwards"
+      ></canvas>
+      <svg id="distances" aria-hidden="true"></svg>
+      <div id="labels"></div>
+    </main>
+    <p id="scale-note"></p>
+  </body>
+</html>

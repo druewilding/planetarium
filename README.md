@@ -28,6 +28,9 @@ of Jupiter, Saturn, Uranus and Neptune, Pluto and Charon, or the Sun itself. Eac
 lighting and a map of places to stand, so you can watch Jupiter hang over Io, look up through Titan's haze, or stand on
 the edge of Miranda's cliffs.
 
+Go to `/planets` to see the relative sizes of the nine planets side by side, and how far each is from the Sun.
+Sizes and distances can each be shown true to scale or on a logarithmic scale, and you can add the Sun to the row.
+
 ## Controls
 
 | Action           | Mouse / touch                | Keyboard        |
