@@ -3,7 +3,7 @@
 // behind you, rocky worlds flat when full like the Moon, the giants darker towards
 // their edges, Saturn with its rings (Cassini's profile, as in scene/rings.js) casting
 // their shadow across it and it across them, and the Earth's city lights on its night
-// side. Where each one goes is lineup.js's.
+// side. Where each one goes is lineup.js's, at true sizes or on a logarithmic scale.
 
 import * as THREE from "three";
 
@@ -275,9 +275,62 @@ async function build() {
 
 const grouped = (n) => Math.round(n).toLocaleString("en-GB");
 
-function place(drawn) {
+/** The words under each planet, made once: place() moves them. */
+function makeCards() {
+  const cards = LINEUP.map((p) => {
+    const card = document.createElement("section");
+    card.className = "planet";
+    const title = document.createElement("h2");
+    title.textContent = p.name;
+    card.append(title);
+    if (p.note) {
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = p.note;
+      card.append(note);
+    }
+    const list = document.createElement("dl");
+    for (const [label, value] of facts(p)) {
+      const dt = document.createElement("dt");
+      dt.textContent = label;
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      list.append(dt, dd);
+    }
+    card.append(list);
+    return card;
+  });
+  labels.replaceChildren(...cards);
+  return cards;
+}
+
+/** The note along the bottom, for true sizes or the logarithmic scale. */
+function scaleNote(plan, log) {
+  if (log) {
+    const across = (id) => {
+      const p = plan.planets.find((q) => q.id === id);
+      return p.equatorKm * p.pxPerKm;
+    };
+    const jupiter = LINEUP.find((p) => p.id === "jupiter");
+    const pluto = LINEUP.find((p) => p.id === "pluto");
+    const truly = Math.round(jupiter.equatorKm / pluto.equatorKm);
+    const drawn = (across("jupiter") / across("pluto")).toFixed(1);
+    return (
+      "Sizes are on a logarithmic scale, so they keep their order but are closer together: " +
+      `Jupiter is ${truly} times as wide as Pluto, but drawn only ${drawn} times as wide. Distances aren’t to scale.`
+    );
+  }
+  const { sunPx, neptuneM } = atThisScale(plan.scale);
+  return (
+    `Sizes are to scale, distances aren’t. At this scale the Sun would be ${grouped(sunPx)} pixels across, ` +
+    `and Neptune ${neptuneM >= 1000 ? `${(neptuneM / 1000).toFixed(1)} km` : `${grouped(neptuneM)} m`} away from it.`
+  );
+}
+
+/** Lay out and draw the row, `log` of the way from true sizes to the logarithmic scale (0 to 1). */
+function place(drawn, cards, log) {
   const height = window.innerHeight;
-  const plan = layout(LINEUP, window.innerWidth, height);
+  const plan = layout(LINEUP, window.innerWidth, height, { log });
   row.style.width = `${plan.width}px`;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(plan.width, height);
@@ -286,55 +339,61 @@ function place(drawn) {
 
   plan.planets.forEach((p, i) => {
     const { group, turn } = drawn[i];
-    const k = p.equatorKm * plan.scale;
+    const k = p.equatorKm * p.pxPerKm;
     group.matrix
       .copy(turn)
       .scale(new THREE.Vector3(k, k, k))
       .setPosition(p.x, -plan.y, 0);
     group.matrixWorldNeedsUpdate = true;
+    Object.assign(cards[i].style, {
+      left: `${p.x}px`,
+      top: `${plan.textTop}px`,
+      width: `${Math.max(p.column, 112)}px`,
+    });
   });
-
-  labels.replaceChildren(
-    ...plan.planets.map((p) => {
-      const card = document.createElement("section");
-      card.className = "planet";
-      card.style.left = `${p.x}px`;
-      card.style.top = `${plan.textTop}px`;
-      card.style.width = `${Math.max(p.column, 112)}px`;
-      const title = document.createElement("h2");
-      title.textContent = p.name;
-      card.append(title);
-      if (p.note) {
-        const note = document.createElement("p");
-        note.className = "note";
-        note.textContent = p.note;
-        card.append(note);
-      }
-      const list = document.createElement("dl");
-      for (const [label, value] of facts(p)) {
-        const dt = document.createElement("dt");
-        dt.textContent = label;
-        const dd = document.createElement("dd");
-        dd.textContent = value;
-        list.append(dt, dd);
-      }
-      card.append(list);
-      return card;
-    })
-  );
-
-  const { sunPx, neptuneM } = atThisScale(plan.scale);
-  footnote.textContent =
-    `Sizes are to scale, distances aren’t. At this scale the Sun would be ${grouped(sunPx)} pixels across, ` +
-    `and Neptune ${neptuneM >= 1000 ? `${(neptuneM / 1000).toFixed(1)} km` : `${grouped(neptuneM)} m`} away from it.`;
+  if (log === 0 || log === 1) footnote.textContent = scaleNote(plan, log);
   renderer.render(scene, camera);
 }
 
 const drawn = await build();
-place(drawn);
+const cards = makeCards();
+const buttons = [...document.querySelectorAll("#scale-toggle button")];
+
+// True sizes (0) or the logarithmic scale (1), kept in the address (#log) so a link or a
+// reload keeps it.
+let shown = location.hash === "#log" ? 1 : 0;
+let target = shown;
+let moving = 0;
+const showChoice = () => {
+  for (const b of buttons) b.setAttribute("aria-pressed", String(Number(b.dataset.log) === target));
+};
+
+/** Ease from where it is to `target`, redrawing as it goes. */
+function moveTo(to) {
+  target = to;
+  showChoice();
+  history.replaceState(null, "", to ? "#log" : location.pathname + location.search);
+  cancelAnimationFrame(moving);
+  const from = shown;
+  const start = performance.now();
+  const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700;
+  const step = (now) => {
+    const t = ms ? Math.min(1, (now - start) / ms) : 1;
+    const eased = t * t * (3 - 2 * t);
+    shown = t === 1 ? to : from + (to - from) * eased;
+    place(drawn, cards, shown);
+    if (t < 1) moving = requestAnimationFrame(step);
+  };
+  moving = requestAnimationFrame(step);
+}
+
+for (const b of buttons) b.addEventListener("click", () => moveTo(Number(b.dataset.log)));
+addEventListener("hashchange", () => moveTo(location.hash === "#log" ? 1 : 0));
+showChoice();
+place(drawn, cards, shown);
 let pending = 0;
 addEventListener("resize", () => {
   cancelAnimationFrame(pending);
-  pending = requestAnimationFrame(() => place(drawn));
+  pending = requestAnimationFrame(() => place(drawn, cards, shown));
 });
 document.body.classList.add("ready");

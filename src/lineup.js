@@ -3,7 +3,9 @@
 // scene/lineup.js; this is the arithmetic, so it can be tested without a screen.
 //
 // Their sizes are to scale, the gaps between them aren't: at the scale of the row, the
-// Sun would be a ball as tall as a room, and Neptune a couple of kilometres away.
+// Sun would be a ball as tall as a room, and Neptune a couple of kilometres away. Or, with
+// the toggle, their sizes are on a logarithmic scale: each is drawn as big as the logarithm
+// of its size, so they keep their order but Jupiter no longer dwarfs Pluto.
 
 import { Matrix4, Vector3 } from "three";
 
@@ -25,6 +27,12 @@ import {
   VENUS_RADIUS_KM,
 } from "./constants.js";
 import { RINGS_OUTER_KM } from "./rings.js";
+
+/**
+ * On the logarithmic scale, a planet's radius is drawn as log(radius / LOG_FROM_KM): every
+ * tenfold in size adds the same to it. (A world this big would shrink to nothing.)
+ */
+export const LOG_FROM_KM = 100;
 
 /** How far each one's pole is tipped towards you, so Saturn's rings open out (radians). */
 export const TIP = (22 * Math.PI) / 180;
@@ -173,19 +181,37 @@ export function reach(planet) {
 }
 
 /**
+ * How big a planet is drawn, as pixels a km beside the Earth's: 1 at true sizes (`log` 0),
+ * and on the logarithmic scale (`log` 1), its log(radius / LOG_FROM_KM) over its radius,
+ * beside the Earth's. In between, part way (multiplied, so it grows or shrinks evenly).
+ */
+export function sizeWeight(planet, log = 0) {
+  const perKm = (km) => Math.log(km / LOG_FROM_KM) / km;
+  const full = perKm(planet.equatorKm) / perKm(EARTH_RADIUS_KM);
+  return full ** log;
+}
+
+/**
  * Where everything goes, for a page `width` × `height` (CSS pixels): `scale` (pixels a
  * km), each planet's middle (`x`, and `y`, the same for all, so they line up along the
  * middle), how wide its column is (`column`: never narrower than `minColumn`, for the
  * words under it), where the words start (`textTop`), and how wide the row is in all
- * (`width`: wider than the page, to scroll across, if it can't fit).
+ * (`width`: wider than the page, to scroll across, if it can't fit). `log`: true sizes
+ * (0), the logarithmic scale (1), or part way between, as it moves from one to the other;
+ * each planet's `pxPerKm` is how big it's drawn.
  */
 export function layout(
   planets,
   width,
   height,
-  { minColumn = 112, gap = 18, margin = 32, top = 96, textHeight = 150, maxScale = Infinity } = {}
+  { minColumn = 112, gap = 18, margin = 32, top = 96, textHeight = 150, maxScale = Infinity, log = 0 } = {}
 ) {
-  const reaches = planets.map(reach);
+  const weights = planets.map((p) => sizeWeight(p, log));
+  // (In pixels a unit of scale: true km at true sizes.)
+  const reaches = planets.map((p, i) => {
+    const r = reach(p);
+    return { x: r.x * weights[i], y: r.y * weights[i] };
+  });
   const n = planets.length;
   const fixed = 2 * margin + gap * (n - 1);
   const rowWidth = (s) => fixed + reaches.reduce((sum, r) => sum + Math.max(minColumn, 2 * r.x * s), 0);
@@ -220,7 +246,13 @@ export function layout(
     width: room,
     y,
     textTop: y + tallest * scale + 28,
-    planets: planets.map((p, i) => ({ ...p, x: centres[i], column: columns[i], reach: reaches[i] })),
+    planets: planets.map((p, i) => ({
+      ...p,
+      x: centres[i],
+      column: columns[i],
+      reach: reaches[i],
+      pxPerKm: scale * weights[i],
+    })),
   };
 }
 

@@ -1,7 +1,17 @@
 import { describe, expect, test } from "vitest";
 
 import { EARTH_RADIUS_KM, JUPITER_EQUATOR_KM } from "../src/constants.js";
-import { atThisScale, distance, duration, facts, layout, LINEUP, reach } from "../src/lineup.js";
+import {
+  atThisScale,
+  distance,
+  duration,
+  facts,
+  layout,
+  LINEUP,
+  LOG_FROM_KM,
+  reach,
+  sizeWeight,
+} from "../src/lineup.js";
 import { RINGS_OUTER_KM } from "../src/rings.js";
 
 const byId = (id) => LINEUP.find((p) => p.id === id);
@@ -77,6 +87,40 @@ describe("layout", () => {
     const short = layout(LINEUP, 3000, 500);
     const tallest = Math.max(...short.planets.map((p) => p.reach.y));
     expect(2 * tallest * short.scale).toBeLessThanOrEqual(500 - 96 - 150 - 32 + 1e-6);
+  });
+});
+
+describe("the logarithmic scale", () => {
+  const plan = layout(LINEUP, 1440, 900, { log: 1 });
+  const drawn = (id) => {
+    const p = plan.planets.find((q) => q.id === id);
+    return p.equatorKm * p.pxPerKm;
+  };
+
+  test("draws each radius as its logarithm", () => {
+    const log = (id) => Math.log(byId(id).equatorKm / LOG_FROM_KM);
+    expect(drawn("jupiter") / drawn("pluto")).toBeCloseTo(log("jupiter") / log("pluto"), 6);
+    expect(drawn("earth") / drawn("mars")).toBeCloseTo(log("earth") / log("mars"), 6);
+  });
+
+  test("keeps them in the same order of size, but much closer together", () => {
+    const bySize = (sizes) => [...LINEUP].sort((a, b) => sizes(a) - sizes(b)).map((p) => p.id);
+    expect(bySize((p) => drawn(p.id))).toEqual(bySize((p) => p.equatorKm));
+    expect(drawn("jupiter") / drawn("pluto")).toBeLessThan(4);
+    expect(byId("jupiter").equatorKm / byId("pluto").equatorKm).toBeGreaterThan(50);
+  });
+
+  test("is the true sizes at 0, and moves evenly between the two", () => {
+    expect(sizeWeight(byId("jupiter"), 0)).toBe(1);
+    const half = sizeWeight(byId("jupiter"), 0.5);
+    expect(half * half).toBeCloseTo(sizeWeight(byId("jupiter"), 1), 9);
+  });
+
+  test("still fits the page, with Saturn's rings in proportion to it", () => {
+    const last = plan.planets.at(-1);
+    expect(last.x + last.column / 2).toBeLessThanOrEqual(1440);
+    const saturn = plan.planets.find((p) => p.id === "saturn");
+    expect(saturn.reach.x / sizeWeight(saturn, 1)).toBeCloseTo(reach(saturn).x, 6);
   });
 });
 

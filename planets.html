@@ -43,7 +43,8 @@
         z-index: 1;
         display: flex;
         align-items: baseline;
-        gap: 16px;
+        flex-wrap: wrap;
+        gap: 10px 16px;
         padding: 24px 32px 0;
         pointer-events: none;
       }
@@ -54,6 +55,34 @@
         margin: 0;
         font-size: 22px;
         font-weight: 600;
+      }
+      .toggle {
+        display: inline-flex;
+        align-self: center;
+        padding: 2px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 999px;
+      }
+      .toggle button {
+        padding: 4px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: rgba(255, 255, 255, 0.7);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .toggle button:hover {
+        color: #fff;
+      }
+      .toggle button[aria-pressed="true"] {
+        background: #fff;
+        color: #000;
+      }
+      .toggle button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
       }
       header a {
         color: rgba(255, 255, 255, 0.7);
@@ -129,12 +158,16 @@
   <body>
     <header>
       <h1>The planets to scale</h1>
+      <div id="scale-toggle" class="toggle" role="group" aria-label="Sizes">
+        <button type="button" data-log="0" aria-pressed="true">True sizes</button>
+        <button type="button" data-log="1" aria-pressed="false">Logarithmic</button>
+      </div>
       <a href="./">Back to the sky</a>
     </header>
     <main id="row">
       <canvas
         id="planets"
-        aria-label="Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune and Pluto in a row, at their true sizes"
+        aria-label="Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune and Pluto in a row, from the Sun outwards"
       ></canvas>
       <div id="labels"></div>
     </main>
