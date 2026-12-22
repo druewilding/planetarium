@@ -26,9 +26,10 @@ watch days, seasons and eclipses, or point your phone at the sky to find what's 
 Lift off to see the Earth from above, ride the ISS or Hubble, or Go there to fly to the Moon, any planet, the big moons
 of Jupiter, Saturn, Uranus and Neptune, Pluto and Charon, or the Sun itself. Each world has its own sky, its own
 lighting and a map of places to stand, so you can watch Jupiter hang over Io, look up through Titan's haze, or stand on
-the edge of Miranda's cliffs. A second page, `planets.html`, lines up the nine planets side by side at their true
-sizes, with how far each is from the Sun along the top (and the Sun itself, if you like), each on a true or a
-logarithmic scale.
+the edge of Miranda's cliffs.
+
+Go to `/planets` to see the relative sizes of the nine planets side by side, and how far each is from the Sun.
+Sizes and distances can each be shown true to scale or on a logarithmic scale, and you can add the Sun to the row.
 
 ## Controls
 
