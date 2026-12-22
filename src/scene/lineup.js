@@ -3,12 +3,24 @@
 // behind you, rocky worlds flat when full like the Moon, the giants darker towards
 // their edges, Saturn with its rings (Cassini's profile, as in scene/rings.js) casting
 // their shadow across it and it across them, and the Earth's city lights on its night
-// side. Where each one goes is lineup.js's, at true sizes or on a logarithmic scale.
+// side. Where each one goes is lineup.js's, at true sizes or on a logarithmic scale, and
+// above them, how far each is from the Sun, along a scale of its own (true or logarithmic too).
 
 import * as THREE from "three";
 
 import { cloudTopsMap } from "../clouds.js";
-import { atThisScale, facts, layout, LINEUP, orientation } from "../lineup.js";
+import {
+  atThisScale,
+  DISTANCE_TICKS,
+  distanceX,
+  facts,
+  innerShare,
+  layout,
+  LINEUP,
+  LOG_GAP_PX,
+  orientation,
+  SUN as THE_SUN,
+} from "../lineup.js";
 import { ringLook, ringProfile, RINGS_INNER_KM, RINGS_OUTER_KM } from "../rings.js";
 import * as glsl from "./glsl.js";
 
@@ -26,6 +38,9 @@ const row = document.getElementById("row");
 const canvas = document.getElementById("planets");
 const labels = document.getElementById("labels");
 const footnote = document.getElementById("scale-note");
+const header = document.querySelector("header");
+const axis = document.getElementById("distances");
+const SVG = "http://www.w3.org/2000/svg";
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setClearColor(0x000000, 1);
@@ -233,7 +248,33 @@ function ringMaterial(planet, rings) {
   });
 }
 
+// The Sun: its own light, darker and redder towards its edge (as sunFace in scene/earth.js,
+// shown far dimmer than it is: a screen can't dazzle).
+function sunMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uExposure: { value: 1 }, uScotopic: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${glsl.DISPLAY}
+      varying vec3 vNormal;
+      void main() {
+        float mu = max(normalize(vNormal).z, 0.0);
+        vec3 face = 2.6 * vec3(1.0, 0.94, 0.84) * (vec3(0.45, 0.33, 0.2) + vec3(0.55, 0.67, 0.8) * mu);
+        gl_FragColor = display(face);
+      }
+    `,
+  });
+}
+
 const globeGeometry = new THREE.SphereGeometry(1, 128, 64);
+/** Everything in the row, the Sun first: it's only there when it's turned on. */
+const ALL = [THE_SUN, ...LINEUP];
 
 async function build() {
   const [rings, ...maps] = await Promise.all([
@@ -241,7 +282,11 @@ async function build() {
     ...LINEUP.map((p) => (p.map ? loadMap(p.map) : Promise.resolve(venusMap()))),
   ]);
   const nightMap = await loadMap(LINEUP.find((p) => p.night).night);
-  return LINEUP.map((planet, i) => {
+  const sun = new THREE.Group();
+  sun.matrixAutoUpdate = false;
+  sun.add(new THREE.Mesh(globeGeometry, sunMaterial()));
+  scene.add(sun);
+  const planets = LINEUP.map((planet, i) => {
     const turn = orientation(planet);
     const toLocal = turn.clone().invert();
     const group = new THREE.Group();
@@ -271,13 +316,14 @@ async function build() {
     scene.add(group);
     return { planet, group, turn };
   });
+  return [{ planet: THE_SUN, group: sun, turn: orientation(THE_SUN) }, ...planets];
 }
 
 const grouped = (n) => Math.round(n).toLocaleString("en-GB");
 
 /** The words under each planet, made once: place() moves them. */
 function makeCards() {
-  const cards = LINEUP.map((p) => {
+  const cards = ALL.map((p) => {
     const card = document.createElement("section");
     card.className = "planet";
     const title = document.createElement("h2");
@@ -304,9 +350,10 @@ function makeCards() {
   return cards;
 }
 
-/** The note along the bottom, for true sizes or the logarithmic scale. */
-function scaleNote(plan, log) {
-  if (log) {
+/** The note along the bottom, for the sizes and the distances as they're shown. */
+function scaleNote(plan, sizesLog, distancesLog, withSun) {
+  let sizes;
+  if (sizesLog) {
     const across = (id) => {
       const p = plan.planets.find((q) => q.id === id);
       return p.equatorKm * p.pxPerKm;
@@ -315,27 +362,116 @@ function scaleNote(plan, log) {
     const pluto = LINEUP.find((p) => p.id === "pluto");
     const truly = Math.round(jupiter.equatorKm / pluto.equatorKm);
     const drawn = (across("jupiter") / across("pluto")).toFixed(1);
-    return (
-      "Sizes are on a logarithmic scale, so they keep their order but are closer together: " +
-      `Jupiter is ${truly} times as wide as Pluto, but drawn only ${drawn} times as wide. Distances aren’t to scale.`
-    );
+    sizes = `Sizes are on a logarithmic scale, so they keep their order but are closer together: Jupiter is ${truly} times as wide as Pluto, but drawn only ${drawn} times as wide.`;
+  } else {
+    const { sunPx, neptuneM } = atThisScale(plan.scale);
+    const far = neptuneM >= 1000 ? `${(neptuneM / 1000).toFixed(1)} km` : `${grouped(neptuneM)} m`;
+    sizes = withSun
+      ? `Sizes are to scale, the Sun’s too: at this scale Neptune would be ${far} away from it.`
+      : `Sizes are to scale: at this scale the Sun would be ${grouped(sunPx)} pixels across, and Neptune ${far} away from it.`;
   }
-  const { sunPx, neptuneM } = atThisScale(plan.scale);
-  return (
-    `Sizes are to scale, distances aren’t. At this scale the Sun would be ${grouped(sunPx)} pixels across, ` +
-    `and Neptune ${neptuneM >= 1000 ? `${(neptuneM / 1000).toFixed(1)} km` : `${grouped(neptuneM)} m`} away from it.`
-  );
+  const share = Math.round(innerShare() * 100);
+  const distances = distancesLog
+    ? `Distances along the top are on a logarithmic scale, each mark two or two and a half times further out than the last, so the inner planets get room of their own (truly, Mercury, Venus, Earth and Mars are all within the first ${share}% of the way to Pluto).`
+    : `Distances along the top have a scale of their own: Mercury, Venus, Earth and Mars are all within the first ${share}% of the way to Pluto.`;
+  return `${sizes} ${distances}`;
 }
 
-/** Lay out and draw the row, `log` of the way from true sizes to the logarithmic scale (0 to 1). */
-function place(drawn, cards, log) {
+const svg = (name, attrs = {}, text = "") => {
+  const el = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text) el.textContent = text;
+  return el;
+};
+
+/**
+ * The distance scale across the top, at `axisY`, from the Sun at `left` to `right`, `log`
+ * of the way from true distances to logarithmic ones: its marks (each scale's own, one
+ * fading in as the other fades out), a dot for each planet, and a line from each dot down
+ * to its planet.
+ */
+function drawDistances(plan, axisY, left, right, log) {
+  const at = (km) => distanceX(km, left, right, log);
+  const parts = [];
+  // The line itself (on the logarithmic scale, broken between the Sun and its start).
+  parts.push(svg("line", { class: "axis", x1: left + LOG_GAP_PX * log, y1: axisY, x2: right, y2: axisY }));
+  if (log > 0) {
+    parts.push(svg("line", { class: "axis gap", x1: left, y1: axisY, x2: left + LOG_GAP_PX, y2: axisY, opacity: log }));
+  }
+  for (const [kind, opacity] of [
+    ["true", 1 - log],
+    ["log", log],
+  ]) {
+    if (opacity <= 0.01) continue;
+    for (const { km, label } of DISTANCE_TICKS[kind]) {
+      const x = at(km);
+      const tick = svg("g", { opacity });
+      tick.append(
+        svg("line", { class: "tick", x1: x, y1: axisY - 4, x2: x, y2: axisY + 4 }),
+        svg("text", { class: "tick-label", x, y: axisY - 10 }, label)
+      );
+      parts.push(tick);
+    }
+  }
+  parts.push(
+    svg("circle", { class: "sun", cx: left, cy: axisY, r: 7 }),
+    svg("text", { class: "sun-label", x: left, y: axisY + 24 }, "Sun"),
+    svg("text", { class: "caption", x: left, y: axisY - 32 }, "Distance from the Sun")
+  );
+  for (const p of plan.planets) {
+    if (p.presence <= 0) continue;
+    const x = at(p.au * 149597870.7);
+    const top = plan.y - p.reach.y * plan.scale - 8;
+    // (From the Sun's own mark, below its name.)
+    const from = p.star ? axisY + 30 : axisY + 4;
+    const bend = (top - from) / 2;
+    parts.push(
+      svg("path", {
+        class: "leader",
+        d: `M ${x} ${from} C ${x} ${from + bend}, ${p.x} ${top - bend}, ${p.x} ${top}`,
+        opacity: p.presence,
+      })
+    );
+    if (!p.star) parts.push(svg("circle", { class: "dot", cx: x, cy: axisY, r: 3.5 }));
+    // (Too small to see, beside the Sun at true sizes: a faint ring shows where it is.)
+    const across = 2 * p.equatorKm * p.pxPerKm;
+    if (across < 2.5) {
+      parts.push(
+        svg("circle", {
+          class: "marker",
+          cx: p.x,
+          cy: plan.y,
+          r: 5,
+          opacity: p.presence * Math.min(1, (2.5 - across) / 1.5),
+        })
+      );
+    }
+  }
+  axis.replaceChildren(...parts);
+}
+
+/**
+ * Lay out and draw the row: sizes `sizesLog` of the way from true to logarithmic,
+ * distances `distancesLog` of the way, and the Sun `sun` of the way there (each 0 to 1).
+ */
+function place(drawn, cards, { sizes: sizesLog, distances: distancesLog, sun }) {
   const height = window.innerHeight;
-  const plan = layout(LINEUP, window.innerWidth, height, { log });
+  // The distance scale under the title, and the row below it.
+  const axisY = header.getBoundingClientRect().bottom + 64;
+  const plan = layout(ALL, window.innerWidth, height, {
+    log: sizesLog,
+    top: axisY + 40,
+    // (Clear of the note along the bottom, however many lines it wraps to.)
+    bottom: footnote.offsetHeight + 36,
+    presence: { sun },
+  });
   row.style.width = `${plan.width}px`;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(plan.width, height);
   Object.assign(camera, { left: 0, right: plan.width, top: 0, bottom: -height });
   camera.updateProjectionMatrix();
+  axis.setAttribute("width", plan.width);
+  axis.setAttribute("height", height);
 
   plan.planets.forEach((p, i) => {
     const { group, turn } = drawn[i];
@@ -345,50 +481,84 @@ function place(drawn, cards, log) {
       .scale(new THREE.Vector3(k, k, k))
       .setPosition(p.x, -plan.y, 0);
     group.matrixWorldNeedsUpdate = true;
+    group.visible = p.presence > 0;
     Object.assign(cards[i].style, {
       left: `${p.x}px`,
       top: `${plan.textTop}px`,
       width: `${Math.max(p.column, 112)}px`,
+      opacity: p.presence < 1 ? String(p.presence) : "",
+      visibility: p.presence > 0 ? "" : "hidden",
     });
   });
-  if (log === 0 || log === 1) footnote.textContent = scaleNote(plan, log);
+  const shownNow = plan.planets.filter((p) => p.presence > 0);
+  const first = shownNow[0];
+  const last = shownNow.at(-1);
+  drawDistances(plan, axisY, first.x - first.column / 2, last.x + last.column / 2, distancesLog);
+  const settled = (t) => t === 0 || t === 1;
+  if ([sizesLog, distancesLog, sun].every(settled)) {
+    const before = footnote.offsetHeight;
+    footnote.textContent = scaleNote(plan, sizesLog, distancesLog, sun === 1);
+    // (A note of a different height moves the row: lay it out again, round it.)
+    if (footnote.offsetHeight !== before) return place(drawn, cards, { sizes: sizesLog, distances: distancesLog, sun });
+  }
   renderer.render(scene, camera);
 }
 
 const drawn = await build();
 const cards = makeCards();
-const buttons = [...document.querySelectorAll("#scale-toggle button")];
 
-// True sizes (0) or the logarithmic scale (1), kept in the address (#log) so a link or a
-// reload keeps it.
-let shown = location.hash === "#log" ? 1 : 0;
-let target = shown;
-let moving = 0;
-const showChoice = () => {
-  for (const b of buttons) b.setAttribute("aria-pressed", String(Number(b.dataset.log) === target));
+// Each scale, true (0) or logarithmic (1), and the Sun, off (0) or on (1), as shown
+// (`shown`, part way while it moves) and as chosen (`target`), kept in the address
+// (#sizes=log&distances=log&sun=on) so a link or a reload keeps it. (A bare #log is the
+// sizes', as the first links had it.)
+const CHOICES = { sizes: "log", distances: "log", sun: "on" };
+const KINDS = Object.keys(CHOICES);
+const fromAddress = () => {
+  const hash = location.hash.slice(1);
+  const params = new URLSearchParams(hash === "log" ? "sizes=log" : hash);
+  return Object.fromEntries(KINDS.map((k) => [k, params.get(k) === CHOICES[k] ? 1 : 0]));
 };
+const shown = fromAddress();
+const target = { ...shown };
+const moving = { sizes: 0, distances: 0, sun: 0 };
+const buttons = [...document.querySelectorAll(".toggle button")];
 
-/** Ease from where it is to `target`, redrawing as it goes. */
-function moveTo(to) {
-  target = to;
+function showChoice() {
+  for (const b of buttons) {
+    const kind = b.closest(".toggle").dataset.kind;
+    b.setAttribute("aria-pressed", String(Number(b.dataset.value) === target[kind]));
+  }
+  const params = new URLSearchParams();
+  for (const k of KINDS) if (target[k]) params.set(k, CHOICES[k]);
+  const hash = params.toString();
+  history.replaceState(null, "", hash ? `#${hash}` : location.pathname + location.search);
+}
+
+/** Ease one scale from where it is to `to`, redrawing as it goes. */
+function moveTo(kind, to) {
+  target[kind] = to;
   showChoice();
-  history.replaceState(null, "", to ? "#log" : location.pathname + location.search);
-  cancelAnimationFrame(moving);
-  const from = shown;
+  cancelAnimationFrame(moving[kind]);
+  const from = shown[kind];
   const start = performance.now();
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700;
   const step = (now) => {
     const t = ms ? Math.min(1, (now - start) / ms) : 1;
     const eased = t * t * (3 - 2 * t);
-    shown = t === 1 ? to : from + (to - from) * eased;
+    shown[kind] = t === 1 ? to : from + (to - from) * eased;
     place(drawn, cards, shown);
-    if (t < 1) moving = requestAnimationFrame(step);
+    if (t < 1) moving[kind] = requestAnimationFrame(step);
   };
-  moving = requestAnimationFrame(step);
+  moving[kind] = requestAnimationFrame(step);
 }
 
-for (const b of buttons) b.addEventListener("click", () => moveTo(Number(b.dataset.log)));
-addEventListener("hashchange", () => moveTo(location.hash === "#log" ? 1 : 0));
+for (const b of buttons) {
+  b.addEventListener("click", () => moveTo(b.closest(".toggle").dataset.kind, Number(b.dataset.value)));
+}
+addEventListener("hashchange", () => {
+  const wanted = fromAddress();
+  for (const k of KINDS) if (wanted[k] !== target[k]) moveTo(k, wanted[k]);
+});
 showChoice();
 place(drawn, cards, shown);
 let pending = 0;

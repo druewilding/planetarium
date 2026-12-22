@@ -4,13 +4,19 @@ import { EARTH_RADIUS_KM, JUPITER_EQUATOR_KM } from "../src/constants.js";
 import {
   atThisScale,
   distance,
+  DISTANCE_LOG_KM,
+  DISTANCE_TICKS,
+  DISTANCE_TRUE_KM,
+  distanceX,
   duration,
   facts,
+  innerShare,
   layout,
   LINEUP,
   LOG_FROM_KM,
   reach,
   sizeWeight,
+  SUN,
 } from "../src/lineup.js";
 import { RINGS_OUTER_KM } from "../src/rings.js";
 
@@ -80,7 +86,7 @@ describe("layout", () => {
   test("is wider than a phone's screen, to scroll across, rather than squeezing the words", () => {
     const phone = layout(LINEUP, 390, 844);
     expect(phone.width).toBeGreaterThan(390);
-    for (const p of phone.planets) expect(p.column).toBeGreaterThanOrEqual(112);
+    for (const p of phone.planets) expect(p.column).toBeGreaterThanOrEqual(96);
   });
 
   test("on a short, wide page, is held back so the tallest still fits", () => {
@@ -152,5 +158,82 @@ describe("words", () => {
   test("at this scale, the Sun is about 109 Earths across", () => {
     const { sunPx } = atThisScale(1 / EARTH_RADIUS_KM / 2);
     expect(sunPx).toBeCloseTo(109.2, 0);
+  });
+});
+
+describe("the distance scale", () => {
+  const [left, right] = [100, 1100];
+  const km = (id) => byId(id).au * 149597870.7;
+
+  test("on the true scale, is in proportion, from the Sun at the left", () => {
+    expect(distanceX(0, left, right)).toBe(left);
+    expect(distanceX(DISTANCE_TRUE_KM, left, right)).toBe(right);
+    const from = (id) => distanceX(km(id), left, right) - left;
+    expect(from("neptune") / from("earth")).toBeCloseTo(30.07, 6);
+  });
+
+  test("on the logarithmic one, each tenfold further out is the same step along", () => {
+    const x = (k) => distanceX(k, left, right, 1);
+    expect(x(1e9) - x(1e8)).toBeCloseTo(x(1e10) - x(1e9), 6);
+    expect(x(DISTANCE_LOG_KM[1])).toBeCloseTo(right, 6);
+    // (Closer in than it starts, at the Sun.)
+    expect(x(0)).toBe(left);
+  });
+
+  test("keeps the planets in order on both, all within it", () => {
+    for (const log of [0, 0.5, 1]) {
+      const xs = LINEUP.map((p) => distanceX(km(p.id), left, right, log));
+      for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+      expect(xs[0]).toBeGreaterThan(left);
+      expect(xs.at(-1)).toBeLessThanOrEqual(right);
+    }
+  });
+
+  test("gives the inner planets far more room on the logarithmic scale", () => {
+    const span = (log) => distanceX(km("mars"), left, right, log) - distanceX(km("mercury"), left, right, log);
+    expect(span(1)).toBeGreaterThan(5 * span(0));
+    expect(innerShare()).toBeCloseTo(1.524 / 39.48, 6);
+  });
+
+  test("its marks are in order and on the scale", () => {
+    for (const kind of ["true", "log"]) {
+      const kms = DISTANCE_TICKS[kind].map((t) => t.km);
+      expect(kms).toEqual(kms.toSorted((a, b) => a - b));
+      for (const k of kms) {
+        const x = distanceX(k, left, right, kind === "log" ? 1 : 0);
+        expect(x).toBeGreaterThan(left);
+        expect(x).toBeLessThanOrEqual(right);
+      }
+    }
+  });
+});
+
+describe("the Sun in the row", () => {
+  const all = [SUN, ...LINEUP];
+
+  test("off, the row is just as it is without it", () => {
+    const off = layout(all, 1440, 900, { presence: { sun: 0 } });
+    const without = layout(LINEUP, 1440, 900);
+    expect(off.scale).toBeCloseTo(without.scale, 9);
+    off.planets.slice(1).forEach((p, i) => expect(p.x).toBeCloseTo(without.planets[i].x, 6));
+    expect(off.planets[0].column).toBe(0);
+  });
+
+  test("on, at true sizes, everything shrinks so it fits, 109 Earths across", () => {
+    const on = layout(all, 1440, 900, { presence: { sun: 1 } });
+    const [sun, , , earth] = on.planets;
+    expect(on.scale).toBeLessThan(layout(LINEUP, 1440, 900).scale);
+    expect(sun.reach.x / earth.reach.x).toBeCloseTo(SUN.equatorKm / EARTH_RADIUS_KM, 6);
+    expect(sun.x).toBeLessThan(on.planets[1].x);
+  });
+
+  test("on, at true sizes, still fits the page across, with narrower columns", () => {
+    const on = layout(all, 1280, 800, { presence: { sun: 1 } });
+    expect(on.width).toBe(1280);
+    for (const p of on.planets) expect(p.column).toBeGreaterThanOrEqual(96);
+  });
+
+  test("has its own facts", () => {
+    expect(Object.fromEntries(facts(SUN))).toMatchObject({ Across: "1,391,400 km", Size: "109 Earths" });
   });
 });

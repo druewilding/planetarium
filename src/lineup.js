@@ -3,8 +3,9 @@
 // scene/lineup.js; this is the arithmetic, so it can be tested without a screen.
 //
 // Their sizes are to scale, the gaps between them aren't: at the scale of the row, the
-// Sun would be a ball as tall as a room, and Neptune a couple of kilometres away. Or, with
-// the toggle, their sizes are on a logarithmic scale: each is drawn as big as the logarithm
+// Sun would be a ball as tall as a room, and Neptune a couple of kilometres away. So how
+// far out each one is goes along a scale of its own, across the top (distanceX). Or, with
+// the sizes toggle, their sizes are on a logarithmic scale: each is drawn as big as the logarithm
 // of its size, so they keep their order but Jupiter no longer dwarfs Pluto.
 
 import { Matrix4, Vector3 } from "three";
@@ -155,6 +156,22 @@ export const LINEUP = [
 ];
 
 /**
+ * The Sun, to add at the start of the row: as LINEUP's entries, with `star` (it shines
+ * with its own light) and no year. It turns once in 25.4 days at its sunspots' latitudes.
+ */
+export const SUN = {
+  id: "sun",
+  name: "Sun",
+  equatorKm: SUN_RADIUS_KM,
+  poleKm: SUN_RADIUS_KM,
+  tilt: 7.25,
+  au: 0,
+  spinDays: 25.38,
+  star: true,
+  note: "Our star",
+};
+
+/**
  * Which way a planet is turned, as seen in the row: its axis leant over sideways by its
  * tilt (from upright, as if its orbit ran across the page), then tipped towards you by
  * TIP. Its own y is its axis.
@@ -195,26 +212,50 @@ export function sizeWeight(planet, log = 0) {
  * Where everything goes, for a page `width` × `height` (CSS pixels): `scale` (pixels a
  * km), each planet's middle (`x`, and `y`, the same for all, so they line up along the
  * middle), how wide its column is (`column`: never narrower than `minColumn`, for the
- * words under it), where the words start (`textTop`), and how wide the row is in all
+ * words under it, or, if that's too wide for the page, down to `leastColumn`), where
+ * the words start (`textTop`, with `bottom` pixels kept clear below them), and how wide the row is in all
  * (`width`: wider than the page, to scroll across, if it can't fit). `log`: true sizes
  * (0), the logarithmic scale (1), or part way between, as it moves from one to the other;
- * each planet's `pxPerKm` is how big it's drawn.
+ * each planet's `pxPerKm` is how big it's drawn. `presence`: by id, how far each one is
+ * there (0 to 1, as the Sun comes or goes: it shrinks, and its column closes up); 1 if not given.
  */
 export function layout(
   planets,
   width,
   height,
-  { minColumn = 112, gap = 18, margin = 32, top = 96, textHeight = 150, maxScale = Infinity, log = 0 } = {}
+  {
+    minColumn = 112,
+    leastColumn = 96,
+    gap = 18,
+    margin = 32,
+    top = 96,
+    textHeight = 150,
+    bottom = 32,
+    maxScale = Infinity,
+    log = 0,
+    presence = {},
+  } = {}
 ) {
-  const weights = planets.map((p) => sizeWeight(p, log));
+  const there = planets.map((p) => presence[p.id] ?? 1);
+  // (The gap before each: none before the first that's there.)
+  let before = 0;
+  const gaps = there.map((t) => {
+    const g = gap * Math.min(t, before);
+    before = Math.max(before, t);
+    return g;
+  });
+  const weights = planets.map((p, i) => sizeWeight(p, log) * there[i]);
   // (In pixels a unit of scale: true km at true sizes.)
   const reaches = planets.map((p, i) => {
     const r = reach(p);
     return { x: r.x * weights[i], y: r.y * weights[i] };
   });
-  const n = planets.length;
-  const fixed = 2 * margin + gap * (n - 1);
-  const rowWidth = (s) => fixed + reaches.reduce((sum, r) => sum + Math.max(minColumn, 2 * r.x * s), 0);
+  const fixed = 2 * margin + gaps.reduce((a, b) => a + b, 0);
+  // (Narrower columns, if that lets the row fit the page.)
+  const count = there.reduce((a, b) => a + b, 0);
+  const least = Math.max(leastColumn, Math.min(minColumn, (width - fixed) / count));
+  const columnsAt = (s) => reaches.map((r, i) => Math.max(least, 2 * r.x * s) * there[i]);
+  const rowWidth = (s) => fixed + columnsAt(s).reduce((a, b) => a + b, 0);
   // The widest row the page has room for (or, if even the narrowest is too wide, that one).
   const room = Math.max(width, rowWidth(0));
   let lo = 0;
@@ -226,21 +267,22 @@ export function layout(
     else hi = mid;
   }
   const tallest = Math.max(...reaches.map((r) => r.y));
-  const roomUp = Math.max(40, height - top - textHeight - 32);
+  const roomUp = Math.max(40, height - top - textHeight - bottom);
   const scale = Math.min(lo, roomUp / (2 * tallest), maxScale);
 
-  const columns = reaches.map((r) => Math.max(minColumn, 2 * r.x * scale));
-  const used = fixed + columns.reduce((a, b) => a + b, 0);
+  const columns = columnsAt(scale);
+  const used = rowWidth(scale);
   const rowLeft = Math.max(0, (room - used) / 2);
   let x = rowLeft + margin;
-  const centres = columns.map((c) => {
+  const centres = columns.map((c, i) => {
+    x += gaps[i];
     const centre = x + c / 2;
-    x += c + gap;
+    x += c;
     return centre;
   });
   // The row and the words under it, together in the middle of the room below the title.
   const block = 2 * tallest * scale + 28 + textHeight;
-  const y = top + Math.max(0, (height - top - block) / 2) + tallest * scale;
+  const y = top + Math.max(0, (height - bottom - top - block) / 2) + tallest * scale;
   return {
     scale,
     width: room,
@@ -252,6 +294,7 @@ export function layout(
       column: columns[i],
       reach: reaches[i],
       pxPerKm: scale * weights[i],
+      presence: there[i],
     })),
   };
 }
@@ -281,6 +324,14 @@ export function distance(km) {
 export function facts(planet) {
   const diameter = (2 * (2 * planet.equatorKm + planet.poleKm)) / 3;
   const earths = diameter / (2 * EARTH_RADIUS_KM);
+  if (planet.star) {
+    return [
+      ["Across", `${grouped(Math.round(diameter / 100) * 100)} km`],
+      ["Size", `${grouped(earths)} Earths`],
+      ["Mass", "99.86% of the Solar System’s"],
+      ["Turns in", duration(planet.spinDays)],
+    ];
+  }
   return [
     ["Across", `${grouped(Math.round(diameter / 10) * 10)} km`],
     ["Size", planet.id === "earth" ? "1 Earth" : `${grouped(earths, earths < 10 ? 2 : 1)} Earths`],
@@ -300,4 +351,52 @@ export function atThisScale(scale) {
     sunPx: 2 * SUN_RADIUS_KM * scale,
     neptuneM: 30.07 * AU_KM * scale * metresPerPx,
   };
+}
+
+// How far out each one is, along a scale across the top of the page, from the Sun at
+// its left end: true distances, or logarithmic ones, where each step along it is the same
+// many times further out, so the four inner planets aren't crowded into its first few
+// per cent. (Its scale is its own: at the planets' true sizes, Neptune would be
+// kilometres away.)
+
+/** Where the true scale ends (km): a little past Pluto's average distance. */
+export const DISTANCE_TRUE_KM = 6e9;
+/** Where the logarithmic one starts and ends (km): inside Mercury's, past Pluto's. */
+export const DISTANCE_LOG_KM = [40e6, 7e9];
+/** On the logarithmic scale, the room left between the Sun and its start (pixels). */
+export const LOG_GAP_PX = 44;
+
+/** The marks along each scale (km) and what they say. */
+export const DISTANCE_TICKS = {
+  true: [1, 2, 3, 4, 5].map((b) => ({ km: b * 1e9, label: `${b} billion km` })),
+  log: [
+    [50e6, "50 million km"],
+    [100e6, "100 million km"],
+    [200e6, "200 million km"],
+    [500e6, "500 million km"],
+    [1e9, "1 billion km"],
+    [2e9, "2 billion km"],
+    [5e9, "5 billion km"],
+  ].map(([km, label]) => ({ km, label })),
+};
+
+/**
+ * Where something `km` from the Sun goes along the scale, from `left` (the Sun) to `right`
+ * (pixels): `log` 0 on the true scale, 1 on the logarithmic one, or part way between
+ * (each point slides straight from one place to the other). On the logarithmic scale,
+ * anything closer in than its start is at the Sun.
+ */
+export function distanceX(km, left, right, log = 0) {
+  const onTrue = left + (km / DISTANCE_TRUE_KM) * (right - left);
+  const [from, to] = DISTANCE_LOG_KM;
+  const start = left + LOG_GAP_PX;
+  const along = km > 0 ? Math.log(km / from) / Math.log(to / from) : -Infinity;
+  const onLog = along < 0 ? left : start + along * (right - start);
+  return onTrue + (onLog - onTrue) * log;
+}
+
+/** How far out the four inner planets all are, as a share of the way out to Pluto. */
+export function innerShare(planets = LINEUP) {
+  const au = (id) => planets.find((p) => p.id === id).au;
+  return au("mars") / au("pluto");
 }
