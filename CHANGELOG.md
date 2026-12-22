@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.11.0](https://github.com/druewilding/planetarium/compare/v2.10.2...v2.11.0) (2026-12-22)
+
+
+### Features
+
+* Add a planets page showing their relative sizes and distances from the Sun ([#142](https://github.com/druewilding/planetarium/issues/142)) ([7f32b60](https://github.com/druewilding/planetarium/commit/7f32b602132041d3888a84c682eef066b9942372))
+
+
+### Chores
+
+* **deps:** Bump marocchino/sticky-pull-request-comment from 3 to 4 ([#141](https://github.com/druewilding/planetarium/issues/141)) ([495cc50](https://github.com/druewilding/planetarium/commit/495cc50778bb8b304291c42418395d10049ce800))
+
 ## [2.10.2](https://github.com/druewilding/planetarium/compare/v2.10.1...v2.10.2) (2026-12-11)
 
 
